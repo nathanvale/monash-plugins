@@ -1,0 +1,8 @@
+{
+  "name": "monash-tools",
+  "version": "1.0.0",
+  "author": {
+    "name": "Nathan Vale"
+  },
+  "description": "Monash-specific agents, auth skills, and portal tools"
+}

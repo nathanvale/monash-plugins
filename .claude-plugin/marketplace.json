@@ -1,0 +1,13 @@
+{
+  "name": "monash-plugins",
+  "owner": {
+    "name": "Nathan Vale"
+  },
+  "plugins": [
+    {
+      "name": "monash-tools",
+      "source": "./plugin",
+      "description": "Monash-specific agents, auth skills, and portal tools for cross-repo use"
+    }
+  ]
+}
