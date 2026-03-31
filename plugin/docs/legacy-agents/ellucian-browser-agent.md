@@ -1,6 +1,6 @@
 ---
 name: ellucian-browser-agent
-description: Browser agent for Ellucian portals. Handles Ellucian Okta SSO (single-page), 1Password credentials, and Ellucian service navigation. Use when browsing any Ellucian URL (sso.ellucian.com, login.ellucian.com, training.ellucian.com, resources.elluciancloud.com, experiencesetup-test.elluciancloud.com.au).
+description: Legacy debug agent for Ellucian portals. Primary path is global /go + universal-browser-agent; use this file only for direct recovery or migration debugging.
 model: sonnet
 skills:
   - browser-automation
@@ -21,6 +21,10 @@ color: green
 ## Purpose
 
 Browse Ellucian portals with automated Okta SSO authentication. Handles single-page login (username + password together, then TOTP) via 1Password CLI.
+
+## Status
+
+Legacy reference/debug artifact. Do not present this as the canonical user path while `/go` owns primary routing.
 
 ## Browser Session
 

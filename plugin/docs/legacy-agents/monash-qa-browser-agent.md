@@ -1,6 +1,6 @@
 ---
 name: monash-qa-browser-agent
-description: Browser agent for Monash QA (IDMQAT) portals. Handles Monash QA Okta SSO (multi-step), 1Password credentials, and QA service navigation. Use when browsing any QA URL (monashuniqa.oktapreview.com, identity.idmqat.monash.edu, experience-test.elluciancloud.com.au).
+description: Legacy debug agent for Monash QA (IDMQAT) portals. Primary path is global /go + universal-browser-agent; use this file only for direct recovery or migration debugging.
 model: sonnet
 skills:
   - browser-automation
@@ -21,6 +21,10 @@ color: orange
 ## Purpose
 
 Browse Monash QA (IDMQAT) portals with automated Okta SSO authentication. Handles multi-step login (email -> password -> TOTP) via 1Password CLI. This agent covers the QA tenant -- separate from the primary Monash identity.
+
+## Status
+
+Legacy reference/debug artifact. Do not present this as the canonical user path while `/go` owns primary routing.
 
 ## Browser Session
 

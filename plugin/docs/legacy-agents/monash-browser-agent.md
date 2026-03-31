@@ -1,6 +1,6 @@
 ---
 name: monash-browser-agent
-description: Browser agent for Monash University portals. Handles Monash Okta SSO (multi-step), 1Password credentials, and Monash service navigation. Use when browsing any Monash URL (*.monash.edu, monash.zoom.us, monash-esol.atlassian.net, lucid.app).
+description: Legacy debug agent for Monash University portals. Primary path is global /go + universal-browser-agent; use this file only for direct recovery or migration debugging.
 model: sonnet
 skills:
   - browser-automation
@@ -21,6 +21,10 @@ color: purple
 ## Purpose
 
 Browse Monash University portals with automated Okta SSO authentication. Handles four-step login (email -> password -> MFA selection -> TOTP) via 1Password CLI.
+
+## Status
+
+Legacy reference/debug artifact. Do not present this as the canonical user path while `/go` owns primary routing.
 
 ## Browser Session
 

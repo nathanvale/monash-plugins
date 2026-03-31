@@ -1,6 +1,6 @@
 ---
 name: monash-okta-auth
-description: Authenticate to Monash SSO (Okta) via browser-automation + 1Password CLI. Use when any Monash URL redirects to monashuni.okta.com.
+description: Legacy Monash Okta reference skill. Primary path is global /go + universal-browser-agent; keep this file as migration source material and direct debug fallback only.
 argument-hint: "[url]"
 allowed-tools: Bash(agent-browser *), Bash(op *)
 ---
@@ -8,6 +8,10 @@ allowed-tools: Bash(agent-browser *), Bash(op *)
 # Monash Okta SSO Authentication
 
 Thin domain skill. Delegates to browser-automation Flow C (password_totp). Load `~/.claude/skills/browser-automation/SKILL.md` for the OBSERVE → REASON → ACT → VERIFY loop, Chrome connection protocol, and credential patterns.
+
+## Status
+
+Legacy reference/debug artifact. The primary user path is `/go`, which now forwards Monash-family auth through `universal-browser-agent` with structured runtime hints.
 
 ## When to Use
 
