@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "monash-tools",
-      "source": "./plugin",
+      "source": "./plugins/monash-tools",
       "description": "Monash-specific agents, auth skills, and portal tools for cross-repo use"
     }
   ]
