@@ -1,0 +1,14 @@
+{
+  "name": "@monash-plugins/monash-qa-harness",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@types/bun": "^1.3.2",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "smoke": "bun run scripts/setup.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun test ./tests/*.test.ts"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "monash-qa-harness",
+  "version": "0.1.0",
+  "author": {
+    "name": "Nathan Vale"
+  },
+  "description": "QA harness for Monash Experience extensions — seeds Banner population selections, drives the SL02 fee-statement round-trip, verifies student-side card visibility, and captures evidence. Composable sub-skills for staff (seed-population, round-trip) and student (verify) phases.",
+  "skills": "./skills"
+}

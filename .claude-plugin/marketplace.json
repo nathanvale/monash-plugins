@@ -8,6 +8,11 @@
       "name": "monash-tools",
       "source": "./plugins/monash-tools",
       "description": "Monash-specific agents, auth skills, and portal tools for cross-repo use"
+    },
+    {
+      "name": "monash-qa-harness",
+      "source": "./plugins/monash-qa-harness",
+      "description": "QA harness for Monash Experience extensions — SL02 round-trip seeding, Banner population management, and student-side evidence capture"
     }
   ]
 }
