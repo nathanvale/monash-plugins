@@ -16,10 +16,15 @@ Use this supplement for Ellucian-managed SSO flows that redirect to `sso.ellucia
 
 - `login.ellucian.com`
 - `training.ellucian.com`
+- `integrate.elluciancloud.com.au`
 - `resources.elluciancloud.com`
 - `experiencesetup-test.elluciancloud.com.au`
 
 Do not use this supplement for `experience-test.elluciancloud.com.au`; that path uses Monash QA Okta instead.
+
+## Profile Expectation
+
+Bind these services to the dedicated `Ellucian` Chrome profile (or the exact local equivalent returned by `agent-browser profiles`). Do not mix this profile with Monash or personal services.
 
 ## Auth Shape
 
@@ -44,3 +49,4 @@ Clearing cookies for `sso.ellucian.com` is sufficient to force a fresh login.
 - Redirect lands on `monashuniqa.oktapreview.com` or another tenant that conflicts with the declared override
 - MFA selection does not offer an automatable method
 - Logged-in identity does not match the runtime config identity after one cookie-clear retry
+- The configured service profile opens under the wrong Ellucian principal before write-capable work starts

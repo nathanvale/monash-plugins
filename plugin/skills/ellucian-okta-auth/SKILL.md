@@ -1,6 +1,6 @@
 ---
 name: ellucian-okta-auth
-description: Legacy Ellucian Okta reference skill. Primary path is global /go + universal-browser-agent; keep this file as migration source material and direct debug fallback only.
+description: Legacy Ellucian Okta reference skill. Primary path is the generic browser-automation runtime reading ~/.config/side-quest/browser-automation/config.yaml; keep this file as migration source material and direct debug fallback only.
 argument-hint: "[url]"
 allowed-tools: Bash(agent-browser *), Bash(op *)
 ---
@@ -11,7 +11,7 @@ Thin domain skill. Delegates to browser-automation Flow C (password_totp). Load 
 
 ## Status
 
-Legacy reference/debug artifact. The primary user path is `/go`, which now forwards Monash-family auth through `universal-browser-agent` with structured runtime hints.
+Legacy reference/debug artifact. The primary supported path is `~/.config/side-quest/browser-automation/config.yaml` plus the generic browser-automation runtime with `profile: Ellucian`.
 
 ## When to Use
 
@@ -23,9 +23,9 @@ When any Ellucian URL redirects to `sso.ellucian.com`. Covers:
 - `resources.elluciancloud.com` (Documentation)
 - `experiencesetup-test.elluciancloud.com.au` (Experience Setup)
 
-## Config
+## Catalog Binding
 
-Service key: `ellucian-okta` in `config.ellucian.yaml`. Uses `--cdp 9224` (non-default port — see browser-automation Connection Flag rule).
+Primary services now bind through canonical keys such as `ellucian-customer-center`, `ellucian-experience-setup`, `ellucian-ethos`, and `ellucian-docs` with `profile: Ellucian`.
 
 ## Detection
 
@@ -76,6 +76,8 @@ Fill "Enter code" field → click "Verify" button.
 | Username | Hardcoded: `nathan.vale@ellucian.me` (not in 1Password) |
 | Password | `op read "op://API Credentials/Ellucian/password"` |
 | TOTP | `op item get "Ellucian" --vault "API Credentials" --otp` |
+
+Use the `Ellucian` Chrome profile (or the exact local equivalent returned by `agent-browser profiles`) when debugging this flow directly.
 
 ## Clearing an Existing Session
 

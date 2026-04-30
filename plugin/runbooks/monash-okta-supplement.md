@@ -14,10 +14,19 @@ Use this supplement for Monash primary SSO flows that redirect to `monashuni.okt
 
 ## Applies To
 
-- `myservices.monash.edu`
+- `servicedeskonline-myit.onbmc.com`
 - `monash.zoom.us`
 - `monash-esol.atlassian.net`
+- `staff.monash`
+- `mspace.monash.edu`
+- `identity.monash.edu`
+- `eservices.monash.edu.au`
+- `monash.csod.com`
 - other Monash services that land on the primary Monash Okta tenant
+
+## Profile Expectation
+
+Bind these services to the dedicated `Monash` Chrome profile (or the exact local equivalent returned by `agent-browser profiles`). Do not use `Default` or any mixed-purpose profile.
 
 ## Auth Shape
 
@@ -47,3 +56,4 @@ After signout, restart the login flow from the intended target URL.
 - Redirect lands on a different tenant than the declared auth override
 - Logged-in identity does not match the runtime config identity after one reset-and-retry attempt
 - MFA prompts require a hardware key or another unsupported human-only method
+- The configured service profile does not open under the expected Monash principal before write-capable work starts

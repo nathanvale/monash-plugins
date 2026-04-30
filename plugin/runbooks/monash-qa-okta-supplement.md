@@ -18,6 +18,10 @@ Use this supplement for Monash QA and IDMQAT flows that redirect to `monashuniqa
 - `experience-test.elluciancloud.com.au`
 - other QA services backed by the IDMQAT tenant
 
+## Profile Expectation
+
+Bind these services to the dedicated `MonashQA` Chrome profile (or the exact local equivalent returned by `agent-browser profiles`). Do not reuse the primary Monash or Ellucian profile for QA flows.
+
 ## Auth Shape
 
 1. Optional Ellucian-hosted account selector
@@ -43,3 +47,4 @@ The account selector appears before Okta on some Ellucian-hosted pages. When it 
 - Redirect lands on the primary Monash tenant instead of the QA tenant
 - The account selector offers a different identity path than "Monash University Users"
 - Logged-in identity does not match the IDMQAT runtime config identity after one retry
+- The configured service profile opens under the wrong Monash tenant before write-capable work starts

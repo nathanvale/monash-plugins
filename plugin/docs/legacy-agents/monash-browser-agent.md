@@ -1,6 +1,6 @@
 ---
 name: monash-browser-agent
-description: Legacy debug agent for Monash University portals. Primary path is global /go + universal-browser-agent; use this file only for direct recovery or migration debugging.
+description: Legacy debug agent for Monash University portals. Primary path is the generic browser-automation runtime plus ~/.config/side-quest/browser-automation/config.yaml; use this file only for direct recovery or migration debugging.
 model: sonnet
 skills:
   - browser-automation
@@ -24,16 +24,13 @@ Browse Monash University portals with automated Okta SSO authentication. Handles
 
 ## Status
 
-Legacy reference/debug artifact. Do not present this as the canonical user path while `/go` owns primary routing.
+Legacy reference/debug artifact. Do not present this as the canonical user path. The supported path is `~/.config/side-quest/browser-automation/config.yaml` plus the generic browser runtime; `/go` is only a repo-local alias layer.
 
 ## Browser Session
 
-```bash
-BROWSER_FLAGS="--headed --profile ~/.cache/chrome-agent --session monash"
-```
-
-- **Registry session:** monash
-- **Config:** `.claude/browser-configs/config.monash.yaml`
+- **Debug profile:** `Monash`
+- **Runtime config:** `~/.config/side-quest/browser-automation/config.yaml`
+- **Repo-local slice:** removed; this file now documents the runtime-only model
 
 ## Constraints
 
@@ -45,8 +42,8 @@ BROWSER_FLAGS="--headed --profile ~/.cache/chrome-agent --session monash"
 
 ## Workflow
 
-1. **Set BROWSER_FLAGS** from Browser Session section above. agent-browser handles Chrome lifecycle via `--profile`.
-2. **Load config** from `.claude/browser-configs/config.monash.yaml`
+1. **Resolve the `Monash` profile** from `~/.config/side-quest/browser-automation/config.yaml`
+2. **Load config** from `~/.config/side-quest/browser-automation/config.yaml`
 3. **Navigate** to the target URL
 4. **Detect auth** -- if redirected to `monashuni.okta.com`, follow monash-okta-auth skill
 5. **Execute task** using OBSERVE -> REASON -> ACT -> VERIFY loop (see browser-automation skill)

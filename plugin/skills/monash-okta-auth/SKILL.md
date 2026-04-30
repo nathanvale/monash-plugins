@@ -1,6 +1,6 @@
 ---
 name: monash-okta-auth
-description: Legacy Monash Okta reference skill. Primary path is global /go + universal-browser-agent; keep this file as migration source material and direct debug fallback only.
+description: Legacy Monash Okta reference skill. Primary path is the generic browser-automation runtime reading ~/.config/side-quest/browser-automation/config.yaml; keep this file as migration source material and direct debug fallback only.
 argument-hint: "[url]"
 allowed-tools: Bash(agent-browser *), Bash(op *)
 ---
@@ -11,7 +11,7 @@ Thin domain skill. Delegates to browser-automation Flow C (password_totp). Load 
 
 ## Status
 
-Legacy reference/debug artifact. The primary user path is `/go`, which now forwards Monash-family auth through `universal-browser-agent` with structured runtime hints.
+Legacy reference/debug artifact. The primary supported path is `~/.config/side-quest/browser-automation/config.yaml` plus the generic browser-automation runtime with `profile: Monash`.
 
 ## When to Use
 
@@ -21,9 +21,9 @@ When any Monash URL redirects to `monashuni.okta.com`. Covers:
 - `monash.zoom.us` (Zoom with Monash SSO)
 - Any Monash SSO-protected URL
 
-## Config
+## Catalog Binding
 
-Service key: `okta` in `config.monash.yaml`. Uses `--cdp 9223` (non-default port — see browser-automation Connection Flag rule).
+Primary services now bind through canonical keys such as `monash-jira`, `monash-confluence`, `monash-myservices`, and `monash-staff` with `profile: Monash`.
 
 ## Detection
 
@@ -91,9 +91,11 @@ Fetch TOTP and fill the field immediately (30s window) → click **Verify** butt
 
 | Value | Source |
 |-------|--------|
-| Email | `identity.email` from `config.monash.yaml` (`nathan.vale@monash.edu`) |
+| Email | `identity.email` from `~/.config/side-quest/browser-automation/config.yaml` (`nathan.vale@monash.edu`) |
 | Password | `op read "op://API Credentials/Monash/password"` |
 | TOTP | `op item get "Monash" --vault "API Credentials" --otp` |
+
+Use the `Monash` Chrome profile (or the exact local equivalent returned by `agent-browser profiles`) when debugging this flow directly.
 
 ## Troubleshooting
 
