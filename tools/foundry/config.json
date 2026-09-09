@@ -1,0 +1,15 @@
+{
+  "tenant": "ef7a487a-77ca-410a-803d-e426b62a587f",
+  "subscription": "monash-edu-smst-smstai-aiplus-dev-001",
+  "codex": {
+    "base_url": "https://monash-edu-esol-smst-ai-dev-gpt.openai.azure.com/openai/v1",
+    "deployment": "gpt-5.5",
+    "credential_ref": "op://API Credentials/AZURE_OPENAI_API_KEY_MONASH/credential"
+  },
+  "claude": {
+    "resource": "monash-edu-smst-ai-claude-code",
+    "opus": null,
+    "sonnet": "claude-sonnet-4-6",
+    "haiku": "claude-haiku-4-5"
+  }
+}

@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Enter the private Monash Foundry Herdr session or provider menu."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+
+SESSION_NAME = "monash-foundry"
+REMOTE_COMMAND = (
+    'HERDR_CONFIG_PATH="$HOME/.local/share/monash-foundry/herdr.toml" '
+    "exec /opt/homebrew/bin/herdr --session monash-foundry"
+)
+
+
+def pause_for_tty() -> None:
+    """Keep a transient Herdr pane visible after a launcher preflight error."""
+    if sys.stdin.isatty():
+        try:
+            input("Press Enter to close this pane. ")
+        except EOFError:
+            pass
+
+
+def menu() -> int:
+    launcher = Path(__file__).resolve().with_name("monash-foundry")
+    if not launcher.is_file() or not os.access(launcher, os.X_OK):
+        print(
+            f"Foundry menu unavailable: expected executable {launcher}",
+            file=sys.stderr,
+        )
+        pause_for_tty()
+        return 2
+
+    result = subprocess.run([str(launcher)], check=False)
+    if result.returncode:
+        print(
+            f"Foundry menu stopped with exit status {result.returncode}. "
+            "Review the repair action above.",
+            file=sys.stderr,
+        )
+        pause_for_tty()
+    return result.returncode
+
+
+def private_config() -> Path:
+    return Path(__file__).resolve().with_name("herdr.toml")
+
+
+def host_role() -> str:
+    manifest = Path(__file__).resolve().with_name("installation-manifest.json")
+    if not manifest.exists():
+        return "laptop"
+    if manifest.is_symlink() or not manifest.is_file():
+        print(f"Foundry manifest is not a regular file: {manifest}", file=sys.stderr)
+        return ""
+    try:
+        role = json.loads(manifest.read_text(encoding="utf-8")).get("host_role")
+    except (OSError, json.JSONDecodeError) as error:
+        print(f"Foundry manifest is unreadable: {manifest}: {error}", file=sys.stderr)
+        return ""
+    if role not in {"laptop", "mini"}:
+        print(f"Foundry manifest has invalid host role: {manifest}", file=sys.stderr)
+        return ""
+    return role
+
+
+def require_private_config() -> Path | None:
+    config = private_config()
+    if not config.is_file() or config.is_symlink():
+        print(f"Private Herdr config is unavailable: {config}", file=sys.stderr)
+        return None
+    return config
+
+
+def attach_local(config: Path) -> int:
+    herdr = shutil.which("herdr") or "/opt/homebrew/bin/herdr"
+    if not Path(herdr).is_file():
+        print(f"Herdr is unavailable at {herdr}.", file=sys.stderr)
+        return 2
+    environment = os.environ.copy()
+    environment["HERDR_CONFIG_PATH"] = str(config)
+    os.execve(herdr, [herdr, "--session", SESSION_NAME], environment)
+    return 127  # Unreachable, retained for type checkers.
+
+
+def attach_mini() -> int:
+    ssh = shutil.which("ssh") or "/usr/bin/ssh"
+    if not Path(ssh).is_file():
+        print(f"SSH is unavailable at {ssh}.", file=sys.stderr)
+        return 2
+    os.execv(ssh, [ssh, "-tt", "mac-mini", REMOTE_COMMAND])
+    return 127  # Unreachable, retained for type checkers.
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Open the private Monash Foundry Herdr session or provider menu."
+    )
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--local", action="store_true", help="attach locally")
+    group.add_argument("--mini", action="store_true", help="attach to the Mini")
+    group.add_argument("--menu", action="store_true", help="open the local provider menu")
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str]) -> int:
+    args = parse_args(argv)
+    inside_herdr = os.environ.get("HERDR_ENV") == "1"
+
+    if args.menu or (inside_herdr and not args.local and not args.mini):
+        return menu()
+    if args.local and inside_herdr:
+        print(
+            "Already inside Herdr. Use foundry --menu to select a provider here.",
+            file=sys.stderr,
+        )
+        return 2
+    config = require_private_config()
+    if config is None:
+        return 2
+    if args.local:
+        return attach_local(config)
+    if args.mini:
+        return attach_mini()
+    role = host_role()
+    if not role:
+        return 2
+    return attach_local(config) if role == "mini" else attach_mini()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
