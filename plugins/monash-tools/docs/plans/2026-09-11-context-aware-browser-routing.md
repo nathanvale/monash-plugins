@@ -327,12 +327,23 @@ The focused selector is:
   tests/browser-routing/matcher.test.ts
 ```
 
+### Qualification status
+
+The installed candidate has passed attended work and personal routing, default
+activation, Finicky and Chrome app replacement, bounded concurrent dispatch,
+count-stable rejection, supported rollback, and reactivation. Canonical readable
+evidence is owned by the configured vault packet at
+`projects/context-aware-browser-routing/proofs/qualification.md` in vault commit
+`2a73735`. Login, reboot, and live no-navigation rejection evidence remain
+pending.
+
 ### Still unproved
 
-Automated proof does not yet prove Finicky installation, config loading,
-interception, visible Chrome identity, foreground activation, real exactly-once
-browser dispatch, login or reboot survival, Finicky or Chrome update survival,
-or rollback.
+Qualification still needs to prove login and reboot survival and add a
+navigation-level observable for live rejection. Finicky and Chrome app-bundle
+replacement, count-stable failure handling, default rollback, and reactivation
+have passed; no newer Finicky or Chrome cask was available for a
+version-to-version upgrade.
 
 ## Remaining qualification gates
 
