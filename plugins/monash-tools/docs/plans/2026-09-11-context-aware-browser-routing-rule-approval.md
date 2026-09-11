@@ -1,6 +1,8 @@
 # Context-aware browser routing rule approval
 
-Status: proposed operator decision
+Status: approved for carry-forward, not implementation
+
+Approved by Nathan on 2026-09-11 in the originating Codex conversation.
 
 This is the redacted decision surface for the concrete child IDs discovered
 in the current source audit. It does not contain a host, URL, path, tenant,
@@ -27,9 +29,9 @@ No inspected file is both current and complete. These hashes freeze the
 evidence used for this proposal; they do not make a legacy source
 authoritative.
 
-## Recommended carry-forward list
+## Approved carry-forward list
 
-Recommend approving exactly this set:
+The approval applies to exactly this set:
 
 | Child ID | Opaque source evidence | Recommended decision | Constraint |
 | --- | --- | --- | --- |
@@ -105,8 +107,9 @@ dispatch. A future implementation unit must first author the seven concrete
 the seven `SHARED-PATH-*` rows are approved carry-forward candidates but are
 not executable rules.
 
-The exact approval requested is:
+## Approval record
 
-> Approve this conservative child-ID inventory as the only allowed input to
-> the later negative-fixture and implementation units, with every held value
-> excluded unless separately approved.
+Nathan approved this conservative child-ID inventory as the only allowed
+input to the later negative-fixture and implementation units. Every held
+value remains excluded unless separately approved. This approval does not
+authorize implementation or live browser qualification.
