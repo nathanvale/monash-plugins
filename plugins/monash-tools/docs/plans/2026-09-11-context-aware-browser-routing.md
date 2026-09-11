@@ -1,10 +1,12 @@
 # Context-aware browser routing
 
-Status: proposed review candidate
+Status: accepted for implementation and qualification
 
-This document plans the private implementation. It does not approve a rule,
-install or activate a router, change a default handler, or qualify a browser
-outcome.
+Nathan accepted this private implementation and qualification plan on
+2026-09-11. The approval covers the negative fixtures, implementation,
+automated proof, draft pull request, non-default trial, attended browser
+qualification, default-handler switch, durability checks, and rollback proof.
+It explicitly excludes merging a pull request.
 
 The requirement owner is
 `dotfiles/docs/specs/2026-09-11-context-aware-browser-routing.md` on the
@@ -236,9 +238,10 @@ Contract:
 `malformed-url`, `unsupported-scheme`, `embedded-credentials`, and `recursion`
 map to exit `3`. `invalid-rule-set` maps to exit `4`.
 
-The synthetic `example.invalid` invocation is the future smoke command. No
-package or runnable command exists in this review unit, so it is not executed
-or reported as green.
+The synthetic `example.invalid` invocation is the smoke command. The
+implementation owns a runnable `route-check` package script; callers that need
+machine-pure stdout and stderr invoke the executable directly or use Bun's
+`--silent` option so the package runner does not add its command banner.
 
 ## Test Design Brief
 
@@ -285,7 +288,7 @@ destination roles, counts, and outcome classes.
 ### How it goes RED
 
 The same harness must fail when a disposable perturbation removes a DNS label
-boundary, removes a path boundary, reverses opener precedence, turns a reject
+boundary, removes a path boundary, reverses rule precedence, turns a reject
 into personal fallback, or makes the dispatch spy call twice. Restore the
 perturbation and confirm GREEN in the same harness. Retries diagnose
 nondeterminism and never manufacture confidence.
@@ -303,24 +306,37 @@ nondeterminism and never manufacture confidence.
 - Runtime and platform: record Bun, macOS, Finicky, and Chrome versions; prove
   selectors run a non-zero test count; run browser work serially per profile.
 
-### Focused command
+### Automated implementation proof
 
-No truthful focused command exists because this plugin has no package-owned
-runtime or test harness. The implementation unit must introduce the owner and
-then run its package-owned `bun run typecheck`, `bun run lint`, and `bun run
-test` commands, plus a focused matcher selector with a proven non-zero count.
-No command in this plan is claimed as current proof.
+The private package now owns the matcher, approved rules, validation, Finicky
+adapter, read-only command, independent fixtures, and tests. On 2026-09-11:
+
+- `bun run typecheck` passed.
+- `bun run lint` passed across 13 files.
+- Agent Runner's focused matcher selector passed 23 tests in one file.
+- Agent Runner's complete browser-routing selector passed 43 tests in five
+  files.
+- Disposable DNS-boundary, path-boundary, reject-to-fallback,
+  reversed-precedence, and duplicate-dispatch mutations each made the complete
+  suite fail. Restoring each mutation returned the complete suite to green.
+
+The focused selector is:
+
+```sh
+/Users/nathanvale/.agents/skills/test-runner/src/test-runner.sh run -- \
+  tests/browser-routing/matcher.test.ts
+```
 
 ### Still unproved
 
-This review proves no matcher implementation, concrete rule, Finicky
-installation or interception, Chrome target, exactly-once browser dispatch,
-redirect behaviour, persistent logging state, login or reboot survival,
-Finicky or Chrome update survival, or rollback.
+Automated proof does not yet prove Finicky installation, config loading,
+interception, visible Chrome identity, foreground activation, real exactly-once
+browser dispatch, login or reboot survival, Finicky or Chrome update survival,
+or rollback.
 
-## Verification gaps and approval gate
+## Remaining qualification gates
 
-Before implementation, Nathan must approve one private inventory that names:
+Nathan approved one private inventory that names:
 
 1. Every concrete `WORK-EXACT-*` and `WORK-SUFFIX-*` child and its current
    owner.
@@ -338,7 +354,7 @@ pairs, approve no opener override by default, retain personal fallback and all
 reject classes, and retire every unreconciled legacy value from executable
 consideration.
 
-Approval of this plan is not approval to implement disputed values, install or
-activate Finicky, change the macOS default browser, change browser-lane policy,
-remove an application, cancel a subscription, start the attended qualification
-unit, merge, or release.
+Nathan subsequently approved implementation, installation, attended
+qualification, the default-browser switch, durability checks, rollback, and a
+draft pull request. Disputed values and browser-lane policy remain excluded.
+Merging a pull request remains unauthorized.

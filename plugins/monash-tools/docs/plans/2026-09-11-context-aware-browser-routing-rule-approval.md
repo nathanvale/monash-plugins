@@ -1,6 +1,6 @@
 # Context-aware browser routing rule approval
 
-Status: approved for carry-forward, not implementation
+Status: approved for full delivery, merge excluded
 
 Approved by Nathan on 2026-09-11 in the originating Codex conversation.
 
@@ -10,11 +10,12 @@ account, opener, profile name, or profile directory. The source ordinal and
 fingerprint columns let a private implementation unit recover the exact value
 without making this document a second rule owner.
 
-Approval of this document approves only which source values may be carried
-into a future private rule set. It does not approve implementation, negative
-fixture values that do not exist yet, Finicky installation or activation, a
-default-handler change, browser-lane changes, live browser qualification,
-merge, or release.
+The original approval selected which source values could be carried into a
+future private rule set. Nathan expanded that authority on 2026-09-11 to cover
+negative-fixture definition, implementation, automated proof, a draft pull
+request, Finicky installation and non-default trial, attended qualification,
+the default-handler switch, durability checks, and rollback proof. Browser
+lane policy remains out of scope, and no pull request may be merged.
 
 ## Audited source snapshots
 
@@ -60,6 +61,27 @@ No `OPENER-*` child is recommended. No inspected current source provides an
 approved bundle identifier or evidence that an opener is a stronger identity
 signal than the URL.
 
+## Approved negative neighbours
+
+Nathan's expanded delivery approval covers these concrete test-owned fixtures.
+The source table SHA-256 is
+`0884bc1b5fb855d332df4c04f3d0e3ea8324807474d5c01578b276517162fdc4`.
+
+| Fixture ID | Positive child | Fixture fingerprint | Boundary proved |
+| --- | --- | --- | --- |
+| `NEG-SHARED-01` | `SHARED-PATH-01` | `c80ea9a163af` | Deceptive sibling host falls through to personal. |
+| `NEG-SHARED-02` | `SHARED-PATH-02` | `264cf7f06439` | Same-host adjacent path falls through to personal. |
+| `NEG-SHARED-03` | `SHARED-PATH-03` | `ee964ce5c655` | Deceptive sibling host falls through to personal. |
+| `NEG-SHARED-04` | `SHARED-PATH-04` | `9a280df7c126` | Same-host adjacent path falls through to personal. |
+| `NEG-SHARED-05` | `SHARED-PATH-05` | `52761d005ecd` | Same-host sibling-path boundary falls through to personal. |
+| `NEG-SHARED-06` | `SHARED-PATH-06` | `a0971c9176c9` | Same-host adjacent path falls through to personal. |
+| `NEG-SHARED-07` | `SHARED-PATH-07` | `60cfc59377fa` | Same-host adjacent path falls through to personal. |
+
+These fixtures are independent expected-result evidence. They do not appear in
+the executable rule set. The focused matcher command discovered and passed all
+23 tests that cover the approved positives, these neighbours, generic DNS and
+path boundaries, rejects, recursion, and opener fallback.
+
 ## Retire from executable consideration
 
 | Child ID | Opaque source evidence | Reason |
@@ -102,14 +124,17 @@ sets above, plus the already proposed precedence:
 4. Deterministic personal fallback.
 
 First positive match wins. Invalid or ambiguous configuration rejects without
-dispatch. A future implementation unit must first author the seven concrete
-`NEG-SHARED-*` neighbours and return them for approval. Until that happens,
-the seven `SHARED-PATH-*` rows are approved carry-forward candidates but are
-not executable rules.
+dispatch. The seven concrete `NEG-SHARED-*` neighbours above are now authored,
+approved, and proven at the matcher seam. Their paired `SHARED-PATH-*` rows are
+therefore admitted to the executable private rule set.
 
 ## Approval record
 
 Nathan approved this conservative child-ID inventory as the only allowed
 input to the later negative-fixture and implementation units. Every held
-value remains excluded unless separately approved. This approval does not
-authorize implementation or live browser qualification.
+value remains excluded unless separately approved.
+
+Nathan then approved the complete delivery sequence from negative fixtures
+through implementation, automated proof, draft pull request, non-default
+trial, attended qualification, default-handler switch, durability checks,
+and rollback proof. Merging a pull request remains explicitly unauthorized.

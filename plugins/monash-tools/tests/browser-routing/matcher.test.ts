@@ -1,0 +1,127 @@
+import { describe, expect, test } from "bun:test";
+import { decideRoute } from "../../browser-routing/index.ts";
+import { asRuleId, createRouteDecider, type RouteRule } from "../../browser-routing/matcher.ts";
+import {
+  negativeSharedFixtures,
+  positiveRoutingFixtures,
+  rejectedRoutingFixtures,
+  suffixBoundaryFixture,
+} from "./fixtures.ts";
+
+describe("approved private routing fixtures", () => {
+  for (const fixture of positiveRoutingFixtures) {
+    test(`${fixture.expectedRuleId} selects the work role`, () => {
+      expect(decideRoute({ url: fixture.url })).toEqual({
+        destinationRole: "work-profile",
+        evidence: "url",
+        kind: "route",
+        matchedRuleId: asRuleId(fixture.expectedRuleId),
+      });
+    });
+  }
+
+  for (const fixture of negativeSharedFixtures) {
+    test(`${fixture.fixtureId} falls through to personal`, () => {
+      expect(decideRoute({ url: fixture.url })).toEqual({
+        destinationRole: "personal-profile",
+        evidence: "fallback",
+        kind: "route",
+        matchedRuleId: asRuleId(fixture.expectedRuleId),
+      });
+    });
+  }
+
+  test(`${suffixBoundaryFixture.fixtureId} rejects substring suffix matching`, () => {
+    expect(decideRoute({ url: suffixBoundaryFixture.url })).toEqual({
+      destinationRole: "personal-profile",
+      evidence: "fallback",
+      kind: "route",
+      matchedRuleId: asRuleId(suffixBoundaryFixture.expectedRuleId),
+    });
+  });
+});
+
+describe("input safety", () => {
+  for (const fixture of rejectedRoutingFixtures) {
+    test(`rejects ${fixture.expectedReason}`, () => {
+      expect(decideRoute({ url: fixture.url })).toEqual({
+        kind: "reject",
+        reason: fixture.expectedReason,
+        retry: "change-input",
+      });
+    });
+  }
+
+  test("rejects recursive delivery from Finicky", () => {
+    expect(
+      decideRoute({
+        opener: { bundleId: "se.johnste.finicky" },
+        url: "https://example.invalid/",
+      }),
+    ).toEqual({ kind: "reject", reason: "recursion", retry: "never" });
+  });
+
+  test("an unknown opener does not block deterministic fallback", () => {
+    expect(
+      decideRoute({
+        opener: { bundleId: "example.unknown-opener" },
+        url: "https://example.invalid/",
+      }),
+    ).toEqual({
+      destinationRole: "personal-profile",
+      evidence: "fallback",
+      kind: "route",
+      matchedRuleId: asRuleId("FALLBACK-01"),
+    });
+  });
+});
+
+describe("generic matcher boundaries", () => {
+  const fallback = {
+    destinationRole: "personal-profile",
+    id: asRuleId("FALLBACK-01"),
+    kind: "fallback",
+  } as const;
+
+  test("uses a DNS label boundary for suffixes", () => {
+    const rules = [
+      {
+        destinationRole: "work-profile",
+        hostSuffix: "work.example.invalid",
+        id: asRuleId("WORK-SUFFIX-99"),
+        kind: "host-suffix",
+      },
+      fallback,
+    ] as const satisfies readonly RouteRule[];
+    const decide = createRouteDecider(rules);
+
+    expect(decide({ url: "https://child.work.example.invalid/path" })).toMatchObject({
+      destinationRole: "work-profile",
+    });
+    expect(decide({ url: "https://notwork.example.invalid/path" })).toMatchObject({
+      destinationRole: "personal-profile",
+    });
+  });
+
+  test("uses a path-segment boundary for URL prefixes", () => {
+    const rules = [
+      {
+        destinationRole: "work-profile",
+        host: "shared.example.invalid",
+        id: asRuleId("SHARED-PATH-99"),
+        kind: "url-prefix",
+        negativeFixtureId: asRuleId("NEG-SHARED-99"),
+        pathPrefix: "/team/work",
+      },
+      fallback,
+    ] as const satisfies readonly RouteRule[];
+    const decide = createRouteDecider(rules);
+
+    expect(decide({ url: "https://shared.example.invalid/team/work/item" })).toMatchObject({
+      destinationRole: "work-profile",
+    });
+    expect(decide({ url: "https://shared.example.invalid/team/worker" })).toMatchObject({
+      destinationRole: "personal-profile",
+    });
+  });
+});

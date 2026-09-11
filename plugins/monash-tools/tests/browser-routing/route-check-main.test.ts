@@ -1,0 +1,57 @@
+import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
+import type { RouteDecider } from "../../browser-routing/matcher.ts";
+import { main } from "../../browser-routing/route-check.ts";
+
+afterEach(() => {
+  mock.restore();
+});
+
+describe("route-check terminal mappings", () => {
+  test("maps an invalid private rule set to exit 4", async () => {
+    const stdout = spyOn(console, "log").mockImplementation(() => {});
+    const stderr = spyOn(console, "error").mockImplementation(() => {});
+    const invalidRules: RouteDecider = () => ({
+      kind: "reject",
+      reason: "invalid-rule-set",
+      retry: "repair-config",
+    });
+
+    const exitCode = await main(
+      ["--request", "-", "--json"],
+      async () => JSON.stringify({ url: "https://example.invalid/" }),
+      invalidRules,
+    );
+
+    expect(exitCode).toBe(4);
+    expect(JSON.parse(String(stdout.mock.calls[0]?.[0]))).toMatchObject({
+      data: { outcome: "reject", reason: "invalid-rule-set" },
+      status: "ok",
+    });
+    expect(JSON.parse(String(stderr.mock.calls[0]?.[0]))).toMatchObject({
+      error: { action: "REPAIR_CONFIG", exitCodeHint: 4 },
+      status: "error",
+    });
+  });
+
+  test("maps an unexpected read failure to one safe retry and exit 5", async () => {
+    const stdout = spyOn(console, "log").mockImplementation(() => {});
+    const stderr = spyOn(console, "error").mockImplementation(() => {});
+
+    const exitCode = await main(["--request", "-", "--json"], async () => {
+      throw new Error("private source detail");
+    });
+
+    expect(exitCode).toBe(5);
+    expect(stdout).not.toHaveBeenCalled();
+    expect(JSON.parse(String(stderr.mock.calls[0]?.[0]))).toMatchObject({
+      error: {
+        action: "RETRY_ONCE",
+        exitCodeHint: 5,
+        safeToRetrySameInput: true,
+      },
+      message: "unexpected read-only runtime failure",
+      status: "error",
+    });
+    expect(String(stderr.mock.calls[0]?.[0])).not.toContain("private source detail");
+  });
+});
