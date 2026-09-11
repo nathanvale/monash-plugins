@@ -312,9 +312,9 @@ The private package now owns the matcher, approved rules, validation, Finicky
 adapter, read-only command, independent fixtures, and tests. On 2026-09-11:
 
 - `bun run typecheck` passed.
-- `bun run lint` passed across 13 files.
-- Agent Runner's focused matcher selector passed 23 tests in one file.
-- Agent Runner's complete browser-routing selector passed 43 tests in five
+- `bun run lint` passed across 14 files.
+- Agent Runner's focused matcher selector passed 24 tests in one file.
+- Agent Runner's complete browser-routing selector passed 46 tests in five
   files.
 - Disposable DNS-boundary, path-boundary, reject-to-fallback,
   reversed-precedence, and duplicate-dispatch mutations each made the complete

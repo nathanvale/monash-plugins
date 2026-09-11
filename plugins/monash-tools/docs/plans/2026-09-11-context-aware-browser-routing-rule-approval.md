@@ -79,7 +79,7 @@ The source table SHA-256 is
 
 These fixtures are independent expected-result evidence. They do not appear in
 the executable rule set. The focused matcher command discovered and passed all
-23 tests that cover the approved positives, these neighbours, generic DNS and
+24 tests that cover the approved positives, these neighbours, generic DNS and
 path boundaries, rejects, recursion, and opener fallback.
 
 ## Retire from executable consideration

@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
   createFinickyConfig,
-  type FinickyBrowserTarget,
+  type FinickyConcreteBrowserTarget,
   type FinickyConfig,
 } from "../../browser-routing/finicky-adapter.ts";
+import { asRuleId, type RouteDecider } from "../../browser-routing/matcher.ts";
 import {
   expectedProfileDisplayNames,
   negativeSharedFixtures,
@@ -11,7 +12,7 @@ import {
 } from "./fixtures.ts";
 
 type Dispatch = Readonly<{
-  browser: Exclude<FinickyBrowserTarget, null>;
+  browser: FinickyConcreteBrowserTarget;
   url: string;
 }>;
 
@@ -21,7 +22,14 @@ function simulateFinicky(config: FinickyConfig, input: string): readonly Dispatc
     if (!handler.match(url, { opener: null })) {
       continue;
     }
-    return handler.browser === null ? [] : [{ browser: handler.browser, url: url.href }];
+    if (handler.browser === null) {
+      return [];
+    }
+    const browser =
+      typeof handler.browser === "function"
+        ? handler.browser(url, { opener: null })
+        : handler.browser;
+    return [{ browser, url: url.href }];
   }
   return [{ browser: config.defaultBrowser, url: url.href }];
 }
@@ -50,6 +58,23 @@ describe("Finicky adapter composition", () => {
     expect(result).toHaveLength(1);
     expect(result[0]?.browser.profile).toBe(expectedProfileDisplayNames.work);
     expect(result[0]?.url).toBe(new URL(input).href);
+  });
+
+  test("evaluates one production adapter decision for one delivered URL", () => {
+    let decisionCount = 0;
+    const decide: RouteDecider = (input) => {
+      decisionCount += 1;
+      return {
+        destinationRole: input.url.includes("work") ? "work-profile" : "personal-profile",
+        evidence: "url",
+        kind: "route",
+        matchedRuleId: asRuleId("WORK-SUFFIX-99"),
+      };
+    };
+    const result = simulateFinicky(createFinickyConfig(decide), "https://work.example.invalid/");
+
+    expect(result).toHaveLength(1);
+    expect(decisionCount).toBe(1);
   });
 
   test("dispatches every negative neighbour exactly once to the personal profile", () => {

@@ -1,4 +1,12 @@
 // Test-owned private literals. Do not derive expected results from production rules.
+import type { FallbackRule, RuleId } from "../../browser-routing/matcher.ts";
+
+export const fallbackRuleFixture = {
+  destinationRole: "personal-profile",
+  id: "FALLBACK-01" as RuleId,
+  kind: "fallback",
+} as const satisfies FallbackRule;
+
 export const positiveRoutingFixtures = [
   { expectedRuleId: "WORK-SUFFIX-01", url: "https://staff.monash/" },
   { expectedRuleId: "SHARED-PATH-01", url: "https://monashuni.okta.com" },

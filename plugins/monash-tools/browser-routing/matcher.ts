@@ -86,6 +86,7 @@ export type RuleSetValidation =
         | "invalid-id"
         | "invalid-negative-pair"
         | "invalid-path-prefix"
+        | "invalid-precedence"
         | "overlapping-match";
       ok: false;
     }>;
@@ -183,11 +184,19 @@ function rulesOverlap(
   );
 }
 
+function precedenceRank(rule: Exclude<RouteRule, FallbackRule>): number {
+  if (rule.kind === "opener") {
+    return 0;
+  }
+  return isSharedRule(rule) ? 2 : 1;
+}
+
 export function validateRuleSet(rules: readonly RouteRule[]): RuleSetValidation {
   const ids = new Set<string>();
   const signatures = new Set<string>();
   const positives: Exclude<RouteRule, FallbackRule>[] = [];
   let fallbackCount = 0;
+  let lastPrecedence = -1;
 
   for (const [index, rule] of rules.entries()) {
     if (!/^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/.test(rule.id)) {
@@ -237,6 +246,12 @@ export function validateRuleSet(rules: readonly RouteRule[]): RuleSetValidation 
     } else if (rule.negativeFixtureId !== undefined) {
       return { code: "invalid-negative-pair", ok: false };
     }
+
+    const precedence = precedenceRank(rule);
+    if (precedence < lastPrecedence) {
+      return { code: "invalid-precedence", ok: false };
+    }
+    lastPrecedence = precedence;
 
     const signature = matchSignature(rule);
     if (signatures.has(signature)) {

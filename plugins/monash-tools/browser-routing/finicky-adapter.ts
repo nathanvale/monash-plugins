@@ -10,29 +10,33 @@ export type FinickyOpenOptions = Readonly<{
   }> | null;
 }>;
 
-export type FinickyBrowserTarget = null | Readonly<{
+export type FinickyConcreteBrowserTarget = Readonly<{
   name: "Google Chrome";
   openInBackground: false;
   profile: string;
 }>;
 
+export type FinickyBrowserResolver = (
+  url: URL,
+  options: FinickyOpenOptions,
+) => FinickyConcreteBrowserTarget;
+
+export type FinickyBrowserTarget = null | FinickyConcreteBrowserTarget | FinickyBrowserResolver;
+
 export type FinickyMatcher = (url: URL, options: FinickyOpenOptions) => boolean;
 
 export type FinickyConfig = Readonly<{
-  defaultBrowser: Exclude<FinickyBrowserTarget, null>;
+  defaultBrowser: FinickyConcreteBrowserTarget;
   handlers: Readonly<{
     browser: FinickyBrowserTarget;
     match: FinickyMatcher;
   }>[];
   options: Readonly<{
-    checkForUpdates: true;
-    hideIcon: false;
-    keepRunning: true;
     logRequests: false;
   }>;
 }>;
 
-function targetFor(role: "work-profile" | "personal-profile"): Exclude<FinickyBrowserTarget, null> {
+function targetFor(role: "work-profile" | "personal-profile"): FinickyConcreteBrowserTarget {
   return {
     ...PROFILE_DESTINATIONS[role],
     openInBackground: false,
@@ -49,25 +53,35 @@ function inputFor(url: URL, options: FinickyOpenOptions) {
 export function createFinickyConfig(
   decideRoute: RouteDecider = productionDecideRoute,
 ): FinickyConfig {
+  const decisions = new WeakMap<URL, ReturnType<RouteDecider>>();
+  const decisionFor = (url: URL, options: FinickyOpenOptions) => {
+    const existing = decisions.get(url);
+    if (existing) {
+      return existing;
+    }
+    const decision = decideRoute(inputFor(url, options));
+    decisions.set(url, decision);
+    return decision;
+  };
+
   return {
     defaultBrowser: targetFor("personal-profile"),
     handlers: [
       {
         browser: null,
-        match: (url, options) => decideRoute(inputFor(url, options)).kind === "reject",
+        match: (url, options) => decisionFor(url, options).kind === "reject",
       },
       {
-        browser: targetFor("work-profile"),
-        match: (url, options) => {
-          const decision = decideRoute(inputFor(url, options));
-          return decision.kind === "route" && decision.destinationRole === "work-profile";
+        browser: (url, options) => {
+          const decision = decisionFor(url, options);
+          return decision.kind === "route"
+            ? targetFor(decision.destinationRole)
+            : targetFor("personal-profile");
         },
+        match: () => true,
       },
     ],
     options: {
-      checkForUpdates: true,
-      hideIcon: false,
-      keepRunning: true,
       logRequests: false,
     },
   };

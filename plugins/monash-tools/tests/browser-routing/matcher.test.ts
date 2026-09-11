@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { decideRoute } from "../../browser-routing/index.ts";
 import { asRuleId, createRouteDecider, type RouteRule } from "../../browser-routing/matcher.ts";
 import {
+  fallbackRuleFixture,
   negativeSharedFixtures,
   positiveRoutingFixtures,
   rejectedRoutingFixtures,
@@ -77,12 +78,6 @@ describe("input safety", () => {
 });
 
 describe("generic matcher boundaries", () => {
-  const fallback = {
-    destinationRole: "personal-profile",
-    id: asRuleId("FALLBACK-01"),
-    kind: "fallback",
-  } as const;
-
   test("uses a DNS label boundary for suffixes", () => {
     const rules = [
       {
@@ -91,7 +86,7 @@ describe("generic matcher boundaries", () => {
         id: asRuleId("WORK-SUFFIX-99"),
         kind: "host-suffix",
       },
-      fallback,
+      fallbackRuleFixture,
     ] as const satisfies readonly RouteRule[];
     const decide = createRouteDecider(rules);
 
@@ -113,7 +108,7 @@ describe("generic matcher boundaries", () => {
         negativeFixtureId: asRuleId("NEG-SHARED-99"),
         pathPrefix: "/team/work",
       },
-      fallback,
+      fallbackRuleFixture,
     ] as const satisfies readonly RouteRule[];
     const decide = createRouteDecider(rules);
 
@@ -123,5 +118,31 @@ describe("generic matcher boundaries", () => {
     expect(decide({ url: "https://shared.example.invalid/team/worker" })).toMatchObject({
       destinationRole: "personal-profile",
     });
+  });
+
+  test("gives an approved opener rule precedence over a matching URL rule", () => {
+    const rules = [
+      {
+        bundleId: "example.approved-opener",
+        destinationRole: "work-profile",
+        id: asRuleId("OPENER-99"),
+        kind: "opener",
+      },
+      {
+        destinationRole: "work-profile",
+        hostSuffix: "work.example.invalid",
+        id: asRuleId("WORK-SUFFIX-99"),
+        kind: "host-suffix",
+      },
+      fallbackRuleFixture,
+    ] as const satisfies readonly RouteRule[];
+    const decide = createRouteDecider(rules);
+
+    expect(
+      decide({
+        opener: { bundleId: "example.approved-opener" },
+        url: "https://work.example.invalid/",
+      }),
+    ).toMatchObject({ evidence: "opener", matchedRuleId: asRuleId("OPENER-99") });
   });
 });

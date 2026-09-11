@@ -6,12 +6,7 @@ import {
   validateRuleSet,
 } from "../../browser-routing/matcher.ts";
 import { APPROVED_RULES } from "../../browser-routing/rules.ts";
-
-const fallback = {
-  destinationRole: "personal-profile",
-  id: asRuleId("FALLBACK-01"),
-  kind: "fallback",
-} as const;
+import { fallbackRuleFixture } from "./fixtures.ts";
 
 const shared = {
   destinationRole: "work-profile",
@@ -28,7 +23,7 @@ describe("rule-set validation", () => {
   });
 
   test("rejects a duplicate ID", () => {
-    expect(validateRuleSet([shared, { ...shared }, fallback])).toEqual({
+    expect(validateRuleSet([shared, { ...shared }, fallbackRuleFixture])).toEqual({
       code: "duplicate-id",
       ok: false,
     });
@@ -36,12 +31,15 @@ describe("rule-set validation", () => {
 
   test("rejects a missing or misplaced fallback", () => {
     expect(validateRuleSet([shared])).toEqual({ code: "invalid-fallback", ok: false });
-    expect(validateRuleSet([fallback, shared])).toEqual({ code: "invalid-fallback", ok: false });
+    expect(validateRuleSet([fallbackRuleFixture, shared])).toEqual({
+      code: "invalid-fallback",
+      ok: false,
+    });
   });
 
   test("rejects an unpaired shared-service rule", () => {
     const { negativeFixtureId: _, ...unpaired } = shared;
-    expect(validateRuleSet([unpaired, fallback] as readonly RouteRule[])).toEqual({
+    expect(validateRuleSet([unpaired, fallbackRuleFixture] as readonly RouteRule[])).toEqual({
       code: "invalid-negative-pair",
       ok: false,
     });
@@ -54,10 +52,25 @@ describe("rule-set validation", () => {
       negativeFixtureId: asRuleId("NEG-SHARED-98"),
       pathPrefix: "/work/nested",
     };
-    expect(validateRuleSet([shared, overlap, fallback])).toEqual({
+    expect(validateRuleSet([shared, overlap, fallbackRuleFixture])).toEqual({
       code: "overlapping-match",
       ok: false,
     });
+  });
+
+  test("rejects a URL rule placed before an opener override", () => {
+    const opener = {
+      bundleId: "example.opener",
+      destinationRole: "work-profile",
+      id: asRuleId("OPENER-99"),
+      kind: "opener",
+    } as const;
+
+    expect(validateRuleSet([shared, opener, fallbackRuleFixture])).toEqual({
+      code: "invalid-precedence",
+      ok: false,
+    });
+    expect(validateRuleSet([opener, shared, fallbackRuleFixture])).toEqual({ ok: true });
   });
 
   test("an invalid configuration fails closed before input evaluation", () => {
