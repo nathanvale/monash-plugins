@@ -6,7 +6,7 @@ import {
   validateRuleSet,
 } from "../../browser-routing/matcher.ts";
 import { APPROVED_RULES } from "../../browser-routing/rules.ts";
-import { fallbackRuleFixture } from "./fixtures.ts";
+import { fallbackRuleFixture, negativeSharedFixtures } from "./fixtures.ts";
 
 const shared = {
   destinationRole: "work-profile",
@@ -20,6 +20,21 @@ const shared = {
 describe("rule-set validation", () => {
   test("accepts the approved private rules", () => {
     expect(validateRuleSet(APPROVED_RULES)).toEqual({ ok: true });
+  });
+
+  test("pairs every shared rule with its independent negative fixture", () => {
+    const productionPairs = new Set(
+      APPROVED_RULES.filter((rule) => "negativeFixtureId" in rule).map(
+        (rule) => `${rule.id}\u0000${rule.negativeFixtureId}`,
+      ),
+    );
+    const fixturePairs = new Set(
+      negativeSharedFixtures.map(
+        (fixture) => `${fixture.positiveRuleId}\u0000${fixture.fixtureId}`,
+      ),
+    );
+
+    expect(productionPairs).toEqual(fixturePairs);
   });
 
   test("rejects a duplicate ID", () => {
