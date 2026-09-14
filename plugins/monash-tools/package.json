@@ -1,0 +1,21 @@
+{
+  "name": "@monash-plugins/monash-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:finicky": "bun build browser-routing/finicky.config.ts --target browser --format esm --outfile dist/finicky.config.js",
+    "check": "bun run typecheck && bun run typecheck:finicky-installed && bun run lint && bun run test",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "route-check": "bun run browser-routing/route-check.ts",
+    "test": "bun test tests/browser-routing",
+    "test:matcher": "bun test tests/browser-routing/matcher.test.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck:finicky-installed": "tsc --noEmit -p tsconfig.finicky-installed.json"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.13",
+    "@types/bun": "1.4.2",
+    "typescript": "5.9.3"
+  }
+}
