@@ -78,6 +78,46 @@ describe("input safety", () => {
 });
 
 describe("generic matcher boundaries", () => {
+  test.each([
+    {
+      rule: {
+        destinationRole: "work-profile",
+        host: "work.example.invalid",
+        id: asRuleId("WORK-HOST-99"),
+        kind: "exact-host",
+      },
+      url: "https://work.example.invalid./path",
+    },
+    {
+      rule: {
+        destinationRole: "work-profile",
+        hostSuffix: "work.example.invalid",
+        id: asRuleId("WORK-SUFFIX-99"),
+        kind: "host-suffix",
+      },
+      url: "https://child.work.example.invalid./path",
+    },
+    {
+      rule: {
+        destinationRole: "work-profile",
+        host: "shared.example.invalid",
+        id: asRuleId("SHARED-PATH-99"),
+        kind: "url-prefix",
+        negativeFixtureId: asRuleId("NEG-SHARED-99"),
+        pathPrefix: "/team/work",
+      },
+      url: "https://shared.example.invalid./team/work/item",
+    },
+  ] as const)("normalizes a terminal DNS dot for $rule.kind matching", ({ rule, url }) => {
+    const decide = createRouteDecider([rule, fallbackRuleFixture]);
+
+    expect(decide({ url })).toMatchObject({
+      destinationRole: "work-profile",
+      evidence: "url",
+      matchedRuleId: rule.id,
+    });
+  });
+
   test("uses a DNS label boundary for suffixes", () => {
     const rules = [
       {

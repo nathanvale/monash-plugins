@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build:finicky": "bun build browser-routing/finicky.config.ts --target browser --format esm --outfile dist/finicky.config.js",
-    "check": "bun run typecheck && bun run lint && bun run test",
+    "check": "bun run typecheck && bun run typecheck:finicky-installed && bun run lint && bun run test",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "route-check": "bun run browser-routing/route-check.ts",

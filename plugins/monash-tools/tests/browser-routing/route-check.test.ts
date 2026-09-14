@@ -21,7 +21,7 @@ afterEach(async () => {
   }
 });
 
-async function run(args: readonly string[], stdin = "") {
+async function run(args: readonly string[], stdin = "", closeStdin = true) {
   const cwd = await mkdtemp(resolve(tmpdir(), "route-check-test-"));
   temporaryDirectories.push(cwd);
   const child = Bun.spawn([process.execPath, "run", SCRIPT, ...args], {
@@ -31,13 +31,15 @@ async function run(args: readonly string[], stdin = "") {
     stdout: "pipe",
   });
   child.stdin.write(stdin);
-  child.stdin.end();
-  const [exitCode, stdout, stderr, files] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    readdir(cwd),
-  ]);
+  if (closeStdin) {
+    child.stdin.end();
+  }
+  const stdoutObservation = new Response(child.stdout).text();
+  const stderrObservation = new Response(child.stderr).text();
+  const exitCode = await child.exited;
+  const stdout = await stdoutObservation;
+  const stderr = await stderrObservation;
+  const files = await readdir(cwd);
   return { exitCode, files, stderr, stdout };
 }
 
@@ -110,6 +112,24 @@ describe("route-check public process", () => {
       schemaVersion: 1,
       status: "error",
     });
+  });
+
+  test("rejects stdin overflow without waiting for EOF", async () => {
+    const result = await Promise.race([
+      run(["--request", "-", "--json"], "x".repeat(65_537), false),
+      Bun.sleep(2_000).then(() => {
+        throw new Error("route-check waited for stdin EOF after observing the overflow byte");
+      }),
+    ]);
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stdout).toBe("");
+    expect(JSON.parse(result.stderr)).toMatchObject({
+      error: { code: "E_USAGE" },
+      message: "request exceeds maximum size",
+      status: "error",
+    });
+    expect(result.files).toEqual([]);
   });
 
   test("rejects oversized and over-specified requests before matching", async () => {

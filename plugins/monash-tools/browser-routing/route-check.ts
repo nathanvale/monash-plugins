@@ -10,6 +10,8 @@ import type {
 const SCHEMA_VERSION = 1 as const;
 const MAX_REQUEST_BYTES = 65_536;
 
+class RequestTooLargeError extends Error {}
+
 const HELP = `Usage:
   bun run route-check -- --request - [--json]
   bun run route-check -- --help
@@ -106,6 +108,41 @@ function parseRequest(text: string): RouteInput | null {
   return bundleId === undefined
     ? { opener: {}, url: value.url }
     : { opener: { bundleId }, url: value.url };
+}
+
+async function readStdinText(): Promise<string> {
+  const reader = Bun.stdin.stream().getReader();
+  const chunks: Uint8Array[] = [];
+  let byteLength = 0;
+
+  try {
+    while (byteLength <= MAX_REQUEST_BYTES) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+
+      const remaining = MAX_REQUEST_BYTES + 1 - byteLength;
+      const chunk = value.subarray(0, remaining);
+      chunks.push(chunk);
+      byteLength += chunk.byteLength;
+    }
+
+    if (byteLength > MAX_REQUEST_BYTES) {
+      await reader.cancel().catch(() => {});
+      throw new RequestTooLargeError();
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(byteLength);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
 }
 
 function hintForUsage(): ErrorHint {
@@ -251,12 +288,16 @@ export async function main(
       hintForReject(decision.reason, decision.retry),
     );
     return decision.reason === "invalid-rule-set" ? 4 : 3;
-  } catch {
+  } catch (error) {
+    if (error instanceof RequestTooLargeError) {
+      writeError(parsed.json, "request exceeds maximum size", hintForUsage());
+      return 2;
+    }
     writeError(parsed.json, "unexpected read-only runtime failure", hintForUnexpected());
     return 5;
   }
 }
 
 if (import.meta.main) {
-  process.exitCode = await main(Bun.argv.slice(2), () => Bun.stdin.text());
+  process.exitCode = await main(Bun.argv.slice(2), readStdinText);
 }

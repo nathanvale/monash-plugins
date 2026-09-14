@@ -102,7 +102,12 @@ export function asRuleId(value: string): RuleId {
 }
 
 function isNormalizedHost(value: string): boolean {
-  if (value.length === 0 || value !== value.toLowerCase() || value.startsWith(".")) {
+  if (
+    value.length === 0 ||
+    value !== value.toLowerCase() ||
+    value.startsWith(".") ||
+    value.endsWith(".")
+  ) {
     return false;
   }
 
@@ -112,6 +117,10 @@ function isNormalizedHost(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+function normalizedRuntimeHost(hostname: string): string {
+  return hostname.endsWith(".") ? hostname.slice(0, -1) : hostname;
 }
 
 function isSharedRule(rule: RouteRule): rule is ExactHostRule | UrlPrefixRule {
@@ -292,13 +301,15 @@ function matchesRule(
   url: URL,
   opener: OpenerContext | null,
 ): boolean {
+  const hostname = normalizedRuntimeHost(url.hostname);
+
   switch (rule.kind) {
     case "exact-host":
-      return url.hostname === rule.host;
+      return hostname === rule.host;
     case "host-suffix":
-      return hostWithinSuffix(url.hostname, rule.hostSuffix);
+      return hostWithinSuffix(hostname, rule.hostSuffix);
     case "url-prefix":
-      return url.hostname === rule.host && pathContains(rule.pathPrefix, url.pathname);
+      return hostname === rule.host && pathContains(rule.pathPrefix, url.pathname);
     case "opener":
       return opener?.bundleId === rule.bundleId;
   }

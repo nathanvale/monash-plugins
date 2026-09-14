@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
-import type { RouteDecider } from "../../browser-routing/matcher.ts";
+import { asRuleId, type RouteDecider } from "../../browser-routing/matcher.ts";
 import { main } from "../../browser-routing/route-check.ts";
 
 afterEach(() => {
@@ -53,5 +53,31 @@ describe("route-check terminal mappings", () => {
       status: "error",
     });
     expect(String(stderr.mock.calls[0]?.[0])).not.toContain("private source detail");
+  });
+
+  test("retains request-size validation for injected readers", async () => {
+    const stdout = spyOn(console, "log").mockImplementation(() => {});
+    const stderr = spyOn(console, "error").mockImplementation(() => {});
+    const routeDecider = mock(() => ({
+      destinationRole: "work-profile" as const,
+      evidence: "url" as const,
+      kind: "route" as const,
+      matchedRuleId: asRuleId("SHOULD-NOT-RUN"),
+    }));
+
+    const exitCode = await main(
+      ["--request", "-", "--json"],
+      async () => JSON.stringify({ url: `https://example.invalid/${"x".repeat(65_536)}` }),
+      routeDecider,
+    );
+
+    expect(exitCode).toBe(2);
+    expect(routeDecider).not.toHaveBeenCalled();
+    expect(stdout).not.toHaveBeenCalled();
+    expect(JSON.parse(String(stderr.mock.calls[0]?.[0]))).toMatchObject({
+      error: { code: "E_USAGE" },
+      message: "invalid request shape",
+      status: "error",
+    });
   });
 });

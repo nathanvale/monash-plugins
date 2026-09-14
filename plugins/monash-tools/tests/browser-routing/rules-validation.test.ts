@@ -37,6 +37,33 @@ describe("rule-set validation", () => {
     });
   });
 
+  test.each([
+    {
+      rule: {
+        destinationRole: "work-profile",
+        host: "work.example.invalid.",
+        id: asRuleId("WORK-HOST-99"),
+        kind: "exact-host",
+      },
+    },
+    {
+      rule: {
+        destinationRole: "work-profile",
+        hostSuffix: "work.example.invalid.",
+        id: asRuleId("WORK-SUFFIX-99"),
+        kind: "host-suffix",
+      },
+    },
+    {
+      rule: { ...shared, host: "tenant.shared.example.invalid." },
+    },
+  ] as const)("rejects a terminal DNS dot in $rule.kind configuration", ({ rule }) => {
+    expect(validateRuleSet([rule, fallbackRuleFixture])).toEqual({
+      code: "invalid-host",
+      ok: false,
+    });
+  });
+
   test("rejects an unpaired shared-service rule", () => {
     const { negativeFixtureId: _, ...unpaired } = shared;
     expect(validateRuleSet([unpaired, fallbackRuleFixture] as readonly RouteRule[])).toEqual({
