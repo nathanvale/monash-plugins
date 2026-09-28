@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { link, lstat, mkdir, open, rename, unlink } from "node:fs/promises";
+import { link, lstat, mkdir, open, readdir, rename, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +23,8 @@ export class InstallError extends Error {
 }
 
 type Artifact = Readonly<{ bytes: Uint8Array; hash: string; mode: number }>;
+export type BackupFingerprint = Readonly<{ hash: string; mode: number }>;
+export type BackupReadback = (path: string) => Promise<BackupFingerprint | null>;
 type Manifest = Readonly<{ version: 1; candidateHash: string; sourceRevision: string }>;
 type Preview = Readonly<{
   version: 1;
@@ -161,8 +163,8 @@ async function writeSynced(path: string, bytes: Uint8Array | string): Promise<vo
   await syncDirectory(dirname(path));
 }
 
-async function writeNew(path: string, bytes: Uint8Array | string): Promise<void> {
-  const temporary = `${path}.${randomUUID()}.tmp`;
+async function writeNew(path: string, bytes: Uint8Array | string, ownerId?: string): Promise<void> {
+  const temporary = `${path}.${ownerId ? `${ownerId}.` : ""}${randomUUID()}.tmp`;
   try {
     await writeSynced(temporary, bytes);
     await link(temporary, path);
@@ -172,8 +174,12 @@ async function writeNew(path: string, bytes: Uint8Array | string): Promise<void>
   }
 }
 
-async function writeAtomic(path: string, bytes: Uint8Array | string): Promise<void> {
-  const temporary = `${path}.${randomUUID()}.tmp`;
+async function writeAtomic(
+  path: string,
+  bytes: Uint8Array | string,
+  ownerId?: string,
+): Promise<void> {
+  const temporary = `${path}.${ownerId ? `${ownerId}.` : ""}${randomUUID()}.tmp`;
   try {
     await writeSynced(temporary, bytes);
     await rename(temporary, path);
@@ -316,12 +322,16 @@ async function activeState(stateDir: string): Promise<Active | null> {
   return value ? activeFrom(value) : null;
 }
 
-async function storeActive(stateDir: string, active: Active): Promise<void> {
-  await writeAtomic(join(stateDir, "active.json"), `${JSON.stringify(active)}\n`);
+async function storeActive(stateDir: string, active: Active, ownerId: string): Promise<void> {
+  await writeAtomic(join(stateDir, "active.json"), `${JSON.stringify(active)}\n`, ownerId);
 }
 
 async function storeTransaction(stateDir: string, transaction: Transaction): Promise<void> {
-  await writeAtomic(transactionPath(stateDir, transaction.id), `${JSON.stringify(transaction)}\n`);
+  await writeAtomic(
+    transactionPath(stateDir, transaction.id),
+    `${JSON.stringify(transaction)}\n`,
+    transaction.id,
+  );
 }
 
 async function loadTransaction(stateDir: string, id: string): Promise<Transaction> {
@@ -342,7 +352,7 @@ async function loadPreview(stateDir: string, id: string): Promise<Preview> {
 
 async function acquireLock(stateDir: string, lock: Lock): Promise<void> {
   try {
-    await writeNew(join(stateDir, "lock"), `${JSON.stringify(lock)}\n`);
+    await writeNew(join(stateDir, "lock"), `${JSON.stringify(lock)}\n`, lock.previewId);
   } catch (error) {
     if (isCode(error, "EEXIST")) throw new InstallError("transaction-locked");
     throw error;
@@ -358,8 +368,9 @@ async function replaceTarget(
   path: string,
   bytes: Uint8Array,
   expectedHash: string | null,
-): Promise<string> {
-  const temporary = join(dirname(path), `.finicky-install-${randomUUID()}.tmp`);
+  transactionId: string,
+): Promise<BackupFingerprint> {
+  const temporary = join(dirname(path), `.finicky-install-${transactionId}-${randomUUID()}.tmp`);
   try {
     await writeSynced(temporary, bytes);
     if (((await readArtifact(path))?.hash ?? null) !== expectedHash) {
@@ -371,23 +382,29 @@ async function replaceTarget(
     if (!installed || installed.hash !== hash(bytes) || installed.mode !== 0o600) {
       throw new InstallError("readback-mismatch");
     }
-    return installed.hash;
+    return { hash: installed.hash, mode: installed.mode };
   } finally {
     await unlink(temporary).catch(() => {});
   }
 }
 
-export async function buildCandidate(paths: InstallPaths): Promise<Record<string, unknown>> {
-  const source = await readArtifact(paths.sourcePath);
+async function validatedSource(
+  path: string,
+): Promise<Readonly<{ text: string; revision: string }>> {
+  const source = await readArtifact(path);
   if (!source) throw new InstallError("source-missing");
-  const sourceText = new TextDecoder().decode(source.bytes);
+  const text = new TextDecoder().decode(source.bytes);
   try {
-    const document = parseRuleText(sourceText);
+    const document = parseRuleText(text);
     validateFixtureInventory(document.rules, fixtureInventory);
   } catch (error) {
     if (error instanceof RuleDocumentError) throw new InstallError("invalid-rule-source");
     throw error;
   }
+  return { text, revision: source.hash };
+}
+
+async function bundleSnapshot(sourceText: string): Promise<Uint8Array> {
   let snapshotLoads = 0;
   const built = await Bun.build({
     entrypoints: [entrypoint],
@@ -408,34 +425,59 @@ export async function buildCandidate(paths: InstallPaths): Promise<Record<string
   if (!built.success || snapshotLoads !== 1 || built.outputs.length !== 1) {
     throw new InstallError("build-failed");
   }
-  if ((await sourceRevision(paths.sourcePath)) !== source.hash)
-    throw new InstallError("stale-source");
   const output = built.outputs[0];
   if (!output) throw new InstallError("build-failed");
-  const bytes = new Uint8Array(await output.arrayBuffer());
+  return new Uint8Array(await output.arrayBuffer());
+}
+
+async function saveCandidate(
+  dir: string,
+  bytes: Uint8Array,
+  revision: string,
+): Promise<Readonly<{ hash: string; mode: number }>> {
   const candidateHash = hash(bytes);
-  await restrictedDirectory(paths.candidateDir);
-  const bundlePath = join(paths.candidateDir, `${candidateHash}.js`);
-  const manifestPath = join(paths.candidateDir, `${candidateHash}.manifest.json`);
+  await restrictedDirectory(dir);
+  const bundlePath = join(dir, `${candidateHash}.js`);
+  const manifestPath = join(dir, `${candidateHash}.manifest.json`);
   const existing = await readArtifact(bundlePath);
   if (existing) {
     if (existing.hash !== candidateHash || (existing.mode & 0o077) !== 0) {
       throw new InstallError("candidate-corrupt");
     }
   } else {
-    await writeNew(bundlePath, bytes);
+    await writeNew(bundlePath, bytes, candidateHash);
   }
-  const manifest: Manifest = { version: 1, candidateHash, sourceRevision: source.hash };
+  const manifest: Manifest = { version: 1, candidateHash, sourceRevision: revision };
   const existingManifest = await readRecord(manifestPath, "invalid-manifest");
   if (existingManifest) {
     if (manifestFrom(existingManifest).candidateHash !== candidateHash)
       throw new InstallError("candidate-conflict");
     if (JSON.stringify(manifestFrom(existingManifest)) !== JSON.stringify(manifest))
-      await writeAtomic(manifestPath, `${JSON.stringify(manifest)}\n`);
+      await writeAtomic(manifestPath, `${JSON.stringify(manifest)}\n`, candidateHash);
   } else {
-    await writeNew(manifestPath, `${JSON.stringify(manifest)}\n`);
+    await writeNew(manifestPath, `${JSON.stringify(manifest)}\n`, candidateHash);
   }
-  return { state: "built", candidateHash, sourceRevision: source.hash, candidateMode: 0o600 };
+  const observed = await candidate(dir, candidateHash);
+  return { hash: observed.artifact.hash, mode: observed.artifact.mode };
+}
+
+export async function buildCandidate(paths: InstallPaths): Promise<Record<string, unknown>> {
+  const source = await validatedSource(paths.sourcePath);
+  const bytes = await bundleSnapshot(source.text);
+  if ((await sourceRevision(paths.sourcePath)) !== source.revision)
+    throw new InstallError("stale-source");
+  const saved = await saveCandidate(paths.candidateDir, bytes, source.revision);
+  return {
+    state: "built",
+    sourceState: "validated",
+    sourceRevision: source.revision,
+    builtState: "hash-verified",
+    candidateHash: saved.hash,
+    candidateMode: saved.mode,
+    installedState: "not-checked",
+    finickyReload: "unverified",
+    visibleRoute: "unverified",
+  };
 }
 
 export async function previewInstall(
@@ -459,19 +501,71 @@ export async function previewInstall(
     sourceRevision: built.manifest.sourceRevision,
     priorHash,
   };
-  await writeNew(previewPath(paths.stateDir, preview.id), `${JSON.stringify(preview)}\n`);
+  await writeNew(
+    previewPath(paths.stateDir, preview.id),
+    `${JSON.stringify(preview)}\n`,
+    preview.id,
+  );
   return {
     state: "previewed",
     previewId: preview.id,
     candidateHash: id,
+    sourceState: "revision-checked",
     sourceRevision: preview.sourceRevision,
+    builtState: "hash-verified",
+    installedState: "hash-observed-only",
     observedTargetHash: priorHash,
+    finickyReload: "unverified",
+    visibleRoute: "unverified",
   };
 }
+
+async function checkedApplyInputs(stateDir: string, preview: Preview) {
+  if (await readArtifact(transactionPath(stateDir, preview.id)))
+    throw new InstallError("preview-consumed");
+  const built = await candidate(preview.candidateDir, preview.candidateHash);
+  if (
+    built.manifest.sourceRevision !== preview.sourceRevision ||
+    (await sourceRevision(preview.sourcePath)) !== preview.sourceRevision
+  )
+    throw new InstallError("stale-source");
+  const prior = await readArtifact(preview.targetPath);
+  if ((prior?.hash ?? null) !== preview.priorHash) throw new InstallError("stale-target");
+  const active = await activeState(stateDir);
+  const previousTransactionId =
+    active?.targetHash === preview.priorHash ? active.transactionId : null;
+  return { built, prior, previousTransactionId };
+}
+
+async function preserveBackup(
+  stateDir: string,
+  preview: Preview,
+  prior: Artifact | null,
+  readBackup: BackupReadback,
+): Promise<BackupFingerprint | null> {
+  if (!prior) return null;
+  const path = backupPath(stateDir, preview.id);
+  try {
+    await writeNew(path, prior.bytes, preview.id);
+  } catch (error) {
+    if (isCode(error, "EEXIST")) throw new InstallError("backup-collision");
+    throw error;
+  }
+  const observed = await readBackup(path);
+  if (!observed || observed.hash !== prior.hash || observed.mode !== 0o600)
+    throw new InstallError("backup-mismatch");
+  return observed;
+}
+
+const defaultBackupReadback: BackupReadback = async (path) => {
+  const artifact = await readArtifact(path);
+  return artifact ? { hash: artifact.hash, mode: artifact.mode } : null;
+};
 
 export async function applyInstall(
   stateDir: string,
   previewId: string,
+  readBackup: BackupReadback = defaultBackupReadback,
 ): Promise<Record<string, unknown>> {
   await stateDirectories(stateDir);
   const preview = await loadPreview(stateDir, validId(previewId));
@@ -484,28 +578,8 @@ export async function applyInstall(
   let prepared = false;
   let keepLock = false;
   try {
-    if (await readArtifact(transactionPath(stateDir, preview.id))) {
-      throw new InstallError("preview-consumed");
-    }
-    const built = await candidate(preview.candidateDir, preview.candidateHash);
-    if (
-      built.manifest.sourceRevision !== preview.sourceRevision ||
-      (await sourceRevision(preview.sourcePath)) !== preview.sourceRevision
-    ) {
-      throw new InstallError("stale-source");
-    }
-    const prior = await readArtifact(preview.targetPath);
-    if ((prior?.hash ?? null) !== preview.priorHash) throw new InstallError("stale-target");
-    const previousActive = await activeState(stateDir);
-    const previousTransactionId =
-      previousActive?.targetHash === preview.priorHash ? previousActive.transactionId : null;
-    if (prior) {
-      await writeNew(backupPath(stateDir, preview.id), prior.bytes);
-      const backup = await readArtifact(backupPath(stateDir, preview.id));
-      if (!backup || backup.hash !== prior.hash || backup.mode !== 0o600) {
-        throw new InstallError("backup-mismatch");
-      }
-    }
+    const { built, prior, previousTransactionId } = await checkedApplyInputs(stateDir, preview);
+    const backup = await preserveBackup(stateDir, preview, prior, readBackup);
     const transaction: Transaction = {
       version: 1,
       id: preview.id,
@@ -518,23 +592,33 @@ export async function applyInstall(
     };
     await storeTransaction(stateDir, transaction);
     prepared = true;
-    const installedHash = await replaceTarget(
+    const installed = await replaceTarget(
       preview.targetPath,
       built.artifact.bytes,
       preview.priorHash,
+      preview.id,
     );
     await storeTransaction(stateDir, { ...transaction, phase: "installed" });
-    await storeActive(stateDir, { transactionId: preview.id, targetHash: installedHash });
+    await storeActive(
+      stateDir,
+      { transactionId: preview.id, targetHash: installed.hash },
+      preview.id,
+    );
     return {
       state: "installed-bytes-verified",
       transactionId: preview.id,
+      sourceState: "revision-rechecked",
       sourceRevision: preview.sourceRevision,
+      builtState: "hash-verified",
       candidateHash: preview.candidateHash,
       priorHash: preview.priorHash,
-      backupHash: prior?.hash ?? null,
-      observedInstalledHash: installedHash,
-      installedMode: 0o600,
-      backupMode: prior ? 0o600 : null,
+      backupHash: backup?.hash ?? null,
+      installedState: "bytes-verified",
+      observedInstalledHash: installed.hash,
+      installedMode: installed.mode,
+      backupMode: backup?.mode ?? null,
+      finickyReload: "unverified",
+      visibleRoute: "unverified",
     };
   } catch (error) {
     if (prepared) {
@@ -561,12 +645,30 @@ export async function verifyInstall(
   return {
     state: byteIdentity ? "installed-bytes-verified" : "unknown",
     transactionId: transaction.id,
+    sourceState: "not-checked",
+    sourceRevision: transaction.sourceRevision,
+    builtState: "recorded-hash-only",
+    installedState: byteIdentity ? "bytes-verified" : "unknown",
     expectedHash: transaction.candidateHash,
     observedHash: observed?.hash ?? null,
     byteIdentity,
     finickyReload: "unverified",
     visibleRoute: "unverified",
   };
+}
+
+async function checkedRollback(stateDir: string, transaction: Transaction): Promise<Artifact> {
+  if (transaction.phase !== "installed" || !transaction.priorHash)
+    throw new InstallError("rollback-unavailable");
+  const active = await activeState(stateDir);
+  if (active?.transactionId !== transaction.id || active.targetHash !== transaction.candidateHash)
+    throw new InstallError("stale-transaction");
+  const target = await readArtifact(transaction.targetPath);
+  if (target?.hash !== transaction.candidateHash) throw new InstallError("stale-target");
+  const backup = await readArtifact(backupPath(stateDir, transaction.id));
+  if (!backup || backup.hash !== transaction.priorHash || backup.mode !== 0o600)
+    throw new InstallError("backup-mismatch");
+  return backup;
 }
 
 export async function rollbackInstall(
@@ -584,38 +686,32 @@ export async function rollbackInstall(
   let replacementStarted = false;
   let keepLock = false;
   try {
-    if (transaction.phase !== "installed" || !transaction.priorHash) {
-      throw new InstallError("rollback-unavailable");
-    }
-    const active = await activeState(stateDir);
-    if (
-      active?.transactionId !== transaction.id ||
-      active.targetHash !== transaction.candidateHash
-    ) {
-      throw new InstallError("stale-transaction");
-    }
-    const target = await readArtifact(transaction.targetPath);
-    if (target?.hash !== transaction.candidateHash) throw new InstallError("stale-target");
-    const backup = await readArtifact(backupPath(stateDir, transaction.id));
-    if (!backup || backup.hash !== transaction.priorHash || backup.mode !== 0o600) {
-      throw new InstallError("backup-mismatch");
-    }
+    const backup = await checkedRollback(stateDir, transaction);
     replacementStarted = true;
-    const restoredHash = await replaceTarget(
+    const restored = await replaceTarget(
       transaction.targetPath,
       backup.bytes,
       transaction.candidateHash,
+      transaction.id,
     );
     await storeTransaction(stateDir, { ...transaction, phase: "restored" });
-    await storeActive(stateDir, {
-      transactionId: transaction.previousTransactionId,
-      targetHash: restoredHash,
-    });
+    await storeActive(
+      stateDir,
+      {
+        transactionId: transaction.previousTransactionId,
+        targetHash: restored.hash,
+      },
+      transaction.id,
+    );
     return {
       state: "restored",
       transactionId: transaction.id,
-      restoredHash,
-      restoredMode: 0o600,
+      sourceState: "not-checked",
+      sourceRevision: transaction.sourceRevision,
+      builtState: "recorded-hash-only",
+      installedState: "prior-bytes-verified",
+      restoredHash: restored.hash,
+      restoredMode: restored.mode,
       finickyReload: "unverified",
       visibleRoute: "unverified",
     };
@@ -640,81 +736,193 @@ function ownerAlive(pid: number): boolean {
   }
 }
 
-export async function recoverInstall(
-  stateDir: string,
-  expectedTargetHash?: string | null,
-): Promise<Record<string, unknown>> {
+type RecoveryObservation = Readonly<{
+  lock: Lock;
+  preview: Preview;
+  transaction: Transaction | null;
+  observedHash: string | null;
+  state: "unchanged" | "installed-bytes-observed" | "prior-bytes-observed" | "unknown";
+  ownedTemps: readonly string[];
+  backupCollision: boolean;
+}>;
+
+async function ownedTemps(stateDir: string, lock: Lock): Promise<string[]> {
+  const id = lock.previewId;
+  const suffix = "[a-f0-9-]{36}\\.tmp";
+  const places = [
+    { dir: dirname(lock.targetPath), pattern: new RegExp(`^\\.finicky-install-${id}-${suffix}$`) },
+    { dir: stateDir, pattern: new RegExp(`^(?:lock|active\\.json)\\.${id}\\.${suffix}$`) },
+    { dir: join(stateDir, "previews"), pattern: new RegExp(`^${id}\\.json\\.${id}\\.${suffix}$`) },
+    {
+      dir: join(stateDir, "transactions"),
+      pattern: new RegExp(`^${id}\\.json\\.${id}\\.${suffix}$`),
+    },
+    { dir: join(stateDir, "backups"), pattern: new RegExp(`^${id}\\.js\\.${id}\\.${suffix}$`) },
+  ];
+  const found: string[] = [];
+  for (const place of places) {
+    const names = await readdir(place.dir).catch((error: unknown) => {
+      if (isMissing(error)) return [];
+      throw error;
+    });
+    for (const name of names) {
+      if (!place.pattern.test(name)) continue;
+      const path = join(place.dir, name);
+      const info = await lstat(path);
+      if (!info.isFile() || (info.mode & 0o777) !== 0o600 || info.uid !== process.getuid?.())
+        throw new InstallError("unsafe-temporary-artifact");
+      found.push(path);
+    }
+  }
+  return found;
+}
+
+async function observeRecovery(stateDir: string): Promise<RecoveryObservation | null> {
   try {
     const info = await lstat(stateDir);
     if (!info.isDirectory() || (info.mode & 0o077) !== 0)
       throw new InstallError("unsafe-state-mode");
   } catch (error) {
-    if (!isMissing(error)) throw error;
-    if (expectedTargetHash !== undefined) throw new InstallError("no-interruption");
-    return { state: "no-interruption", lockPresent: false };
+    if (isMissing(error)) return null;
+    throw error;
   }
   const lockValue = await readRecord(join(stateDir, "lock"), "invalid-lock");
-  if (!lockValue) {
-    if (expectedTargetHash !== undefined) throw new InstallError("no-interruption");
-    return { state: "no-interruption", lockPresent: false };
-  }
+  if (!lockValue) return null;
   const lock = lockFrom(lockValue);
   if (ownerAlive(lock.pid)) throw new InstallError("transaction-active");
   const preview = await loadPreview(stateDir, lock.previewId);
   if (preview.targetPath !== lock.targetPath) throw new InstallError("invalid-lock");
-  const transactionValue = await readRecord(
-    transactionPath(stateDir, lock.previewId),
-    "invalid-transaction",
-  );
-  const transaction = transactionValue ? transactionFrom(transactionValue) : null;
+  const value = await readRecord(transactionPath(stateDir, lock.previewId), "invalid-transaction");
+  const transaction = value ? transactionFrom(value) : null;
   const observedHash = (await readArtifact(lock.targetPath))?.hash ?? null;
-  let state: string;
-  if (!transaction) state = observedHash === preview.priorHash ? "unchanged" : "unknown";
-  else if (observedHash === transaction.candidateHash) state = "installed-bytes-observed";
-  else if (observedHash === transaction.priorHash) state = "prior-bytes-observed";
-  else state = "unknown";
+  const state = recoveryState(transaction, preview, observedHash);
+  const temps = await ownedTemps(stateDir, lock);
+  const backupCollision =
+    !transaction && !!(await readArtifact(backupPath(stateDir, lock.previewId)));
+  return { lock, preview, transaction, observedHash, state, ownedTemps: temps, backupCollision };
+}
+
+function recoveryState(
+  transaction: Transaction | null,
+  preview: Preview,
+  observedHash: string | null,
+): RecoveryObservation["state"] {
+  if (!transaction) return observedHash === preview.priorHash ? "unchanged" : "unknown";
+  if (observedHash === transaction.candidateHash) return "installed-bytes-observed";
+  if (observedHash === transaction.priorHash) return "prior-bytes-observed";
+  return "unknown";
+}
+
+function recoveredPhase(observation: RecoveryObservation): Transaction["phase"] {
+  if (observation.state === "installed-bytes-observed") return "installed";
+  if (observation.state === "prior-bytes-observed")
+    return observation.lock.operation === "rollback" ? "restored" : "aborted";
+  return "unknown";
+}
+
+async function reconcileRecovery(
+  stateDir: string,
+  observation: RecoveryObservation,
+): Promise<void> {
+  const { transaction, observedHash, lock } = observation;
+  if (!transaction) {
+    if (observation.state === "unknown")
+      await storeActive(
+        stateDir,
+        { transactionId: null, targetHash: observedHash },
+        lock.previewId,
+      );
+    return;
+  }
+  const phase = recoveredPhase(observation);
+  await storeTransaction(stateDir, { ...transaction, phase });
+  if (phase === "installed")
+    await storeActive(
+      stateDir,
+      { transactionId: transaction.id, targetHash: transaction.candidateHash },
+      lock.previewId,
+    );
+  if (phase === "restored")
+    await storeActive(
+      stateDir,
+      { transactionId: transaction.previousTransactionId, targetHash: transaction.priorHash },
+      lock.previewId,
+    );
+  if (phase === "unknown")
+    await storeActive(stateDir, { transactionId: null, targetHash: observedHash }, lock.previewId);
+}
+
+async function clearOwnedArtifacts(
+  stateDir: string,
+  observation: RecoveryObservation,
+): Promise<void> {
+  if (observation.backupCollision) {
+    const backup = await readArtifact(backupPath(stateDir, observation.lock.previewId));
+    if (!backup || backup.hash !== observation.preview.priorHash || backup.mode !== 0o600)
+      throw new InstallError("backup-mismatch");
+    await unlink(backupPath(stateDir, observation.lock.previewId));
+    await syncDirectory(join(stateDir, "backups"));
+  }
+  for (const path of observation.ownedTemps) {
+    const info = await lstat(path);
+    if (!info.isFile() || (info.mode & 0o777) !== 0o600 || info.uid !== process.getuid?.())
+      throw new InstallError("unsafe-temporary-artifact");
+    await unlink(path);
+    await syncDirectory(dirname(path));
+  }
+}
+
+export async function recoverInstall(
+  stateDir: string,
+  expectedTargetHash?: string | null,
+): Promise<Record<string, unknown>> {
+  const observation = await observeRecovery(stateDir);
+  if (!observation) {
+    if (expectedTargetHash !== undefined) throw new InstallError("no-interruption");
+    return {
+      state: "no-interruption",
+      lockPresent: false,
+      sourceState: "not-checked",
+      builtState: "not-checked",
+      installedState: "not-checked",
+      finickyReload: "unverified",
+      visibleRoute: "unverified",
+    };
+  }
   if (expectedTargetHash === undefined) {
     return {
-      state,
+      state: observation.state,
       lockPresent: true,
-      observedHash,
-      transactionId: lock.previewId,
+      observedHash: observation.observedHash,
+      transactionId: observation.lock.previewId,
       ownerAlive: false,
+      ownedTemporaryArtifactCount: observation.ownedTemps.length,
+      backupCollision: observation.backupCollision,
+      sourceState: "not-checked",
+      sourceRevision: observation.preview.sourceRevision,
+      builtState: "recorded-hash-only",
+      installedState: observation.state,
+      finickyReload: "unverified",
+      visibleRoute: "unverified",
     };
   }
   if (expectedTargetHash !== null) validHash(expectedTargetHash);
-  if (observedHash !== expectedTargetHash) throw new InstallError("stale-target");
-  if (transaction) {
-    const phase =
-      state === "installed-bytes-observed"
-        ? "installed"
-        : state === "prior-bytes-observed"
-          ? lock.operation === "rollback"
-            ? "restored"
-            : "aborted"
-          : "unknown";
-    await storeTransaction(stateDir, { ...transaction, phase });
-    if (phase === "installed") {
-      await storeActive(stateDir, {
-        transactionId: transaction.id,
-        targetHash: transaction.candidateHash,
-      });
-    } else if (phase === "restored") {
-      await storeActive(stateDir, {
-        transactionId: transaction.previousTransactionId,
-        targetHash: transaction.priorHash,
-      });
-    } else if (phase === "unknown") {
-      await storeActive(stateDir, { transactionId: null, targetHash: observedHash });
-    }
-  } else if (state === "unknown") {
-    await storeActive(stateDir, { transactionId: null, targetHash: observedHash });
-  }
+  if (observation.observedHash !== expectedTargetHash) throw new InstallError("stale-target");
+  await clearOwnedArtifacts(stateDir, observation);
+  await reconcileRecovery(stateDir, observation);
   await releaseLock(stateDir);
   return {
-    state: state === "unknown" ? "unknown" : "recovered",
-    observedHash,
-    transactionId: lock.previewId,
+    state: observation.state === "unknown" ? "unknown" : "recovered",
+    observedHash: observation.observedHash,
+    transactionId: observation.lock.previewId,
     lockPresent: false,
+    clearedTemporaryArtifactCount: observation.ownedTemps.length,
+    clearedBackupCollision: observation.backupCollision,
+    sourceState: "not-checked",
+    sourceRevision: observation.preview.sourceRevision,
+    builtState: "recorded-hash-only",
+    installedState: observation.state,
+    finickyReload: "unverified",
+    visibleRoute: "unverified",
   };
 }

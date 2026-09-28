@@ -81,7 +81,7 @@ function parseArgs(args: readonly string[]): {
 
 function effectClass(command: Command | "help"): "inspect" | "repository-local" | "external" {
   if (["verify", "recover", "help"].includes(command)) return "inspect";
-  if (["build", "preview", "resolve"].includes(command)) return "repository-local";
+  if (command === "build") return "repository-local";
   return "external";
 }
 
@@ -139,7 +139,7 @@ function nextFor(command: Command | "help", data: Record<string, unknown>): stri
       return "Observe Finicky reload and visible routing separately.";
     case "recover":
       return data.lockPresent === true
-        ? "Inspect the observed hash and resolve the dead lock explicitly."
+        ? "Inspect the observed hash and owned artifacts, then resolve the dead lock explicitly."
         : "No interrupted transaction was found.";
     case "resolve":
       return data.state === "unknown"
@@ -150,11 +150,8 @@ function nextFor(command: Command | "help", data: Record<string, unknown>): stri
   }
 }
 
-function fail(error: unknown, command: string, json: boolean): never {
-  const code = error instanceof InstallError ? error.code : "internal-error";
-  const recovery = code === "recovery-required";
-  const repairAction = repairFor(code);
-  const usage = [
+function isUsage(code: string): boolean {
+  return [
     "invalid-usage",
     "invalid-request",
     "request-too-large",
@@ -163,7 +160,41 @@ function fail(error: unknown, command: string, json: boolean): never {
     "invalid-hash",
     "expected-hash-required",
   ].includes(code);
+}
+
+function failureResult(code: string, command: string): Record<string, unknown> {
+  const recovery = code === "recovery-required";
+  const usage = isUsage(code);
+  const repairAction = repairFor(code);
   const exitCode = code === "internal-error" ? 1 : usage ? 2 : 3;
+  return {
+    runId: randomUUID(),
+    commandIdentity: `finicky-install.${command}`,
+    outcome: recovery ? "failed" : "refused",
+    effectClass: "inspect",
+    transactionState: recovery ? "unknown" : "unchanged",
+    causeCode: code,
+    failureClass: code === "internal-error" ? "internal" : usage ? "usage" : "domain",
+    exitCode,
+    data: null,
+    retryable: false,
+    repairAction,
+    effects: {
+      completed: [],
+      remaining: [],
+      uncertain: recovery ? ["target-replacement"] : [],
+      inventoryComplete: !recovery,
+    },
+    ...(recovery
+      ? { handoff: "Inspect transaction and target before another write." }
+      : { nextAction: repairAction }),
+  };
+}
+
+function fail(error: unknown, command: string, json: boolean): never {
+  const code = error instanceof InstallError ? error.code : "internal-error";
+  const repairAction = repairFor(code);
+  const result = failureResult(code, command);
   if (json) {
     console.log(
       JSON.stringify({
@@ -171,34 +202,13 @@ function fail(error: unknown, command: string, json: boolean): never {
         contractVersion: "2.0.0",
         message: `${command} refused: ${code}`,
         availablePaths: commands.map((item) => `finicky-install.${item}`),
-        result: {
-          runId: randomUUID(),
-          commandIdentity: `finicky-install.${command}`,
-          outcome: recovery ? "failed" : "refused",
-          effectClass: "inspect",
-          transactionState: recovery ? "unknown" : "unchanged",
-          causeCode: code,
-          failureClass: code === "internal-error" ? "internal" : usage ? "usage" : "domain",
-          exitCode,
-          data: null,
-          retryable: false,
-          repairAction,
-          effects: {
-            completed: [],
-            remaining: [],
-            uncertain: recovery ? ["target-replacement"] : [],
-            inventoryComplete: !recovery,
-          },
-          ...(recovery
-            ? { handoff: "Inspect transaction and target before another write." }
-            : { nextAction: repairAction }),
-        },
+        result,
       }),
     );
   } else {
     console.error(`finicky-install: ${code}. ${repairAction}`);
   }
-  process.exit(exitCode);
+  process.exit(result.exitCode as number);
 }
 
 function repairFor(code: string): string {
@@ -216,6 +226,10 @@ function repairFor(code: string): string {
     return "Inspect the candidate store and build a fresh candidate before previewing again.";
   if (code === "backup-mismatch")
     return "Stop rollback; inspect the named backup and transaction before choosing a recovery action.";
+  if (code === "backup-collision")
+    return "Run recover if a dead lock remains; then create a fresh preview. Leave the colliding backup untouched until its ownership is verified.";
+  if (code === "unsafe-temporary-artifact")
+    return "Inspect the owned temporary artifact and correct its type or permissions before resolving the dead lock.";
   if (code === "rollback-unavailable")
     return "This transaction has no verified prior installation; inspect its state before any new install.";
   if (code === "preview-consumed") return "Create and review a fresh preview.";
