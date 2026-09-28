@@ -67,21 +67,27 @@ rule does.
    run from `PKG` in his own terminal, still reading the URL from the
    clipboard: `pbpaste | bun run rules -- propose --url -`. Done: Nathan says
    he has seen the exact current and proposed scope.
-3. **Fixtures.** Nathan edits `tests/browser-routing/fixtures.ts` in his own
-   editor:
-   - Add: a positive fixture and, for a shared-service route, a negative
-     neighbour that expects the personal fallback.
-   - Update: retarget the rule's positive fixture and negative neighbour to
-     the new scope.
-   - Remove: retire or retarget every fixture that names the rule ID.
+3. **Fixtures.** Nathan edits `fixtureInventory` in
+   `tests/browser-routing/fixtures.ts` in his own editor. Every positive work
+   route, whatever its kind, pairs with exactly one fixture in `positives` and
+   one negative neighbour that expects the personal fallback rule ID:
+   - Shared-service (`SHARED-PATH-` ID): the neighbour sits in `negatives`,
+     and its `fixtureId` equals the rule's `negativeFixtureId`, the ID with
+     `NEG-SHARED-` in place of `SHARED-PATH-`.
+   - Any other route: the neighbour sits in `workNegatives`.
 
-   The CLI's boundary example is only a suggestion; a neighbour counts as
-   independent when Nathan wrote it. Done: Nathan reports the edit saved and
+   For an add, write both fixtures; for an update, retarget both to the new
+   scope; for a removal, retire every fixture that names the rule ID.
+   `validateFixtureInventory` in `browser-routing/rule-management.ts` owns the
+   pairing. The CLI's boundary example is only a suggestion; a neighbour
+   counts as independent when Nathan wrote it. Done: Nathan confirms one
+   positive and one neighbour for each added or updated rule ID, and
    `git diff --stat` lists `tests/browser-routing/fixtures.ts`.
 4. **Request.** For an add or update, Nathan saves the one-rule JSON request
    to a mode-600 file outside the repository; the generated
-   `browser-routing/rules.v1.schema.json` gives the shape. A removal takes the
-   rule ID instead. Done: `stat -f %Lp` on the request path prints `600`
+   `browser-routing/rules.v1.schema.json` gives the shape, and a shared-service
+   request carries the step 3 `negativeFixtureId`. A removal takes the rule ID
+   instead. Done: `stat -f %Lp` on the request path prints `600`
    (metadata only, never the contents), or the rule ID is known.
 5. **Approval.** Nathan reviews the full fixture diff and the request in his
    own terminal, then approves this exact edit: the scope for an add or

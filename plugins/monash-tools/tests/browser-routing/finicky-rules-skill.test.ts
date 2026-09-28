@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  fixtureInventory,
   negativeSharedFixtures,
   positiveRoutingFixtures,
   rejectedRoutingFixtures,
@@ -173,6 +174,18 @@ describe("finicky-rules skill", () => {
     for (const { text, word } of subcommands) {
       expect(inCode(word)).toBe(true);
       expect(inHelp(text, word)).toBe(true);
+    }
+  });
+
+  // Wrong behaviour caught: fixture guidance omits an inventory list the validator requires, such
+  // as the non-shared negative neighbour, so a followed add refuses on its fixtures.
+  test("names every fixture inventory list the validator pairs with a route", async () => {
+    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+    // Independent oracle: the lists validateFixtureInventory requires; a new list is a reviewed edit.
+    const lists = ["negatives", "positives", "workNegatives"];
+    expect(Object.keys(fixtureInventory).sort()).toEqual(lists);
+    for (const list of lists) {
+      expect(skill.includes(`\`${list}\``)).toBe(true);
     }
   });
 
