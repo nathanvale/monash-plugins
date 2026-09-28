@@ -1,6 +1,6 @@
 ---
 name: finicky-rules
-description: "Finicky browser-routing rules: list, propose, add, update, or remove a work-profile route; test, draft-PR, or install the Finicky bundle."
+description: "Finicky browser-routing rules: list rules, check which profile a link opens in, or add, update, or remove a work-profile route; build, install, recover, or roll back the Finicky bundle."
 ---
 
 # Finicky Rules
@@ -39,6 +39,14 @@ inventory, mode-600 request files, and Nathan's own terminal.
 3. Run `rules -- list --json`. Done: you hold the current revision and the
    opaque rule IDs.
 
+## Check a link
+
+Read-only. Start here when a link opens in the wrong profile.
+
+1. Run `pbpaste | jq -Rc '{url: .}' | bun --silent run route-check -- --request - --json`.
+   Done: the outcome and matched rule ID reported. A link that should route
+   to work but falls back or is rejected starts **Change a route**.
+
 ## Change a route
 
 Each step ends at its **Done** line; the next step starts only after it. Every
@@ -49,9 +57,10 @@ rule does.
    For an update or removal, run `inspect RULE_ID --json`; an update that
    changes scope also runs `propose` on its new example URL. Done: ok
    envelopes, or each returned `repairQuestion` asked to Nathan and answered.
-2. **Exact-scope review.** Ask Nathan to run the same `propose` and `inspect`
-   without `--json` in his own terminal. Done: Nathan says he has seen the
-   exact current and proposed scope.
+2. **Exact-scope review.** Give Nathan the same commands without `--json` to
+   run from `PKG` in his own terminal, still reading the URL from the
+   clipboard: `pbpaste | bun run rules -- propose --url -`. Done: Nathan says
+   he has seen the exact current and proposed scope.
 3. **Fixtures.** Nathan edits `tests/browser-routing/fixtures.ts` in his own
    editor:
    - Add: a positive fixture and, for a shared-service route, a negative
@@ -61,8 +70,8 @@ rule does.
    - Remove: retire or retarget every fixture that names the rule ID.
 
    The CLI's boundary example is only a suggestion; a neighbour counts as
-   independent when Nathan wrote it. Done: Nathan reports the fixture edit
-   saved.
+   independent when Nathan wrote it. Done: Nathan reports the edit saved and
+   `git diff --stat` lists `tests/browser-routing/fixtures.ts`.
 4. **Request.** For an add or update, Nathan saves the one-rule JSON request
    to a mode-600 file outside the repository; the generated
    `browser-routing/rules.v1.schema.json` gives the shape. A removal takes the
@@ -78,10 +87,10 @@ rule does.
    and repair question reported. A fixture refusal returns to step 3. After
    `stale-source-revision`, re-list and restart at step 2 when the source
    changed.
-7. **Test.** Run `bun run check` and `bun run build:finicky` from `PKG`;
-   preview a representative link from the clipboard with
-   `pbpaste | jq -Rc '{url: .}' | bun --silent run route-check -- --request - --json`.
-   Done: every check green, or the failing output reported.
+7. **Test.** Run `bun run check` and `bun run build:finicky` from `PKG`, then
+   run **Check a link** on the example URL. Done: every check green and, for
+   an add or update, the example matches the edited rule ID; otherwise the
+   failing output reported.
 8. **Draft PR.** Stage named paths only, commit, push the task branch, and open
    a draft PR with `ghh`. Done: the draft PR link reported to Nathan for
    private diff review. A draft is not merged or installed.
@@ -99,11 +108,11 @@ Installation is separate from rule editing and follows exact source review.
    separate states; byte verification proves only the first three. Visible
    routing needs Nathan's own click in Chrome.
 
-After an unknown outcome, run `recover` and inspect the target before any
-retry. `rollback` restores a named prior installation and needs the same
-explicit approval as `apply`. `resolve` clears a dead transaction lock only
-after the observed target hash is acknowledged; that acknowledgement is
-Nathan's decision, made after he has seen the hash.
+After an unknown outcome, run `recover` and report its result before any
+retry. When `recover` reports an observed target hash, show Nathan that hash;
+run `resolve` only with the hash he acknowledges, because acknowledging it
+accepts the target as it now stands. `rollback` restores a named prior
+installation and needs the same explicit approval as `apply`.
 
 ## Boundaries
 
