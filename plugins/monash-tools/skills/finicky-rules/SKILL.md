@@ -17,10 +17,13 @@ inventory, mode-600 request files, and Nathan's own terminal.
 
 - Run every CLI with `bun --silent run ... --json` and read only the redacted
   envelope.
-- Human-mode `propose` and `inspect`, the full `git diff`, and the rule and
-  fixture files print private values. Nathan views them in a separate plain
-  terminal window. Agent tools and Claude Code `!` both write output into the
-  transcript, so they stay on `--json`, `git diff --stat`, and rule IDs.
+- Nathan writes fixture and request text in his own editor. The agent never
+  reads or writes the text of the rule file, `tests/browser-routing/fixtures.ts`,
+  or a request file; it works from `--json` envelopes, `git diff --stat`, and
+  rule IDs, and changes the rule file only through the CLI.
+- Human-mode `propose` and `inspect` and the full `git diff` print private
+  values. Nathan views them in a separate plain terminal window. Agent tools
+  and Claude Code `!` both write output into the transcript.
 - Feed URLs and rule requests through stdin from the clipboard (`pbpaste |`)
   or a mode-600 file outside the repository. Command text, chat, commit
   messages, PR text, and vault notes carry rule IDs and kinds only.
@@ -38,29 +41,40 @@ inventory, mode-600 request files, and Nathan's own terminal.
 
 ## Change a route
 
-Each step ends at its **Done** line; the next step starts only after it.
+Each step ends at its **Done** line; the next step starts only after it. Every
+edit revalidates the whole fixture inventory, so fixtures change before the
+rule does.
 
-1. **Propose.** Run `propose --url - --json` from the clipboard. Done: an ok
-   envelope, or the returned `repairQuestion` asked to Nathan and answered.
-2. **Exact-scope review.** Ask Nathan to run human `propose` (and
-   `inspect RULE_ID` for an update or removal) in his own terminal. Done:
-   Nathan says he has seen the exact scope.
-3. **Independent fixtures.** Nathan writes or explicitly accepts, in the
-   test-owned fixture inventory, a positive fixture and, for every
-   shared-service route, a negative neighbour that expects the personal
-   fallback. The CLI's boundary example is a suggestion; it becomes evidence
-   only through Nathan's explicit acceptance. Done: the fixture diff exists and
-   Nathan authored or accepted it.
-4. **Request.** For add or update, Nathan saves the one-rule JSON request to a
-   mode-600 file outside the repository; the generated
-   `browser-routing/rules.v1.schema.json` gives the shape. Removal takes a
-   rule ID instead. Done: the file exists with mode 600.
-5. **Scope approval.** Nathan reviews the fixture diff and request in his own
-   terminal, then approves this exact scope. Done: an explicit approval naming
-   this edit. Approval of an earlier or different scope does not carry.
-6. **Edit.** Run `add`, `update`, or `remove` with `--if-revision` and, for add
-   or update, `--reviewed-scope` and the request file on stdin. Done: a new
-   revision, or the refusal code and repair question reported. After
+1. **Identify.** For an add, run `propose --url - --json` from the clipboard.
+   For an update or removal, run `inspect RULE_ID --json`; an update that
+   changes scope also runs `propose` on its new example URL. Done: ok
+   envelopes, or each returned `repairQuestion` asked to Nathan and answered.
+2. **Exact-scope review.** Ask Nathan to run the same `propose` and `inspect`
+   without `--json` in his own terminal. Done: Nathan says he has seen the
+   exact current and proposed scope.
+3. **Fixtures.** Nathan edits `tests/browser-routing/fixtures.ts` in his own
+   editor:
+   - Add: a positive fixture and, for a shared-service route, a negative
+     neighbour that expects the personal fallback.
+   - Update: retarget the rule's positive fixture and negative neighbour to
+     the new scope.
+   - Remove: retire or retarget every fixture that names the rule ID.
+
+   The CLI's boundary example is only a suggestion; a neighbour counts as
+   independent when Nathan wrote it. Done: Nathan reports the fixture edit
+   saved.
+4. **Request.** For an add or update, Nathan saves the one-rule JSON request
+   to a mode-600 file outside the repository; the generated
+   `browser-routing/rules.v1.schema.json` gives the shape. A removal takes the
+   rule ID instead. Done: the request path, or the rule ID, is known.
+5. **Approval.** Nathan reviews the full fixture diff and the request in his
+   own terminal, then approves this exact edit: the scope for an add or
+   update, the rule ID for a removal. Done: an explicit approval naming this
+   edit. Approval of an earlier or different edit does not carry.
+6. **Edit.** Run `add` or `update` with `--request -`, `--if-revision`, and
+   `--reviewed-scope`, reading the request file on stdin; or run `remove` with
+   the rule ID and `--if-revision`. Done: a new revision, or the refusal code
+   and repair question reported. A fixture refusal returns to step 3. After
    `stale-source-revision`, re-list and restart at step 2 when the source
    changed.
 7. **Test.** Run `bun run check` and `bun run build:finicky` from `PKG`;
@@ -86,7 +100,9 @@ Installation is separate from rule editing and follows exact source review.
 
 After an unknown outcome, run `recover` and inspect the target before any
 retry. `rollback` restores a named prior installation and needs the same
-explicit approval as `apply`.
+explicit approval as `apply`. `resolve` clears a dead transaction lock only
+after the observed target hash is acknowledged; that acknowledgement is
+Nathan's decision, made after he has seen the hash.
 
 ## Boundaries
 

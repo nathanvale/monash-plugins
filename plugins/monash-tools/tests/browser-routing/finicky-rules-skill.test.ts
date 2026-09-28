@@ -10,6 +10,10 @@ import {
 
 const packageRoot = join(import.meta.dir, "../..");
 const skillRoot = join(packageRoot, "skills/finicky-rules");
+const manifests = [
+  join(packageRoot, ".claude-plugin/plugin.json"),
+  join(packageRoot, ".codex-plugin/plugin.json"),
+];
 
 async function skillFiles(): Promise<string[]> {
   const entries = await readdir(skillRoot, { recursive: true, withFileTypes: true });
@@ -18,15 +22,23 @@ async function skillFiles(): Promise<string[]> {
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
+function hostAndPath(host: string, path: string): string[] {
+  return path.length > 1 ? [host, `${host}${path}`] : [host];
+}
+
+// Host-anchored values only: a bare generic path prefix also matches repository paths.
 async function privateLiterals(): Promise<string[]> {
   const document = JSON.parse(
     await readFile(join(packageRoot, "browser-routing/rules.v1.json"), "utf8"),
   ) as { rules: Record<string, unknown>[] };
-  const matchValues = document.rules.flatMap((rule) =>
-    ["host", "hostSuffix", "pathPrefix", "bundleId"].flatMap((key) =>
-      typeof rule[key] === "string" ? [rule[key]] : [],
-    ),
-  );
+  const ruleValues = document.rules.flatMap((rule) => {
+    const text = (key: string) => (typeof rule[key] === "string" ? rule[key] : undefined);
+    const host = text("host");
+    return [
+      ...(host ? hostAndPath(host, text("pathPrefix") ?? "") : []),
+      ...[text("hostSuffix"), text("bundleId")].filter((value) => value !== undefined),
+    ];
+  });
   const fixtureUrls = [
     ...positiveRoutingFixtures,
     ...negativeSharedFixtures,
@@ -36,21 +48,33 @@ async function privateLiterals(): Promise<string[]> {
   const fixtureParts = fixtureUrls.flatMap((text) => {
     try {
       const url = new URL(text);
-      return [url.hostname, ...(url.pathname.length > 1 ? [url.pathname] : [])];
+      return hostAndPath(url.hostname, url.pathname);
     } catch {
       return [];
     }
   });
-  return [...matchValues, ...fixtureUrls, ...fixtureParts].filter((value) => value.length > 0);
+  return [...ruleValues, ...fixtureUrls, ...fixtureParts].filter((value) => value.length > 0);
+}
+
+// Usage command lines only: help prose can still mention a flag the commands no longer accept.
+function helpUsage(script: string): string {
+  const result = Bun.spawnSync(["bun", script, "--help"], { cwd: packageRoot });
+  expect(result.exitCode).toBe(0);
+  const usage = result.stdout
+    .toString()
+    .split("\n")
+    .filter((line) => /^\s+bun run /.test(line));
+  expect(usage.length > 0).toBe(true);
+  return usage.join("\n");
 }
 
 describe("finicky-rules skill", () => {
-  // Wrong behaviour caught: an example or pointer that copies a private host, path, or URL.
-  test("carries no private rule or fixture literal", async () => {
+  // Wrong behaviour caught: a skill example or public manifest copies a private host or URL.
+  test("skill files and both manifests carry no private rule or fixture literal", async () => {
     const literals = await privateLiterals();
-    const files = await skillFiles();
-    expect(literals.length >= 15).toBe(true);
-    expect(files.length >= 2).toBe(true);
+    const files = [...(await skillFiles()), ...manifests];
+    expect(literals.length >= 20).toBe(true);
+    expect(files.length >= 4).toBe(true);
     for (const file of files) {
       const text = await readFile(file, "utf8");
       // Boolean assertions keep a private literal out of the failure message.
@@ -80,15 +104,59 @@ describe("finicky-rules skill", () => {
     }
   });
 
+  // Wrong behaviour caught: the skill names a flag or subcommand the real CLI help no longer offers.
+  test("names only subcommands and flags that real CLI help offers", async () => {
+    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+    const rulesHelp = helpUsage("browser-routing/rule-manage.ts");
+    const installHelp = helpUsage("browser-routing/finicky-install.ts");
+    const routeHelp = helpUsage("browser-routing/route-check.ts");
+    const codeWords = [...skill.matchAll(/`([^`\n]+)`/g)].map((match) =>
+      (match[1] ?? "").split(/\s+/),
+    );
+    const inCode = (word: string) => codeWords.some((words) => words.includes(word));
+    const inHelp = (text: string, word: string) =>
+      new RegExp(`(^|[\\s|[])${word}(?=[\\s|\\]]|$)`, "m").test(text);
+
+    // Independent oracle: the flags this skill names; Bun owns --silent and Git owns --stat.
+    const flags = [...new Set(skill.match(/--[a-z][a-z-]*/g))].sort();
+    expect(flags).toEqual([
+      "--help",
+      "--if-revision",
+      "--json",
+      "--request",
+      "--reviewed-scope",
+      "--silent",
+      "--stat",
+      "--url",
+    ]);
+    for (const flag of flags.filter((item) => item !== "--silent" && item !== "--stat")) {
+      expect(inHelp(`${rulesHelp}\n${installHelp}\n${routeHelp}`, flag)).toBe(true);
+    }
+
+    // Independent oracle: the subcommands this skill routes through, by owning CLI.
+    const subcommands = [
+      ...["list", "inspect", "propose", "add", "update", "remove"].map((word) => ({
+        text: rulesHelp,
+        word,
+      })),
+      ...["build", "preview", "apply", "verify", "recover", "rollback", "resolve"].map((word) => ({
+        text: installHelp,
+        word,
+      })),
+    ];
+    expect(subcommands.length).toBe(13);
+    for (const { text, word } of subcommands) {
+      expect(inCode(word)).toBe(true);
+      expect(inHelp(text, word)).toBe(true);
+    }
+  });
+
   // Wrong behaviour caught: one Harness manifest drifts, so the two Harnesses load different candidates.
   test("registers under both Harness manifests at one version", async () => {
     const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
-    const claude = JSON.parse(
-      await readFile(join(packageRoot, ".claude-plugin/plugin.json"), "utf8"),
-    ) as { name: string; version: string };
-    const codex = JSON.parse(
-      await readFile(join(packageRoot, ".codex-plugin/plugin.json"), "utf8"),
-    ) as { name: string; skills: string; version: string };
+    const [claude, codex] = (await Promise.all(
+      manifests.map(async (file) => JSON.parse(await readFile(file, "utf8"))),
+    )) as [{ name: string; version: string }, { name: string; skills: string; version: string }];
     expect(skill.startsWith("---\nname: finicky-rules\ndescription: ")).toBe(true);
     expect(claude.name).toBe("monash-tools");
     expect(codex.name).toBe("monash-tools");
