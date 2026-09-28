@@ -77,6 +77,13 @@ export const suffixBoundaryFixture = {
   url: "https://notstaff.monash/personal-neighbour",
 } as const;
 
+// Independent expected-result inventory consumed by tests and rule editing.
+export const fixtureInventory = {
+  positives: positiveRoutingFixtures,
+  negatives: negativeSharedFixtures,
+  workNegatives: [suffixBoundaryFixture],
+} as const;
+
 export const expectedProfileDisplayNames = {
   personal: "nathanvale.com",
   work: "Monash",

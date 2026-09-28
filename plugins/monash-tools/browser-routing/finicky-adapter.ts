@@ -1,6 +1,6 @@
 import { decideRoute as productionDecideRoute } from "./index.ts";
 import type { RouteDecider } from "./matcher.ts";
-import { PROFILE_DESTINATIONS } from "./rules.ts";
+import { PROFILE_DESTINATIONS } from "./routing-settings.ts";
 
 export type FinickyOpenOptions = Readonly<{
   opener: Readonly<{

@@ -6,27 +6,20 @@ import {
   parseRuleText,
   ruleDocumentSchema,
 } from "../../browser-routing/rule-document.ts";
+import { parseRuleManageArgs } from "../../browser-routing/rule-manage.ts";
 import {
   applyRuleEdit,
   proposeRule,
   sourceRevision,
   validateFixtureInventory,
 } from "../../browser-routing/rule-management.ts";
-import {
-  negativeSharedFixtures,
-  positiveRoutingFixtures,
-  suffixBoundaryFixture,
-} from "./fixtures.ts";
+import { fixtureInventory } from "./fixtures.ts";
 
 const source = readFileSync(
   new URL("../../browser-routing/rules.v1.json", import.meta.url),
   "utf8",
 );
-const inventory = {
-  positives: positiveRoutingFixtures,
-  negatives: negativeSharedFixtures,
-  workNegatives: [suffixBoundaryFixture],
-};
+const inventory = fixtureInventory;
 
 describe("private rule document", () => {
   test("preserves the approved order, roles, and independent matcher expectations", () => {
@@ -54,6 +47,18 @@ describe("private rule document", () => {
     expect(() => parseRuleDocument({ ...document, unexpected: "private" })).toThrow(
       "invalid-rule-structure",
     );
+  });
+
+  test("structural errors identify a field without echoing its value", () => {
+    const document = JSON.parse(source);
+    document.rules[1].host = 42;
+    try {
+      parseRuleDocument(document);
+      throw new Error("expected structural refusal");
+    } catch (error) {
+      expect(error).toMatchObject({ code: "invalid-rule-structure", path: "$.rules[1].host" });
+      expect(String(error)).not.toContain("42");
+    }
   });
 
   test("checked-in editor schema is derived from the runtime schema", () => {
@@ -149,6 +154,59 @@ describe("private rule document", () => {
       "SHARED-PATH-09",
     );
     expect(removed.text).toBe(source);
+  });
+
+  test("one inventory owner can admit a second non-shared rule with its own negative", () => {
+    const nextInventory = {
+      ...fixtureInventory,
+      positives: [
+        ...fixtureInventory.positives,
+        { expectedRuleId: "WORK-EXACT-02", url: "https://work2.example.invalid/" },
+      ],
+      workNegatives: [
+        ...fixtureInventory.workNegatives,
+        {
+          expectedRuleId: "FALLBACK-01",
+          positiveRuleId: "WORK-EXACT-02",
+          url: "https://notwork2.example.invalid/",
+        },
+      ],
+    };
+    const added = applyRuleEdit(
+      source,
+      sourceRevision(source),
+      {
+        action: "add",
+        reviewedScope: true,
+        rule: {
+          destinationRole: "work-profile",
+          host: "work2.example.invalid",
+          id: "WORK-EXACT-02",
+          kind: "exact-host",
+        },
+      },
+      nextInventory,
+    );
+    expect(String(parseRuleText(added.text).rules[1]?.id)).toBe("WORK-EXACT-02");
+  });
+
+  test("strict command parsing rejects unknown and misplaced arguments", () => {
+    const revision = sourceRevision(source);
+    const temporary = "/tmp/rule-process-test/rules.v1.json";
+    expect(parseRuleManageArgs(["list", "--rules-file", temporary, "--json"])).toEqual({
+      kind: "list",
+      json: true,
+      sourcePath: temporary,
+    });
+    expect(() => parseRuleManageArgs(["list", "--unknown"])).toThrow("invalid-usage");
+    expect(() => parseRuleManageArgs(["propose", "--url", "-", "extra"])).toThrow("invalid-usage");
+    expect(() => parseRuleManageArgs(["remove", "--if-revision", revision])).toThrow(
+      "invalid-usage",
+    );
+    expect(() => parseRuleManageArgs(["list", "--json", "--json"])).toThrow("invalid-usage");
+    expect(() => parseRuleManageArgs(["list", "--rules-file", "/tmp/not-rules.json"])).toThrow(
+      "invalid-rules-file",
+    );
   });
 
   test("proposal keeps an exact path and offers an adjacent boundary without source effects", () => {

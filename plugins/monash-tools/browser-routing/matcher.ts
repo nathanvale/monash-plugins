@@ -193,7 +193,7 @@ function rulesOverlap(
   );
 }
 
-function precedenceRank(rule: Exclude<RouteRule, FallbackRule>): number {
+export function precedenceRank(rule: Exclude<RouteRule, FallbackRule>): number {
   if (rule.kind === "opener") {
     return 0;
   }

@@ -1,5 +1,7 @@
 import { createRouteDecider } from "./matcher.ts";
-import { APPROVED_RULES, RECURSION_BUNDLE_IDS } from "./rules.ts";
+import { RECURSION_BUNDLE_IDS } from "./routing-settings.ts";
+import { bundleRulesOrEmpty } from "./rule-shape.ts";
+import { APPROVED_RULES } from "./rules.ts";
 
 export type {
   DestinationRole,
@@ -10,6 +12,12 @@ export type {
   RouteInput,
   RuleId,
 } from "./matcher.ts";
+
+export function createRouteDeciderFromSource(value: unknown) {
+  return createRouteDecider(bundleRulesOrEmpty(value), {
+    recursionBundleIds: RECURSION_BUNDLE_IDS,
+  });
+}
 
 export const decideRoute = createRouteDecider(APPROVED_RULES, {
   recursionBundleIds: RECURSION_BUNDLE_IDS,

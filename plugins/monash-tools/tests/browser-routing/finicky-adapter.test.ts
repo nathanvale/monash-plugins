@@ -4,6 +4,7 @@ import {
   type FinickyConcreteBrowserTarget,
   type FinickyConfig,
 } from "../../browser-routing/finicky-adapter.ts";
+import { createRouteDeciderFromSource } from "../../browser-routing/index.ts";
 import { asRuleId, type RouteDecider } from "../../browser-routing/matcher.ts";
 import {
   expectedProfileDisplayNames,
@@ -99,5 +100,38 @@ describe("Finicky adapter composition", () => {
       }),
     ).toBe(true);
     expect(first?.browser).toBeNull();
+  });
+
+  test("a malformed hand-edited document reaches the null reject handler", () => {
+    const rule = {
+      destinationRole: "work-profile",
+      host: "work.example.invalid",
+      id: "SHARED-PATH-99",
+      kind: "exact-host",
+      negativeFixtureId: "NEG-SHARED-99",
+    };
+    const fallback = {
+      destinationRole: "personal-profile",
+      id: "FALLBACK-01",
+      kind: "fallback",
+    };
+    const valid = createFinickyConfig(
+      createRouteDeciderFromSource({ schemaVersion: 1, rules: [rule, fallback] }),
+    );
+    expect(simulateFinicky(valid, "https://work.example.invalid/")).toHaveLength(1);
+
+    const malformed = createFinickyConfig(
+      createRouteDeciderFromSource({
+        schemaVersion: 1,
+        rules: [{ ...rule, unexpected: "bad-edit" }, fallback],
+      }),
+    );
+    expect(simulateFinicky(malformed, "https://work.example.invalid/")).toEqual([]);
+    expect(malformed.handlers[0]?.browser).toBeNull();
+
+    const duplicate = createFinickyConfig(
+      createRouteDeciderFromSource({ schemaVersion: 1, rules: [rule, { ...rule }, fallback] }),
+    );
+    expect(simulateFinicky(duplicate, "https://work.example.invalid/")).toEqual([]);
   });
 });

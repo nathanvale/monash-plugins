@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import { createRouteDecider, type FallbackRule, type RouteRule } from "./matcher.ts";
+import {
+  createRouteDecider,
+  type FallbackRule,
+  precedenceRank,
+  type RouteRule,
+} from "./matcher.ts";
 import { parseRuleDocument, parseRuleText, RuleDocumentError } from "./rule-document.ts";
 
 export type FixtureInventory = Readonly<{
@@ -24,11 +29,6 @@ export type Edit = Readonly<
 
 export function sourceRevision(text: string): string {
   return createHash("sha256").update(text).digest("hex");
-}
-
-function ruleRank(rule: Exclude<RouteRule, FallbackRule>): number {
-  if (rule.kind === "opener") return 0;
-  return rule.id.startsWith("SHARED-PATH-") ? 2 : 1;
 }
 
 export function validateFixtureInventory(
@@ -134,7 +134,7 @@ export function applyRuleEdit(
     if (edit.action === "add") {
       if (index >= 0) throw new RuleDocumentError("duplicate-id");
       const later = rules.findIndex(
-        (rule) => rule.kind === "fallback" || ruleRank(rule) > ruleRank(candidate),
+        (rule) => rule.kind === "fallback" || precedenceRank(rule) > precedenceRank(candidate),
       );
       rules.splice(later, 0, candidate);
       rawRules.splice(later, 0, edit.rule);

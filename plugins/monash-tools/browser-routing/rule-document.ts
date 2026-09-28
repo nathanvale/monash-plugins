@@ -29,9 +29,21 @@ export const ruleDocumentSchema = z.strictObject({
 export type RuleDocument = Readonly<{ schemaVersion: 1; rules: readonly RouteRule[] }>;
 
 export class RuleDocumentError extends Error {
-  constructor(readonly code: string) {
+  constructor(
+    readonly code: string,
+    readonly path?: string,
+  ) {
     super(code);
   }
+}
+
+function issuePath(path: readonly PropertyKey[]): string {
+  return path.reduce<string>((result, segment) => {
+    if (typeof segment === "number") return `${result}[${segment}]`;
+    return typeof segment === "string" && /^[A-Za-z$][\w$]*$/.test(segment)
+      ? `${result}.${segment}`
+      : `${result}.[field]`;
+  }, "$");
 }
 
 export function parseRuleDocument(value: unknown): RuleDocument {
@@ -41,11 +53,14 @@ export function parseRuleDocument(value: unknown): RuleDocument {
     "schemaVersion" in value &&
     value.schemaVersion !== 1
   ) {
-    throw new RuleDocumentError("unsupported-schema-version");
+    throw new RuleDocumentError("unsupported-schema-version", "$.schemaVersion");
   }
   const parsed = ruleDocumentSchema.safeParse(value);
   if (!parsed.success) {
-    throw new RuleDocumentError("invalid-rule-structure");
+    throw new RuleDocumentError(
+      "invalid-rule-structure",
+      issuePath(parsed.error.issues[0]?.path ?? []),
+    );
   }
   const rules = parsed.data.rules.map((item) => ({
     ...item,
@@ -66,7 +81,7 @@ export function parseRuleText(text: string): RuleDocument {
   try {
     value = JSON.parse(text);
   } catch {
-    throw new RuleDocumentError("invalid-json");
+    throw new RuleDocumentError("invalid-json", "$");
   }
   return parseRuleDocument(value);
 }
