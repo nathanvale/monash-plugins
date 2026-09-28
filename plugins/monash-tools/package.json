@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "build:finicky": "bun build browser-routing/finicky.config.ts --target browser --format esm --outfile dist/finicky.config.js",
+    "schema:rules": "bun run browser-routing/generate-rule-schema.ts",
+    "rules": "bun run browser-routing/rule-manage.ts",
     "check": "bun run typecheck && bun run typecheck:finicky-installed && bun run lint && bun run test",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
@@ -17,5 +19,8 @@
     "@biomejs/biome": "2.5.13",
     "@types/bun": "1.4.2",
     "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "zod": "4.6.5"
   }
 }

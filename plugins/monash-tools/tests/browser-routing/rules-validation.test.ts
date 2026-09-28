@@ -24,8 +24,8 @@ describe("rule-set validation", () => {
 
   test("pairs every shared rule with its independent negative fixture", () => {
     const productionPairs = new Set(
-      APPROVED_RULES.filter((rule) => "negativeFixtureId" in rule).map(
-        (rule) => `${rule.id}\u0000${rule.negativeFixtureId}`,
+      APPROVED_RULES.flatMap((rule) =>
+        "negativeFixtureId" in rule ? [`${rule.id}\u0000${rule.negativeFixtureId}`] : [],
       ),
     );
     const fixturePairs = new Set(

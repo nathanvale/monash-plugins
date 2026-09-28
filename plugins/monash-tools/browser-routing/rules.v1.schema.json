@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "rules": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "destinationRole": {
+                "type": "string",
+                "const": "work-profile"
+              },
+              "id": {
+                "type": "string"
+              },
+              "negativeFixtureId": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "const": "exact-host"
+              },
+              "host": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "destinationRole",
+              "id",
+              "kind",
+              "host"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "destinationRole": {
+                "type": "string",
+                "const": "work-profile"
+              },
+              "id": {
+                "type": "string"
+              },
+              "negativeFixtureId": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "const": "host-suffix"
+              },
+              "hostSuffix": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "destinationRole",
+              "id",
+              "kind",
+              "hostSuffix"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "destinationRole": {
+                "type": "string",
+                "const": "work-profile"
+              },
+              "id": {
+                "type": "string"
+              },
+              "negativeFixtureId": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "const": "url-prefix"
+              },
+              "host": {
+                "type": "string"
+              },
+              "pathPrefix": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "destinationRole",
+              "id",
+              "kind",
+              "host",
+              "pathPrefix"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "destinationRole": {
+                "type": "string",
+                "const": "work-profile"
+              },
+              "id": {
+                "type": "string"
+              },
+              "negativeFixtureId": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "const": "opener"
+              },
+              "bundleId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "destinationRole",
+              "id",
+              "kind",
+              "bundleId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "destinationRole": {
+                "type": "string",
+                "const": "personal-profile"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "const": "fallback"
+              }
+            },
+            "required": [
+              "destinationRole",
+              "id",
+              "kind"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "rules"
+  ],
+  "additionalProperties": false
+}

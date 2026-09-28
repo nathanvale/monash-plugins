@@ -73,6 +73,7 @@ export const negativeSharedFixtures = [
 export const suffixBoundaryFixture = {
   expectedRuleId: "FALLBACK-01",
   fixtureId: "NEG-WORK-SUFFIX-01",
+  positiveRuleId: "WORK-SUFFIX-01",
   url: "https://notstaff.monash/personal-neighbour",
 } as const;
 
