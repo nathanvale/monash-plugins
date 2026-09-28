@@ -211,39 +211,45 @@ function fail(error: unknown, command: string, json: boolean): never {
   process.exit(result.exitCode as number);
 }
 
+const repairMessages: Readonly<Record<string, string>> = {
+  "recovery-required":
+    "Run recover with the same stateDir; resolve a dead lock only after checking the observed hash.",
+  "transaction-locked":
+    "Run recover with the same stateDir; resolve a dead lock only after checking the observed hash.",
+  "transaction-active": "Wait for the active transaction to finish, then inspect again.",
+  "candidate-corrupt":
+    "Inspect the candidate store and build a fresh candidate before previewing again.",
+  "candidate-missing":
+    "Inspect the candidate store and build a fresh candidate before previewing again.",
+  "candidate-conflict":
+    "Inspect the candidate store and build a fresh candidate before previewing again.",
+  "invalid-manifest":
+    "Inspect the candidate store and build a fresh candidate before previewing again.",
+  "backup-mismatch":
+    "Stop rollback; inspect the named backup and transaction before choosing a recovery action.",
+  "backup-collision":
+    "Run recover if a dead lock remains; then create a fresh preview. Leave the colliding backup untouched until its ownership is verified.",
+  "unsafe-temporary-artifact":
+    "Inspect the owned temporary artifact and correct its type or permissions before resolving the dead lock.",
+  "rollback-unavailable":
+    "This transaction has no verified prior installation; inspect its state before any new install.",
+  "preview-consumed": "Create and review a fresh preview.",
+  "source-missing": "Restore and validate the approved rules source before building.",
+  "invalid-rule-source": "Restore and validate the approved rules source before building.",
+  "unsafe-state-mode": "Restrict the candidate or state directory to owner access before retrying.",
+  "no-interruption": "Run recover first and resolve only when it reports a dead lock.",
+  "invalid-usage": "Read --help and provide one valid JSON request through stdin.",
+  "invalid-request": "Read --help and provide one valid JSON request through stdin.",
+  "internal-error":
+    "Inspect the target and transaction state; run recover before attempting another write.",
+};
+
 function repairFor(code: string): string {
-  if (code === "recovery-required" || code === "transaction-locked")
-    return "Run recover with the same stateDir; resolve a dead lock only after checking the observed hash.";
-  if (code === "transaction-active")
-    return "Wait for the active transaction to finish, then inspect again.";
   if (code.startsWith("stale-"))
     return "Inspect the current source and target, then build and preview the intended candidate again.";
-  if (
-    ["candidate-corrupt", "candidate-missing", "candidate-conflict", "invalid-manifest"].includes(
-      code,
-    )
-  )
-    return "Inspect the candidate store and build a fresh candidate before previewing again.";
-  if (code === "backup-mismatch")
-    return "Stop rollback; inspect the named backup and transaction before choosing a recovery action.";
-  if (code === "backup-collision")
-    return "Run recover if a dead lock remains; then create a fresh preview. Leave the colliding backup untouched until its ownership is verified.";
-  if (code === "unsafe-temporary-artifact")
-    return "Inspect the owned temporary artifact and correct its type or permissions before resolving the dead lock.";
-  if (code === "rollback-unavailable")
-    return "This transaction has no verified prior installation; inspect its state before any new install.";
-  if (code === "preview-consumed") return "Create and review a fresh preview.";
-  if (code === "source-missing" || code === "invalid-rule-source")
-    return "Restore and validate the approved rules source before building.";
-  if (code === "unsafe-state-mode")
-    return "Restrict the candidate or state directory to owner access before retrying.";
-  if (code === "no-interruption")
-    return "Run recover first and resolve only when it reports a dead lock.";
-  if (code === "invalid-usage" || code === "invalid-request")
-    return "Read --help and provide one valid JSON request through stdin.";
-  if (code === "internal-error")
-    return "Inspect the target and transaction state; run recover before attempting another write.";
-  return "Inspect the named artifact and correct the cause before retrying.";
+  return (
+    repairMessages[code] ?? "Inspect the named artifact and correct the cause before retrying."
+  );
 }
 
 async function main(args: readonly string[]): Promise<void> {

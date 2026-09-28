@@ -265,9 +265,20 @@ describe("guarded Finicky install process using only a temporary target", () => 
     }
     same(observedCode, "backup-mismatch");
     same(digest(await readFile(f.targetPath)), digest(priorBytes));
-    refusal(await apply(f, viewed.previewId), "backup-collision");
-    const fresh = await preview(f, built.candidateHash);
-    success(await apply(f, fresh.previewId));
+    const backupPath = join(f.stateDir, "backups", `${String(viewed.previewId)}.js`);
+    same(await stat(backupPath).catch(() => null), null);
+    let thrown = false;
+    try {
+      await applyInstall(f.stateDir, String(viewed.previewId), async () => {
+        throw new Error("injected-readback-failure");
+      });
+    } catch {
+      thrown = true;
+    }
+    same(thrown, true);
+    same(await stat(backupPath).catch(() => null), null);
+    same(digest(await readFile(f.targetPath)), digest(priorBytes));
+    success(await apply(f, viewed.previewId));
   });
 
   test("build refuses invalid copied rules before creating a candidate", async () => {
@@ -443,6 +454,59 @@ describe("guarded Finicky install process using only a temporary target", () => 
     same(await stat(backup).catch(() => null), null);
     expect((await stat(unrelated)).isFile()).toBe(true);
     same(digest(await readFile(f.targetPath)), digest(priorBytes));
+  });
+
+  test("resolve retains a tampered pre-record backup and dead lock", async () => {
+    const f = await fixture();
+    const built = await build(f);
+    const viewed = await preview(f, built.candidateHash);
+    const id = String(viewed.previewId);
+    const backup = join(f.stateDir, "backups", `${id}.js`);
+    const lock = join(f.stateDir, "lock");
+    const tampered = Buffer.from("// tampered collision backup\n");
+    await writeFile(backup, tampered, { mode: 0o600 });
+    await writeFile(
+      lock,
+      `${JSON.stringify({ pid: 999_999_999, previewId: id, targetPath: f.targetPath, operation: "apply" })}\n`,
+      { mode: 0o600 },
+    );
+    same(success(await run("recover", { stateDir: f.stateDir })).backupCollision, true);
+    refusal(
+      await run("resolve", { stateDir: f.stateDir, expectedTargetHash: digest(priorBytes) }),
+      "backup-mismatch",
+    );
+    same(digest(await readFile(backup)), digest(tampered));
+    expect((await stat(lock)).isFile()).toBe(true);
+    same(digest(await readFile(f.targetPath)), digest(priorBytes));
+    await writeFile(backup, priorBytes, { mode: 0o600 });
+    success(await run("resolve", { stateDir: f.stateDir, expectedTargetHash: digest(priorBytes) }));
+    same(await stat(backup).catch(() => null), null);
+  });
+
+  test("recover refuses an owned temp with unsafe mode and retains it", async () => {
+    const f = await fixture();
+    const built = await build(f);
+    const viewed = await preview(f, built.candidateHash);
+    const id = String(viewed.previewId);
+    const temp = join(
+      f.targetDirectory,
+      `.finicky-install-${id}-11111111-1111-4111-8111-111111111111.tmp`,
+    );
+    const lock = join(f.stateDir, "lock");
+    await writeFile(temp, priorBytes, { mode: 0o644 });
+    await writeFile(
+      lock,
+      `${JSON.stringify({ pid: 999_999_999, previewId: id, targetPath: f.targetPath, operation: "apply" })}\n`,
+      { mode: 0o600 },
+    );
+    refusal(await run("recover", { stateDir: f.stateDir }), "unsafe-temporary-artifact");
+    same((await stat(temp)).mode & 0o777, 0o644);
+    expect((await stat(lock)).isFile()).toBe(true);
+    same(digest(await readFile(f.targetPath)), digest(priorBytes));
+    await chmod(temp, 0o600);
+    same(success(await run("recover", { stateDir: f.stateDir })).ownedTemporaryArtifactCount, 1);
+    success(await run("resolve", { stateDir: f.stateDir, expectedTargetHash: digest(priorBytes) }));
+    same(await stat(temp).catch(() => null), null);
   });
 
   test("unsafe paths, state mode, active lock, oversized request, and candidate conflict refuse precisely", async () => {

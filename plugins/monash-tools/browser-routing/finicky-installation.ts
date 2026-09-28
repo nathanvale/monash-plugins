@@ -24,6 +24,7 @@ export class InstallError extends Error {
 
 type Artifact = Readonly<{ bytes: Uint8Array; hash: string; mode: number }>;
 export type BackupFingerprint = Readonly<{ hash: string; mode: number }>;
+// Deterministic post-write readback fault seam. The CLI always uses the real filesystem reader.
 export type BackupReadback = (path: string) => Promise<BackupFingerprint | null>;
 type Manifest = Readonly<{ version: 1; candidateHash: string; sourceRevision: string }>;
 type Preview = Readonly<{
@@ -551,10 +552,20 @@ async function preserveBackup(
     if (isCode(error, "EEXIST")) throw new InstallError("backup-collision");
     throw error;
   }
-  const observed = await readBackup(path);
-  if (!observed || observed.hash !== prior.hash || observed.mode !== 0o600)
-    throw new InstallError("backup-mismatch");
-  return observed;
+  try {
+    const observed = await readBackup(path);
+    if (!observed || observed.hash !== prior.hash || observed.mode !== 0o600)
+      throw new InstallError("backup-mismatch");
+    return observed;
+  } catch (error) {
+    try {
+      await unlink(path);
+      await syncDirectory(dirname(path));
+    } catch {
+      throw new InstallError("recovery-required");
+    }
+    throw error;
+  }
 }
 
 const defaultBackupReadback: BackupReadback = async (path) => {
@@ -621,7 +632,7 @@ export async function applyInstall(
       visibleRoute: "unverified",
     };
   } catch (error) {
-    if (prepared) {
+    if (prepared || (error instanceof InstallError && error.code === "recovery-required")) {
       keepLock = true;
       throw new InstallError("recovery-required");
     }
