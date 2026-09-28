@@ -68,16 +68,20 @@ rule does.
    clipboard: `pbpaste | bun run rules -- propose --url -`. Done: Nathan says
    he has seen the exact current and proposed scope.
 3. **Fixtures.** Nathan edits `fixtureInventory` in
-   `tests/browser-routing/fixtures.ts` in his own editor. Every positive work
-   route, whatever its kind, pairs with exactly one fixture in `positives` and
-   one negative neighbour that expects the personal fallback rule ID:
-   - Shared-service (`SHARED-PATH-` ID): the neighbour sits in `negatives`,
-     and its `fixtureId` equals the rule's `negativeFixtureId`, the ID with
-     `NEG-SHARED-` in place of `SHARED-PATH-`.
+   `tests/browser-routing/fixtures.ts` in his own editor. Every URL-matched
+   work route pairs with exactly one fixture in `positives`, whose
+   `expectedRuleId` is the rule ID, and one negative neighbour, whose
+   `positiveRuleId` is the rule ID and whose `expectedRuleId` is the personal
+   fallback rule ID:
+   - Shared-service (`SHARED-PATH-` ID): the neighbour sits in `negatives`.
+     Its `fixtureId` equals the rule's `negativeFixtureId`, which must be the
+     rule ID with `NEG-SHARED-` in place of `SHARED-PATH-`.
    - Any other route: the neighbour sits in `workNegatives`.
 
-   For an add, write both fixtures; for an update, retarget both to the new
-   scope; for a removal, retire every fixture that names the rule ID.
+   An opener route cannot satisfy these URL-only fixtures, so the CLI refuses
+   it; report that to Nathan and stop at this step. For an add, write
+   both fixtures; for an update, retarget both to the new scope; for a
+   removal, retire every fixture that names the rule ID.
    `validateFixtureInventory` in `browser-routing/rule-management.ts` owns the
    pairing. The CLI's boundary example is only a suggestion; a neighbour
    counts as independent when Nathan wrote it. Done: Nathan confirms one

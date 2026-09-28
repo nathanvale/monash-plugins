@@ -177,16 +177,30 @@ describe("finicky-rules skill", () => {
     }
   });
 
-  // Wrong behaviour caught: fixture guidance omits an inventory list the validator requires, such
-  // as the non-shared negative neighbour, so a followed add refuses on its fixtures.
-  test("names every fixture inventory list the validator pairs with a route", async () => {
+  // Wrong behaviour caught: fixture guidance omits an inventory list or binding field the validator
+  // requires, such as the non-shared neighbour or its positiveRuleId, so a followed add refuses.
+  test("names every fixture list and binding field the validator pairs with a route", async () => {
     const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
-    // Independent oracle: the lists validateFixtureInventory requires; a new list is a reviewed edit.
-    const lists = ["negatives", "positives", "workNegatives"];
-    expect(Object.keys(fixtureInventory).sort()).toEqual(lists);
-    for (const list of lists) {
-      expect(skill.includes(`\`${list}\``)).toBe(true);
+    // Independent oracle: the lists and binding fields validateFixtureInventory reads; url is
+    // private text Nathan writes. A new list or field is a reviewed edit here.
+    const bindings: Record<string, string[]> = {
+      negatives: ["expectedRuleId", "fixtureId", "positiveRuleId"],
+      positives: ["expectedRuleId"],
+      workNegatives: ["expectedRuleId", "positiveRuleId"],
+    };
+    const inventory = fixtureInventory as Record<string, readonly object[]>;
+    expect(Object.keys(inventory).sort()).toEqual(Object.keys(bindings));
+    for (const [list, fields] of Object.entries(bindings)) {
+      const entries = inventory[list] ?? [];
+      expect(entries.length > 0).toBe(true);
+      // Key presence only: the entries' values stay out of the failure message.
+      expect(entries.every((entry) => fields.every((field) => field in entry))).toBe(true);
+      for (const word of [list, ...fields]) {
+        expect(skill.includes(`\`${word}\``)).toBe(true);
+      }
     }
+    // The rule-side half of the shared-service pairing, carried in the request.
+    expect(skill.includes("`negativeFixtureId`")).toBe(true);
   });
 
   // Wrong behaviour caught: one Harness manifest drifts, so the two Harnesses load different candidates.
