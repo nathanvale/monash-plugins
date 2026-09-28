@@ -509,6 +509,81 @@ describe("guarded Finicky install process using only a temporary target", () => 
     same(await stat(temp).catch(() => null), null);
   });
 
+  // Wrong behaviour caught: a kill between writing the lock temporary and linking it leaves an
+  // orphan that recover reports as no interruption and nothing ever clears.
+  test("a lock temporary left before its lock was linked is reported, then cleared by resolve", async () => {
+    const f = await fixture();
+    const built = await build(f);
+    const viewed = await preview(f, built.candidateHash);
+    const id = String(viewed.previewId);
+    const written = join(f.stateDir, `lock.${id}.11111111-1111-4111-8111-111111111111.tmp`);
+    const empty = join(f.stateDir, `lock.${id}.22222222-2222-4222-8222-222222222222.tmp`);
+    const unrelated = join(f.stateDir, "lock.unrelated.tmp");
+    await writeFile(
+      written,
+      `${JSON.stringify({ pid: 999_999_999, previewId: id, targetPath: f.targetPath, operation: "apply" })}\n`,
+      { mode: 0o600 },
+    );
+    await writeFile(empty, "", { mode: 0o600 });
+    await writeFile(unrelated, "", { mode: 0o600 });
+
+    const observed = success(await run("recover", { stateDir: f.stateDir }));
+    same(observed.state, "lock-not-acquired");
+    same(observed.lockPresent, false);
+    same(observed.unlinkedLockTemporaryCount, 2);
+    expect((await stat(written)).isFile()).toBe(true);
+
+    const resolveResult = await run("resolve", {
+      stateDir: f.stateDir,
+      expectedTargetHash: digest(priorBytes),
+    });
+    same(resolveResult.effectClass, "external");
+    const resolved = success(resolveResult);
+    same(resolved.state, "recovered");
+    same(resolved.clearedTemporaryArtifactCount, 2);
+    same(await stat(written).catch(() => null), null);
+    same(await stat(empty).catch(() => null), null);
+    expect((await stat(unrelated)).isFile()).toBe(true);
+    same(digest(await readFile(f.targetPath)), digest(priorBytes));
+    same((await readdir(join(f.stateDir, "transactions"))).length, 0);
+
+    same(success(await run("recover", { stateDir: f.stateDir })).state, "no-interruption");
+    refusal(
+      await run("resolve", { stateDir: f.stateDir, expectedTargetHash: digest(priorBytes) }),
+      "no-interruption",
+    );
+    success(await apply(f, viewed.previewId));
+    same(digest(await readFile(f.targetPath)), built.candidateHash);
+  });
+
+  test("an unlinked lock temporary with a live owner or unsafe mode is refused and retained", async () => {
+    const f = await fixture();
+    const built = await build(f);
+    const viewed = await preview(f, built.candidateHash);
+    const id = String(viewed.previewId);
+    const temp = join(f.stateDir, `lock.${id}.11111111-1111-4111-8111-111111111111.tmp`);
+    await writeFile(
+      temp,
+      `${JSON.stringify({ pid: process.pid, previewId: id, targetPath: f.targetPath, operation: "apply" })}\n`,
+      { mode: 0o600 },
+    );
+    refusal(await run("recover", { stateDir: f.stateDir }), "transaction-active");
+    refusal(
+      await run("resolve", { stateDir: f.stateDir, expectedTargetHash: digest(priorBytes) }),
+      "transaction-active",
+    );
+    expect((await stat(temp)).isFile()).toBe(true);
+
+    await writeFile(temp, "", { mode: 0o600 });
+    await chmod(temp, 0o644);
+    refusal(
+      await run("resolve", { stateDir: f.stateDir, expectedTargetHash: digest(priorBytes) }),
+      "unsafe-temporary-artifact",
+    );
+    same((await stat(temp)).mode & 0o777, 0o644);
+    same(digest(await readFile(f.targetPath)), digest(priorBytes));
+  });
+
   test("unsafe paths, state mode, active lock, oversized request, and candidate conflict refuse precisely", async () => {
     const f = await fixture();
     const built = await build(f);

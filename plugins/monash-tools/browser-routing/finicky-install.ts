@@ -21,10 +21,13 @@ const help = `Usage:
 
 Requests are one JSON object on stdin. Build accepts sourcePath and candidateDir.
 Preview requires candidateId and accepts sourcePath, candidateDir, targetPath, stateDir.
-Apply requires previewId and stateDir. Verify and rollback require transactionId and stateDir.
-Recover requires stateDir; resolve also requires expectedTargetHash (SHA-256 or null).
-Default target is ~/.finicky.js. Only apply and rollback replace target bytes.
+Apply requires previewId. Verify and rollback require transactionId.
+Resolve requires expectedTargetHash (SHA-256 or null). Every command except build accepts stateDir.
+Default target is ~/.finicky.js. Default stateDir is ~/.local/state/monash-tools/finicky-install.
+Pass the same stateDir to preview, apply, verify, rollback, recover and resolve.
+Only apply and rollback replace target bytes.
 Resolve clears a dead transaction lock after the observed target hash is acknowledged.
+It also clears a lock temporary left before its lock was linked; no transaction began.
 File-byte verification does not prove Finicky reload or visible browser routing.
 Use bun --silent run for pure machine JSON through the package script.
 `;
@@ -138,10 +141,14 @@ function nextFor(command: Command | "help", data: Record<string, unknown>): stri
     case "rollback":
       return "Observe Finicky reload and visible routing separately.";
     case "recover":
+      if (data.state === "lock-not-acquired")
+        return "Resolve to clear the unlinked lock temporary; no transaction began.";
       return data.lockPresent === true
         ? "Inspect the observed hash and owned artifacts, then resolve the dead lock explicitly."
         : "No interrupted transaction was found.";
     case "resolve":
+      if (data.transactionId === null)
+        return "No transaction began; retry the reviewed apply or rollback.";
       return data.state === "unknown"
         ? "Review the unknown target before creating a new preview."
         : "Verify the recovered transaction before another write.";
