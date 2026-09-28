@@ -149,7 +149,9 @@ function nextFor(command: Command | "help", data: Record<string, unknown>): stri
         : "No interrupted transaction was found.";
     case "resolve":
       if (data.transactionId === null)
-        return "No transaction began; retry the reviewed apply or rollback.";
+        return Number(data.remainingUnlinkedLockTemporaryCount) > 0
+          ? "Run recover again to acknowledge the remaining unlinked lock temporaries."
+          : "No transaction began; retry the reviewed apply or rollback.";
       return data.state === "unknown"
         ? "Review the unknown target before creating a new preview."
         : "Verify the recovered transaction before another write.";

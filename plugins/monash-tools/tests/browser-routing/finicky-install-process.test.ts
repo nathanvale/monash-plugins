@@ -566,6 +566,52 @@ describe("guarded Finicky install process using only a temporary target", () => 
     same(digest(await readFile(f.targetPath)), built.candidateHash);
   });
 
+  // Wrong behaviour caught: an unlinked lock temporary whose record names another preview or
+  // target, or whose preview is missing, is acknowledged against a target it never named.
+  test("an unlinked lock temporary must match its named preview's ID and target", async () => {
+    const f = await fixture();
+    const built = await build(f);
+    const id = String((await preview(f, built.candidateHash)).previewId);
+    const other = String((await preview(f, built.candidateHash)).previewId);
+    const temp = join(f.stateDir, `lock.${id}.11111111-1111-4111-8111-111111111111.tmp`);
+    const elsewhere = join(f.folder, "elsewhere", ".finicky.js");
+    const outputs: string[] = [];
+    const refuseBoth = async (code: string) => {
+      for (const command of ["recover", "resolve"]) {
+        const result = await run(command, {
+          stateDir: f.stateDir,
+          ...(command === "resolve" ? { expectedTargetHash: digest(priorBytes) } : {}),
+        });
+        refusal(result, code);
+        outputs.push(result.stdout);
+      }
+    };
+    const lockRecord = (previewId: string, targetPath: string) =>
+      `${JSON.stringify({ pid: 999_999_999, previewId, targetPath, operation: "apply" })}\n`;
+
+    await writeFile(temp, lockRecord(other, f.targetPath), { mode: 0o600 });
+    await refuseBoth("invalid-lock");
+    await writeFile(temp, lockRecord(id, elsewhere), { mode: 0o600 });
+    await refuseBoth("invalid-lock");
+    expect((await stat(temp)).isFile()).toBe(true);
+
+    await rm(temp);
+    const orphanPreview = "33333333-3333-4333-8333-333333333333";
+    const missing = join(
+      f.stateDir,
+      `lock.${orphanPreview}.11111111-1111-4111-8111-111111111111.tmp`,
+    );
+    await writeFile(missing, "", { mode: 0o600 });
+    await refuseBoth("preview-missing");
+    expect((await stat(missing)).isFile()).toBe(true);
+    same(digest(await readFile(f.targetPath)), digest(priorBytes));
+    for (const output of outputs) {
+      for (const path of [f.folder, f.targetPath, elsewhere, f.stateDir]) {
+        expect(output.includes(path)).toBe(false);
+      }
+    }
+  });
+
   test("an unlinked lock temporary with a live owner or unsafe mode is refused and retained", async () => {
     const f = await fixture();
     const built = await build(f);
@@ -633,6 +679,12 @@ describe("guarded Finicky install process using only a temporary target", () => 
       });
       const resolved = success(resolvedResult);
       same(resolved.clearedTemporaryArtifactCount, 1);
+      same(
+        record(jsonRecord(resolvedResult.stdout, "machine").result).nextAction,
+        remaining > 0
+          ? "Run recover again to acknowledge the remaining unlinked lock temporaries."
+          : "No transaction began; retry the reviewed apply or rollback.",
+      );
       same(await stat(tempFor(id)).catch(() => null), null);
       outputs.push(observedResult.stdout, refused.stdout, resolvedResult.stdout);
     }
