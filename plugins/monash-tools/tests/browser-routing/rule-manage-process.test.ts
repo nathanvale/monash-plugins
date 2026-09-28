@@ -59,17 +59,39 @@ async function run(path: string, args: readonly string[], input = "") {
   return { exitCode: await child.exited, stdout: await stdout, stderr: await stderr };
 }
 
+function jsonRecord(text: string): Record<string, unknown> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error("CLI output is not valid JSON");
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new Error("CLI output is not a JSON object");
+  }
+  return parsed as Record<string, unknown>;
+}
+
+function record(value: unknown): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("CLI data is not a JSON object");
+  }
+  return value as Record<string, unknown>;
+}
+
 function machineResult(result: Awaited<ReturnType<typeof run>>) {
-  expect(result.stdout.trim().split("\n")).toHaveLength(1);
-  expect(result.stderr).toBe("");
-  return JSON.parse(result.stdout);
+  expect(result.stdout.trim().split("\n").length).toBe(1);
+  expect(result.stderr.length).toBe(0);
+  const envelope = jsonRecord(result.stdout);
+  expect(envelope.schemaVersion === 1 && envelope.status === "ok").toBe(true);
+  return record(envelope.data);
 }
 
 function machineError(result: Awaited<ReturnType<typeof run>>, code: string) {
-  expect(result.stdout).toBe("");
-  expect(result.stderr.trim().split("\n")).toHaveLength(1);
-  const error = JSON.parse(result.stderr);
-  expect(error).toMatchObject({ schemaVersion: 1, status: "error", code });
+  expect(result.stdout.length).toBe(0);
+  expect(result.stderr.trim().split("\n").length).toBe(1);
+  const error = jsonRecord(result.stderr);
+  expect(error.schemaVersion === 1 && error.status === "error" && error.code === code).toBe(true);
 }
 
 describe("rule management CLI with an isolated private source copy", () => {
@@ -86,25 +108,30 @@ describe("rule management CLI with an isolated private source copy", () => {
 
     const listed = await run(copy.path, ["list"]);
     expect(listed.exitCode).toBe(0);
-    const listData = machineResult(listed).data;
-    expect(listData.revision).toBe(copy.revision);
-    expect(listData.rules.map((rule: { id: string }) => rule.id)).toEqual(expectedIds);
+    const listData = machineResult(listed);
+    expect(listData.revision === copy.revision).toBe(true);
+    expect(Array.isArray(listData.rules)).toBe(true);
+    const listedIds = Array.isArray(listData.rules)
+      ? listData.rules.map((rule: unknown) => record(rule).id)
+      : [];
+    expect(JSON.stringify(listedIds) === JSON.stringify(expectedIds)).toBe(true);
 
     const inspected = await run(copy.path, ["inspect", "SHARED-PATH-08"]);
     expect(inspected.exitCode).toBe(0);
-    expect(machineResult(inspected).data).toMatchObject({
-      id: "SHARED-PATH-08",
-      destinationRole: "work-profile",
-    });
+    const inspectedData = machineResult(inspected);
+    expect(
+      inspectedData.id === "SHARED-PATH-08" && inspectedData.destinationRole === "work-profile",
+    ).toBe(true);
 
     const proposalInput = "https://private.example.invalid/tenant-secret?token=private-token";
     const proposed = await run(copy.path, ["propose", "--url", "-"], proposalInput);
     expect(proposed.exitCode).toBe(0);
-    expect(machineResult(proposed).data).toMatchObject({
-      approval: "required",
-      boundary: "adjacent-path",
-      queryIgnored: true,
-    });
+    const proposedData = machineResult(proposed);
+    expect(
+      proposedData.approval === "required" &&
+        proposedData.boundary === "adjacent-path" &&
+        proposedData.queryIgnored === true,
+    ).toBe(true);
 
     for (const result of [listed, inspected, proposed]) {
       for (const value of privateMatchValues) {
@@ -142,7 +169,7 @@ describe("rule management CLI with an isolated private source copy", () => {
       ),
     ).toBe(true);
     expect(digest(updatedText)).not.toBe(copy.revision);
-    expect(machineResult(written).data.revision).toBe(digest(updatedText));
+    expect(machineResult(written).revision === digest(updatedText)).toBe(true);
     expect((await stat(copy.path)).mode & 0o777).toBe(0o600);
 
     const stale = await run(copy.path, args, request);
@@ -182,7 +209,9 @@ describe("rule management CLI with an isolated private source copy", () => {
     await rm(lockPath);
     const recovered = await run(copy.path, args, request);
     expect(recovered.exitCode).toBe(0);
-    expect(machineResult(recovered).data.revision).toBe(digest(await readFile(copy.path, "utf8")));
+    expect(machineResult(recovered).revision === digest(await readFile(copy.path, "utf8"))).toBe(
+      true,
+    );
     expect(await readdir(copy.folder)).toEqual(["rules.v1.json"]);
     expect((await stat(copy.path)).mode & 0o777).toBe(0o600);
   });
