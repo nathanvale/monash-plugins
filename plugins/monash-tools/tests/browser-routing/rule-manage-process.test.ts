@@ -64,19 +64,27 @@ function jsonRecord(text: string): Record<string, unknown> {
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new Error("CLI output is not valid JSON");
+    throw new Error("JSON text is not valid");
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    throw new Error("CLI output is not a JSON object");
+    throw new Error("JSON text is not an object");
   }
   return parsed as Record<string, unknown>;
 }
 
 function record(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new Error("CLI data is not a JSON object");
+    throw new Error("JSON value is not an object");
   }
   return value as Record<string, unknown>;
+}
+
+function ruleDocument(text: string): { rules: Record<string, unknown>[] } {
+  const document = jsonRecord(text);
+  if (document.schemaVersion !== 1 || !Array.isArray(document.rules)) {
+    throw new Error("Rules JSON has invalid structure");
+  }
+  return { rules: document.rules.map(record) };
 }
 
 function machineResult(result: Awaited<ReturnType<typeof run>>) {
@@ -97,12 +105,11 @@ function machineError(result: Awaited<ReturnType<typeof run>>, code: string) {
 describe("rule management CLI with an isolated private source copy", () => {
   test("list, inspect and propose expose redacted machine envelopes", async () => {
     const copy = await sourceCopy();
-    const document = JSON.parse(copy.text);
-    const privateMatchValues = document.rules.flatMap(
-      (rule: { host?: string; hostSuffix?: string; pathPrefix?: string; bundleId?: string }) =>
-        [rule.host, rule.hostSuffix, rule.pathPrefix, rule.bundleId].filter(
-          (value): value is string => typeof value === "string" && value.length > 3,
-        ),
+    const document = ruleDocument(copy.text);
+    const privateMatchValues = document.rules.flatMap((rule) =>
+      [rule.host, rule.hostSuffix, rule.pathPrefix, rule.bundleId].filter(
+        (value): value is string => typeof value === "string" && value.length > 3,
+      ),
     );
     expect(privateMatchValues.length > 0).toBe(true);
 
@@ -150,9 +157,9 @@ describe("rule management CLI with an isolated private source copy", () => {
 
   test("a guarded update writes once, then rejects a stale revision", async () => {
     const copy = await sourceCopy();
-    const document = JSON.parse(copy.text);
-    const rule = document.rules.find((item: { id: string }) => item.id === "SHARED-PATH-08");
-    expect(rule).toBeDefined();
+    const document = ruleDocument(copy.text);
+    const rule = document.rules.find((item) => item.id === "SHARED-PATH-08");
+    if (!rule) throw new Error("Approved test rule is missing");
     const sameRuleWithReorderedKeys = Object.fromEntries(Object.entries(rule).reverse());
     const request = JSON.stringify(sameRuleWithReorderedKeys);
     const args = ["update", "--request", "-", "--if-revision", copy.revision, "--reviewed-scope"];
@@ -160,13 +167,18 @@ describe("rule management CLI with an isolated private source copy", () => {
     const written = await run(copy.path, args, request);
     expect(written.exitCode).toBe(0);
     const updatedText = await readFile(copy.path, "utf8");
-    const updated = JSON.parse(updatedText);
+    const updated = ruleDocument(updatedText);
     expect(
-      updated.rules.every((item: Record<string, unknown>, index: number) =>
-        Object.entries(document.rules[index]).every(
-          ([key, value]) => JSON.stringify(item[key]) === JSON.stringify(value),
-        ),
-      ),
+      updated.rules.length === document.rules.length &&
+        updated.rules.every((item, index) => {
+          const previous = document.rules[index];
+          return (
+            previous !== undefined &&
+            Object.entries(previous).every(
+              ([key, value]) => JSON.stringify(item[key]) === JSON.stringify(value),
+            )
+          );
+        }),
     ).toBe(true);
     expect(digest(updatedText)).not.toBe(copy.revision);
     expect(machineResult(written).revision === digest(updatedText)).toBe(true);
@@ -182,8 +194,9 @@ describe("rule management CLI with an isolated private source copy", () => {
 
   test("an orphaned lock refuses writes until the verified stale lock is removed", async () => {
     const copy = await sourceCopy();
-    const document = JSON.parse(copy.text);
-    const rule = document.rules.find((item: { id: string }) => item.id === "SHARED-PATH-08");
+    const document = ruleDocument(copy.text);
+    const rule = document.rules.find((item) => item.id === "SHARED-PATH-08");
+    if (!rule) throw new Error("Approved test rule is missing");
     const request = JSON.stringify(rule);
     const pid = 999_999_999;
     let ownerIsGone = false;
