@@ -8,9 +8,9 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "route-check": "bun run browser-routing/route-check.ts",
-    "test": "bun test tests/browser-routing",
+    "test": "bun test tests/browser-routing && bun run --cwd skills/bitbucket test",
     "test:matcher": "bun test tests/browser-routing/matcher.test.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && bun run --cwd skills/bitbucket typecheck",
     "typecheck:finicky-installed": "tsc --noEmit -p tsconfig.finicky-installed.json"
   },
   "devDependencies": {
