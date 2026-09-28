@@ -4,6 +4,7 @@ import { basename, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { fixtureInventory } from "../tests/browser-routing/fixtures.ts";
+import { LinkError, linkStateDir, readLink } from "./link-handle.ts";
 import { parseRuleText, type RuleDocument, RuleDocumentError } from "./rule-document.ts";
 import { applyRuleEdit, type Edit, proposeRule, sourceRevision } from "./rule-management.ts";
 
@@ -14,11 +15,12 @@ const help = `Usage:
   bun run rules -- list [--json] [--rules-file ABSOLUTE_PATH]
   bun run rules -- inspect RULE_ID [--json] [--rules-file ABSOLUTE_PATH]
   bun run rules -- propose --url - [--json] [--rules-file ABSOLUTE_PATH]
+  bun run rules -- propose --url-handle HANDLE [--json] [--link-state-dir ABSOLUTE_DIR]
   bun run rules -- add|update --request - --if-revision SHA256 --reviewed-scope [--json] [--rules-file ABSOLUTE_PATH]
   bun run rules -- remove RULE_ID --if-revision SHA256 [--json] [--rules-file ABSOLUTE_PATH]
 
 The private rule file is browser-routing/rules.v1.json. Read a revision with list.
-Supply a URL or one rule JSON through stdin. --reviewed-scope asserts that Nathan
+Supply a URL or one rule JSON through stdin, or a HANDLE from bun run link -- capture. --reviewed-scope asserts that Nathan
 reviewed the exact scope; the independent fixture inventory must also admit every route.
 Rule edits do not build, install, or dispatch Finicky.
 `;
@@ -26,7 +28,7 @@ Rule edits do not build, install, or dispatch Finicky.
 type ParsedCommand =
   | Readonly<{ kind: "help" }>
   | Readonly<{ kind: "list"; json: boolean; sourcePath: string }>
-  | Readonly<{ kind: "propose"; json: boolean; sourcePath: string }>
+  | Readonly<{ kind: "propose"; json: boolean; sourcePath: string; link?: LinkSource }>
   | Readonly<{ kind: "inspect"; json: boolean; sourcePath: string; id: string }>
   | Readonly<{
       kind: "add" | "update";
@@ -42,12 +44,16 @@ type ParsedCommand =
       id: string;
     }>;
 
+type LinkSource = Readonly<{ handle: string; stateDir: string }>;
+
 type EditCommand = Extract<ParsedCommand, { kind: "add" | "update" | "remove" }>;
 
 const optionTypes = {
   json: { type: "boolean" },
   "rules-file": { type: "string" },
   url: { type: "string" },
+  "url-handle": { type: "string" },
+  "link-state-dir": { type: "string" },
   request: { type: "string" },
   "if-revision": { type: "string" },
   "reviewed-scope": { type: "boolean" },
@@ -114,7 +120,7 @@ function accepts(
 }
 
 function readCommand(invocation: Invocation): ParsedCommand | undefined {
-  const { json, positionals, sourcePath, values } = invocation;
+  const { json, positionals, sourcePath } = invocation;
   const [command, id] = positionals;
   if (command === "list" && accepts(invocation, 1, readOptions)) {
     return { kind: "list", json, sourcePath };
@@ -122,12 +128,19 @@ function readCommand(invocation: Invocation): ParsedCommand | undefined {
   if (command === "inspect" && id && accepts(invocation, 2, readOptions)) {
     return { kind: "inspect", json, sourcePath, id };
   }
-  if (
-    command === "propose" &&
-    values.url === "-" &&
-    accepts(invocation, 1, [...readOptions, "url"])
-  ) {
+  if (command === "propose") return proposeCommand(invocation);
+  return undefined;
+}
+
+function proposeCommand(invocation: Invocation): ParsedCommand | undefined {
+  const { json, sourcePath, values } = invocation;
+  if (values.url === "-" && accepts(invocation, 1, [...readOptions, "url"])) {
     return { kind: "propose", json, sourcePath };
+  }
+  const handle = values["url-handle"];
+  if (handle && accepts(invocation, 1, [...readOptions, "url-handle", "link-state-dir"])) {
+    const stateDir = linkStateDir(values["link-state-dir"]);
+    return { kind: "propose", json, sourcePath, link: { handle, stateDir } };
   }
   return undefined;
 }
@@ -187,6 +200,15 @@ const repairQuestions = new Map([
   ],
   ["stale-source-revision", "Refresh the rule list and review the current source before retrying."],
 ]);
+const linkRepairQuestion = "Can Nathan copy the link again so a fresh handle can be captured?";
+const linkFailureCodes = new Set([
+  "invalid-handle",
+  "link-missing",
+  "link-expired",
+  "link-corrupt",
+  "unsafe-state-dir",
+  "unsafe-link-record",
+]);
 const fixtureRepairQuestion = "Which independently authored fixture should change for this scope?";
 const unexpectedFailureCodes = new Set(["filesystem-error", "internal-error"]);
 
@@ -201,12 +223,13 @@ function isFilesystemError(error: unknown): boolean {
 }
 
 function failureCode(error: unknown): string {
-  if (error instanceof RuleDocumentError) return error.code;
+  if (error instanceof RuleDocumentError || error instanceof LinkError) return error.code;
   return isFilesystemError(error) ? "filesystem-error" : "internal-error";
 }
 
 function repairQuestion(code: string): string | undefined {
   const fixtureFailure = code.endsWith("fixture-inventory") || code.endsWith("fixture-regression");
+  if (linkFailureCodes.has(code)) return linkRepairQuestion;
   return repairQuestions.get(code) ?? (fixtureFailure ? fixtureRepairQuestion : undefined);
 }
 
@@ -277,9 +300,10 @@ async function editSource(
   }
 }
 
-function showProposal(urlText: string, json: boolean): void {
+function showProposal(urlText: string, json: boolean, queryDropped = false): void {
   const proposal = proposeRule(urlText);
-  const queryNote = proposal.queryIgnored ? "\nQuery parameters are outside the match." : "";
+  const queryIgnored = proposal.queryIgnored || queryDropped;
+  const queryNote = queryIgnored ? "\nQuery parameters are outside the match." : "";
   output(
     json,
     {
@@ -287,7 +311,7 @@ function showProposal(urlText: string, json: boolean): void {
       scope: "exact-host-and-path",
       boundary: "adjacent-path",
       approval: "required",
-      queryIgnored: proposal.queryIgnored,
+      queryIgnored,
     },
     `Suggested ${proposal.kind}: ${proposal.match.host}${proposal.match.pathPrefix}\nBoundary example: ${proposal.boundaryExample}${queryNote}\nReview exact scope and author an independent negative neighbour before adding.`,
   );
@@ -339,8 +363,9 @@ async function runCommand(command: ParsedCommand, json: boolean): Promise<void> 
     return;
   }
   if (command.kind === "propose") {
-    showProposal(await stdin(), json);
-    return;
+    if (!command.link) return showProposal(await stdin(), json);
+    const link = await readLink(command.link.stateDir, command.link.handle);
+    return showProposal(link.url, json, link.queryOrFragmentDropped);
   }
   const currentText = await readFile(command.sourcePath, "utf8");
   const document = parseRuleText(currentText);

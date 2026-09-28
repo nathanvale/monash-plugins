@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { successEnvelope } from "./cli-envelope.ts";
 import {
   applyInstall,
   buildCandidate,
@@ -95,34 +96,15 @@ function emit(command: Command | "help", json: boolean, data: Record<string, unk
     else console.log(`${command}: ${JSON.stringify(data)}`);
     return;
   }
-  const effect = ["build", "preview", "apply", "rollback", "resolve"].includes(command);
-  const result = {
-    runId: randomUUID(),
-    commandIdentity: `finicky-install.${command}`,
-    outcome: "success",
-    effectClass: effectClass(command),
-    transactionState: effect ? "completed" : "unchanged",
-    causeCode: effect ? "SUCCESS_COMPLETED" : "SUCCESS_UNCHANGED",
-    failureClass: null,
-    exitCode: 0,
-    data,
-    retryable: false,
-    repairAction: null,
-    effects: {
-      completed: effect ? [command] : [],
-      remaining: [],
-      uncertain: [],
-      inventoryComplete: true,
-    },
-    nextAction: nextFor(command, data),
-  };
   console.log(
-    JSON.stringify({
-      envelopeVersion: 2,
-      contractVersion: "2.0.0",
-      message: `${command} completed`,
-      availablePaths: commands.map((item) => `finicky-install.${item}`),
-      result,
+    successEnvelope({
+      cli: "finicky-install",
+      command,
+      commands,
+      effectClass: effectClass(command),
+      effect: ["build", "preview", "apply", "rollback", "resolve"].includes(command),
+      data,
+      nextAction: nextFor(command, data),
     }),
   );
 }

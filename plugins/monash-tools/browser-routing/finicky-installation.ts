@@ -521,6 +521,62 @@ export async function previewInstall(
   };
 }
 
+export type BundleIdentity = Readonly<{
+  sourceRevision: string | null;
+  checkoutBuildHash: string | null;
+  checkoutBuildRefusal: string | null;
+  targetState: "absent" | "present" | "unreadable";
+  targetHash: string | null;
+  bytesMatchCheckoutBuild: boolean | null;
+}>;
+
+async function checkoutBuild(
+  sourcePath: string,
+): Promise<Pick<BundleIdentity, "sourceRevision" | "checkoutBuildHash" | "checkoutBuildRefusal">> {
+  try {
+    const source = await validatedSource(sourcePath);
+    const bytes = await bundleSnapshot(source.text);
+    return {
+      sourceRevision: source.revision,
+      checkoutBuildHash: hash(bytes),
+      checkoutBuildRefusal: null,
+    };
+  } catch (error) {
+    if (!(error instanceof InstallError)) throw error;
+    return { sourceRevision: null, checkoutBuildHash: null, checkoutBuildRefusal: error.code };
+  }
+}
+
+async function observedTarget(
+  targetPath: string,
+): Promise<Pick<BundleIdentity, "targetState" | "targetHash">> {
+  try {
+    const target = await readArtifact(targetPath);
+    return target
+      ? { targetState: "present", targetHash: target.hash }
+      : { targetState: "absent", targetHash: null };
+  } catch (error) {
+    if (!(error instanceof InstallError)) throw error;
+    return { targetState: "unreadable", targetHash: null };
+  }
+}
+
+// Read-only: builds the checkout's bundle in memory, exactly as build would, and compares it with
+// the target's bytes. It writes no candidate, preview, or state, and says nothing about Finicky
+// reload or visible routing.
+export async function observeBundleIdentity(
+  paths: Pick<InstallPaths, "sourcePath" | "targetPath">,
+): Promise<BundleIdentity> {
+  const build = await checkoutBuild(paths.sourcePath);
+  const target = await observedTarget(paths.targetPath);
+  const comparable = build.checkoutBuildHash !== null && target.targetState !== "unreadable";
+  return {
+    ...build,
+    ...target,
+    bytesMatchCheckoutBuild: comparable ? target.targetHash === build.checkoutBuildHash : null,
+  };
+}
+
 async function checkedApplyInputs(stateDir: string, preview: Preview) {
   if (await readArtifact(transactionPath(stateDir, preview.id)))
     throw new InstallError("preview-consumed");
