@@ -53,6 +53,14 @@ describe("input safety", () => {
     });
   }
 
+  test("rejects a username without a password as embedded credentials", () => {
+    expect(decideRoute({ url: "https://user@example.invalid/" })).toEqual({
+      kind: "reject",
+      reason: "embedded-credentials",
+      retry: "change-input",
+    });
+  });
+
   test("rejects recursive delivery from Finicky", () => {
     expect(
       decideRoute({

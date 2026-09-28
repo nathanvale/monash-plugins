@@ -115,6 +115,99 @@ describe("rule-set validation", () => {
     expect(validateRuleSet([opener, shared, fallbackRuleFixture])).toEqual({ ok: true });
   });
 
+  test.each([
+    { pathPrefix: "/", reason: "root path" },
+    { pathPrefix: "/work/", reason: "trailing slash" },
+    { pathPrefix: "work", reason: "relative path" },
+    { pathPrefix: "/work?view=1", reason: "query" },
+    { pathPrefix: "/work#view", reason: "fragment" },
+  ])("rejects a URL prefix with a $reason", ({ pathPrefix }) => {
+    expect(validateRuleSet([{ ...shared, pathPrefix }, fallbackRuleFixture])).toEqual({
+      code: "invalid-path-prefix",
+      ok: false,
+    });
+  });
+
+  test("rejects a second rule with an identical match", () => {
+    const first = {
+      destinationRole: "work-profile",
+      hostSuffix: "work.example.invalid",
+      id: asRuleId("WORK-SUFFIX-98"),
+      kind: "host-suffix",
+    } as const;
+
+    expect(
+      validateRuleSet([first, { ...first, id: asRuleId("WORK-SUFFIX-99") }, fallbackRuleFixture]),
+    ).toEqual({ code: "duplicate-match", ok: false });
+  });
+
+  test("rejects a negative fixture on a rule that is not shared", () => {
+    const work = {
+      destinationRole: "work-profile",
+      host: "work.example.invalid",
+      id: asRuleId("WORK-HOST-99"),
+      kind: "exact-host",
+      negativeFixtureId: asRuleId("NEG-SHARED-99"),
+    } as const;
+
+    expect(validateRuleSet([work, fallbackRuleFixture])).toEqual({
+      code: "invalid-negative-pair",
+      ok: false,
+    });
+  });
+
+  test("rejects an opener bundle ID with surrounding whitespace", () => {
+    const opener = {
+      bundleId: " example.opener",
+      destinationRole: "work-profile",
+      id: asRuleId("OPENER-99"),
+      kind: "opener",
+    } as const;
+
+    expect(validateRuleSet([opener, fallbackRuleFixture])).toEqual({
+      code: "invalid-id",
+      ok: false,
+    });
+  });
+
+  const suffix = {
+    destinationRole: "work-profile",
+    hostSuffix: "shared.example.invalid",
+    id: asRuleId("WORK-SUFFIX-99"),
+    kind: "host-suffix",
+  } as const;
+  const sharedExactHost = {
+    destinationRole: "work-profile",
+    host: "tenant.shared.example.invalid",
+    id: asRuleId("SHARED-PATH-98"),
+    kind: "exact-host",
+    negativeFixtureId: asRuleId("NEG-SHARED-98"),
+  } as const;
+
+  const { negativeFixtureId: _, ...unpairedPath } = shared;
+  const workPath = { ...unpairedPath, id: asRuleId("WORK-PATH-99") };
+
+  test.each([
+    { case: "a suffix before a host inside it", rules: [suffix, shared] },
+    {
+      case: "a host inside a suffix placed before it",
+      rules: [workPath, suffix],
+    },
+    {
+      case: "a shorter path prefix after a longer one",
+      rules: [
+        { ...shared, pathPrefix: "/work/nested" },
+        { ...shared, id: asRuleId("SHARED-PATH-98"), negativeFixtureId: asRuleId("NEG-SHARED-98") },
+      ],
+    },
+    { case: "an exact host after a path on the same host", rules: [shared, sharedExactHost] },
+  ] as const)("rejects overlap from $case", ({ rules }) => {
+    expect(validateRuleSet([...(rules as readonly RouteRule[]), fallbackRuleFixture])).toEqual({
+      code: "overlapping-match",
+      ok: false,
+    });
+  });
+
   test("an invalid configuration fails closed before input evaluation", () => {
     const decide = createRouteDecider([shared]);
     expect(decide({ url: "https://tenant.shared.example.invalid/work" })).toEqual({

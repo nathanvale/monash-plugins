@@ -101,6 +101,60 @@ export function validateFixtureInventory(
   }
 }
 
+type PositiveRule = Exclude<RouteRule, FallbackRule>;
+
+// The parsed rules locate edits; the raw rules keep hand-authored JSON as written.
+type EditableRules = { rawRules: unknown[]; rules: RouteRule[] };
+
+function parseCandidate(rule: unknown): PositiveRule {
+  const candidate = parseRuleDocument({
+    schemaVersion: 1,
+    rules: [rule, { destinationRole: "personal-profile", id: "FALLBACK-01", kind: "fallback" }],
+  }).rules[0];
+  if (!candidate || candidate.kind === "fallback")
+    throw new RuleDocumentError("invalid-rule-structure");
+  return candidate;
+}
+
+function removeRule(editable: EditableRules, id: string): void {
+  const index = editable.rules.findIndex((item) => item.id === id);
+  if (index < 0) throw new RuleDocumentError("rule-not-found");
+  editable.rules.splice(index, 1);
+  editable.rawRules.splice(index, 1);
+}
+
+function addRule(editable: EditableRules, candidate: PositiveRule, rawRule: unknown): void {
+  if (editable.rules.some((item) => item.id === candidate.id)) {
+    throw new RuleDocumentError("duplicate-id");
+  }
+  const later = editable.rules.findIndex(
+    (rule) => rule.kind === "fallback" || precedenceRank(rule) > precedenceRank(candidate),
+  );
+  editable.rules.splice(later, 0, candidate);
+  editable.rawRules.splice(later, 0, rawRule);
+}
+
+function updateRule(editable: EditableRules, candidate: PositiveRule, rawRule: unknown): void {
+  const index = editable.rules.findIndex((item) => item.id === candidate.id);
+  if (index < 0) throw new RuleDocumentError("rule-not-found");
+  editable.rules[index] = candidate;
+  editable.rawRules[index] = rawRule;
+}
+
+function editRules(editable: EditableRules, edit: Edit): void {
+  if (edit.action === "remove") {
+    removeRule(editable, edit.id);
+    return;
+  }
+  if (!edit.reviewedScope) throw new RuleDocumentError("scope-review-required");
+  const candidate = parseCandidate(edit.rule);
+  if (edit.action === "add") {
+    addRule(editable, candidate, edit.rule);
+  } else {
+    updateRule(editable, candidate, edit.rule);
+  }
+}
+
 export function applyRuleEdit(
   currentText: string,
   expectedRevision: string,
@@ -112,41 +166,11 @@ export function applyRuleEdit(
   }
   const current = parseRuleText(currentText);
   const raw = JSON.parse(currentText) as { $schema?: string; schemaVersion: 1; rules: unknown[] };
-  const rules = [...current.rules];
-  const rawRules = [...raw.rules];
-  if (edit.action === "remove") {
-    const index = rules.findIndex((item) => item.id === edit.id);
-    if (index < 0) throw new RuleDocumentError("rule-not-found");
-    rules.splice(index, 1);
-    rawRules.splice(index, 1);
-  } else {
-    if (!edit.reviewedScope) throw new RuleDocumentError("scope-review-required");
-    const candidate = parseRuleDocument({
-      schemaVersion: 1,
-      rules: [
-        edit.rule,
-        { destinationRole: "personal-profile", id: "FALLBACK-01", kind: "fallback" },
-      ],
-    }).rules[0];
-    if (!candidate || candidate.kind === "fallback")
-      throw new RuleDocumentError("invalid-rule-structure");
-    const index = rules.findIndex((item) => item.id === candidate.id);
-    if (edit.action === "add") {
-      if (index >= 0) throw new RuleDocumentError("duplicate-id");
-      const later = rules.findIndex(
-        (rule) => rule.kind === "fallback" || precedenceRank(rule) > precedenceRank(candidate),
-      );
-      rules.splice(later, 0, candidate);
-      rawRules.splice(later, 0, edit.rule);
-    } else {
-      if (index < 0) throw new RuleDocumentError("rule-not-found");
-      rules[index] = candidate;
-      rawRules[index] = edit.rule;
-    }
-  }
-  const parsed = parseRuleDocument({ schemaVersion: 1, rules: rawRules });
+  const editable: EditableRules = { rawRules: [...raw.rules], rules: [...current.rules] };
+  editRules(editable, edit);
+  const parsed = parseRuleDocument({ schemaVersion: 1, rules: editable.rawRules });
   validateFixtureInventory(parsed.rules, inventory);
-  const text = `${JSON.stringify({ ...raw, rules: rawRules }, null, 2)}\n`;
+  const text = `${JSON.stringify({ ...raw, rules: editable.rawRules }, null, 2)}\n`;
   return { revision: sourceRevision(text), text };
 }
 

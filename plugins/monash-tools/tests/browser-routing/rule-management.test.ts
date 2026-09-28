@@ -92,6 +92,37 @@ describe("private rule document", () => {
     ).toThrow("scope-review-required");
   });
 
+  test("refuses to add an existing ID or to change a rule that does not exist", () => {
+    const revision = sourceRevision(source);
+    const absent = {
+      destinationRole: "work-profile",
+      host: "absent.example.invalid",
+      id: "WORK-EXACT-99",
+      kind: "exact-host",
+    };
+    const existing = parseRuleText(source).rules[0];
+
+    expect(() =>
+      applyRuleEdit(
+        source,
+        revision,
+        { action: "add", reviewedScope: true, rule: existing },
+        inventory,
+      ),
+    ).toThrow("duplicate-id");
+    expect(() =>
+      applyRuleEdit(
+        source,
+        revision,
+        { action: "update", reviewedScope: true, rule: absent },
+        inventory,
+      ),
+    ).toThrow("rule-not-found");
+    expect(() =>
+      applyRuleEdit(source, revision, { action: "remove", id: "WORK-EXACT-99" }, inventory),
+    ).toThrow("rule-not-found");
+  });
+
   test("cannot remove an independently expected route without updating fixture evidence", () => {
     expect(() =>
       applyRuleEdit(
