@@ -16,6 +16,7 @@ export const positiveRoutingFixtures = [
   { expectedRuleId: "SHARED-PATH-05", url: "https://monash-esol.atlassian.net/wiki" },
   { expectedRuleId: "SHARED-PATH-06", url: "https://monash.csod.com/samldefault.aspx" },
   { expectedRuleId: "SHARED-PATH-07", url: "https://eservices.monash.edu.au/irj/portal/" },
+  { expectedRuleId: "SHARED-PATH-08", url: "https://monash-esol.atlassian.net/browse/SMSTX-354" },
 ] as const;
 
 export const negativeSharedFixtures = [
@@ -60,6 +61,12 @@ export const negativeSharedFixtures = [
     fixtureId: "NEG-SHARED-07",
     positiveRuleId: "SHARED-PATH-07",
     url: "https://eservices.monash.edu.au/irj/portal-personal-neighbour",
+  },
+  {
+    expectedRuleId: "FALLBACK-01",
+    fixtureId: "NEG-SHARED-08",
+    positiveRuleId: "SHARED-PATH-08",
+    url: "https://monash-esol.atlassian.net/browse-personal-neighbour",
   },
 ] as const;
 

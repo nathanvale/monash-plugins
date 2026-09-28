@@ -76,6 +76,14 @@ export const APPROVED_RULES = [
     pathPrefix: "/irj/portal",
   },
   {
+    destinationRole: "work-profile",
+    host: "monash-esol.atlassian.net",
+    id: asRuleId("SHARED-PATH-08"),
+    kind: "url-prefix",
+    negativeFixtureId: asRuleId("NEG-SHARED-08"),
+    pathPrefix: "/browse",
+  },
+  {
     destinationRole: "personal-profile",
     id: asRuleId("FALLBACK-01"),
     kind: "fallback",
