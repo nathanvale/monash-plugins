@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:finicky": "bun run validate:rules && bun build browser-routing/finicky.config.ts --target browser --format esm --outfile dist/finicky.config.js",
+    "build:finicky": "bun run browser-routing/finicky-install.ts build",
+    "install:finicky": "bun run browser-routing/finicky-install.ts",
     "validate:rules": "bun run browser-routing/validate-rule-source.ts",
     "schema:rules": "bun run browser-routing/generate-rule-schema.ts",
     "rules": "bun run browser-routing/rule-manage.ts",

@@ -1,0 +1,277 @@
+import { randomUUID } from "node:crypto";
+import {
+  applyInstall,
+  buildCandidate,
+  InstallError,
+  installPaths,
+  previewInstall,
+  recoverInstall,
+  rollbackInstall,
+  statePath,
+  validId,
+  verifyInstall,
+} from "./finicky-installation.ts";
+
+const commands = ["apply", "build", "preview", "recover", "resolve", "rollback", "verify"] as const;
+type Command = (typeof commands)[number];
+const help = `Usage:
+  bun run build:finicky
+  bun run install:finicky -- build [--request -] [--json]
+  bun run install:finicky -- preview|apply|verify|rollback|recover|resolve --request - [--json]
+
+Requests are one JSON object on stdin. Build accepts sourcePath and candidateDir.
+Preview requires candidateId and accepts sourcePath, candidateDir, targetPath, stateDir.
+Apply requires previewId and stateDir. Verify and rollback require transactionId and stateDir.
+Recover requires stateDir; resolve also requires expectedTargetHash (SHA-256 or null).
+Default target is ~/.finicky.js. Only apply and rollback replace target bytes.
+Resolve clears a dead transaction lock after the observed target hash is acknowledged.
+File-byte verification does not prove Finicky reload or visible browser routing.
+Use bun --silent run for pure machine JSON through the package script.
+`;
+
+function object(value: unknown): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new InstallError("invalid-request");
+  }
+  return value as Record<string, unknown>;
+}
+
+async function request(required: boolean): Promise<Record<string, unknown>> {
+  if (!required) return {};
+  const raw = await Bun.stdin.text();
+  if (new TextEncoder().encode(raw).byteLength > 16_384)
+    throw new InstallError("request-too-large");
+  try {
+    return object(JSON.parse(raw));
+  } catch {
+    throw new InstallError("invalid-request");
+  }
+}
+
+function requiredString(value: unknown): string {
+  if (typeof value !== "string") throw new InstallError("invalid-request");
+  return value;
+}
+
+function parseArgs(args: readonly string[]): {
+  command: Command | "help";
+  json: boolean;
+  hasRequest: boolean;
+} {
+  const json = args.includes("--json");
+  if (args.length === 0 || args[0] === "--help" || args[0] === "-h") {
+    if (args.length > (json ? 2 : 1)) throw new InstallError("invalid-usage");
+    return { command: "help", json, hasRequest: false };
+  }
+  const [command, ...options] = args;
+  if (!commands.includes(command as Command)) throw new InstallError("invalid-usage");
+  const allowed = new Set(["--json", "--request", "-"]);
+  if (options.some((option) => !allowed.has(option))) throw new InstallError("invalid-usage");
+  if (options.filter((option) => option === "--json").length > 1) {
+    throw new InstallError("invalid-usage");
+  }
+  const withoutJson = options.filter((option) => option !== "--json");
+  const hasRequest =
+    withoutJson.length === 2 && withoutJson[0] === "--request" && withoutJson[1] === "-";
+  if ((!hasRequest && withoutJson.length > 0) || (command !== "build" && !hasRequest)) {
+    throw new InstallError("invalid-usage");
+  }
+  return { command: command as Command, json, hasRequest };
+}
+
+function effectClass(command: Command | "help"): "inspect" | "repository-local" | "external" {
+  if (["verify", "recover", "help"].includes(command)) return "inspect";
+  if (["build", "preview", "resolve"].includes(command)) return "repository-local";
+  return "external";
+}
+
+function emit(command: Command | "help", json: boolean, data: Record<string, unknown>): void {
+  if (!json) {
+    if (command === "help") console.log(help);
+    else console.log(`${command}: ${JSON.stringify(data)}`);
+    return;
+  }
+  const effect = ["build", "preview", "apply", "rollback", "resolve"].includes(command);
+  const result = {
+    runId: randomUUID(),
+    commandIdentity: `finicky-install.${command}`,
+    outcome: "success",
+    effectClass: effectClass(command),
+    transactionState: effect ? "completed" : "unchanged",
+    causeCode: effect ? "SUCCESS_COMPLETED" : "SUCCESS_UNCHANGED",
+    failureClass: null,
+    exitCode: 0,
+    data,
+    retryable: false,
+    repairAction: null,
+    effects: {
+      completed: effect ? [command] : [],
+      remaining: [],
+      uncertain: [],
+      inventoryComplete: true,
+    },
+    nextAction: nextFor(command, data),
+  };
+  console.log(
+    JSON.stringify({
+      envelopeVersion: 2,
+      contractVersion: "2.0.0",
+      message: `${command} completed`,
+      availablePaths: commands.map((item) => `finicky-install.${item}`),
+      result,
+    }),
+  );
+}
+
+function nextFor(command: Command | "help", data: Record<string, unknown>): string {
+  switch (command) {
+    case "build":
+      return "Preview this candidate against the observed installed target.";
+    case "preview":
+      return "Review both hashes and the source revision before apply.";
+    case "apply":
+      return "Verify installed bytes, then observe Finicky reload and visible routing separately.";
+    case "verify":
+      return data.byteIdentity === true
+        ? "Observe Finicky reload and visible routing separately."
+        : "Inspect the current target before any further write.";
+    case "rollback":
+      return "Observe Finicky reload and visible routing separately.";
+    case "recover":
+      return data.lockPresent === true
+        ? "Inspect the observed hash and resolve the dead lock explicitly."
+        : "No interrupted transaction was found.";
+    case "resolve":
+      return data.state === "unknown"
+        ? "Review the unknown target before creating a new preview."
+        : "Verify the recovered transaction before another write.";
+    case "help":
+      return "Choose a command and provide its request through stdin.";
+  }
+}
+
+function fail(error: unknown, command: string, json: boolean): never {
+  const code = error instanceof InstallError ? error.code : "internal-error";
+  const recovery = code === "recovery-required";
+  const repairAction = repairFor(code);
+  const usage = [
+    "invalid-usage",
+    "invalid-request",
+    "request-too-large",
+    "invalid-path",
+    "invalid-id",
+    "invalid-hash",
+    "expected-hash-required",
+  ].includes(code);
+  const exitCode = code === "internal-error" ? 1 : usage ? 2 : 3;
+  if (json) {
+    console.log(
+      JSON.stringify({
+        envelopeVersion: 2,
+        contractVersion: "2.0.0",
+        message: `${command} refused: ${code}`,
+        availablePaths: commands.map((item) => `finicky-install.${item}`),
+        result: {
+          runId: randomUUID(),
+          commandIdentity: `finicky-install.${command}`,
+          outcome: recovery ? "failed" : "refused",
+          effectClass: "inspect",
+          transactionState: recovery ? "unknown" : "unchanged",
+          causeCode: code,
+          failureClass: code === "internal-error" ? "internal" : usage ? "usage" : "domain",
+          exitCode,
+          data: null,
+          retryable: false,
+          repairAction,
+          effects: {
+            completed: [],
+            remaining: [],
+            uncertain: recovery ? ["target-replacement"] : [],
+            inventoryComplete: !recovery,
+          },
+          ...(recovery
+            ? { handoff: "Inspect transaction and target before another write." }
+            : { nextAction: repairAction }),
+        },
+      }),
+    );
+  } else {
+    console.error(`finicky-install: ${code}. ${repairAction}`);
+  }
+  process.exit(exitCode);
+}
+
+function repairFor(code: string): string {
+  if (code === "recovery-required" || code === "transaction-locked")
+    return "Run recover with the same stateDir; resolve a dead lock only after checking the observed hash.";
+  if (code === "transaction-active")
+    return "Wait for the active transaction to finish, then inspect again.";
+  if (code.startsWith("stale-"))
+    return "Inspect the current source and target, then build and preview the intended candidate again.";
+  if (
+    ["candidate-corrupt", "candidate-missing", "candidate-conflict", "invalid-manifest"].includes(
+      code,
+    )
+  )
+    return "Inspect the candidate store and build a fresh candidate before previewing again.";
+  if (code === "backup-mismatch")
+    return "Stop rollback; inspect the named backup and transaction before choosing a recovery action.";
+  if (code === "rollback-unavailable")
+    return "This transaction has no verified prior installation; inspect its state before any new install.";
+  if (code === "preview-consumed") return "Create and review a fresh preview.";
+  if (code === "source-missing" || code === "invalid-rule-source")
+    return "Restore and validate the approved rules source before building.";
+  if (code === "unsafe-state-mode")
+    return "Restrict the candidate or state directory to owner access before retrying.";
+  if (code === "no-interruption")
+    return "Run recover first and resolve only when it reports a dead lock.";
+  if (code === "invalid-usage" || code === "invalid-request")
+    return "Read --help and provide one valid JSON request through stdin.";
+  if (code === "internal-error")
+    return "Inspect the target and transaction state; run recover before attempting another write.";
+  return "Inspect the named artifact and correct the cause before retrying.";
+}
+
+async function main(args: readonly string[]): Promise<void> {
+  const json = args.includes("--json");
+  let commandName = commands.includes(args[0] as Command) ? (args[0] ?? "unknown") : "unknown";
+  try {
+    const parsed = parseArgs(args);
+    commandName = parsed.command;
+    if (parsed.command === "help") {
+      emit("help", parsed.json, { help });
+      return;
+    }
+    const input = await request(parsed.hasRequest);
+    let data: Record<string, unknown>;
+    switch (parsed.command) {
+      case "build":
+        data = await buildCandidate(installPaths(input));
+        break;
+      case "preview":
+        data = await previewInstall(installPaths(input), requiredString(input.candidateId));
+        break;
+      case "apply":
+        data = await applyInstall(statePath(input), validId(input.previewId));
+        break;
+      case "verify":
+        data = await verifyInstall(statePath(input), validId(input.transactionId));
+        break;
+      case "rollback":
+        data = await rollbackInstall(statePath(input), validId(input.transactionId));
+        break;
+      case "recover":
+        data = await recoverInstall(statePath(input));
+        break;
+      case "resolve":
+        if (!("expectedTargetHash" in input)) throw new InstallError("expected-hash-required");
+        data = await recoverInstall(statePath(input), input.expectedTargetHash as string | null);
+        break;
+    }
+    emit(parsed.command, parsed.json, data);
+  } catch (error) {
+    fail(error, commandName, json);
+  }
+}
+
+if (import.meta.main) await main(process.argv.slice(2));
