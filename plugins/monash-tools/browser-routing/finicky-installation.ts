@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { constants } from "node:fs";
+import { constants, type Stats } from "node:fs";
 import { link, lstat, mkdir, open, readdir, rename, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -780,8 +780,7 @@ async function ownedTemps(stateDir: string, lock: Lock): Promise<string[]> {
       if (!place.pattern.test(name)) continue;
       const path = join(place.dir, name);
       const info = await lstat(path);
-      if (!info.isFile() || (info.mode & 0o777) !== 0o600 || info.uid !== process.getuid?.())
-        throw new InstallError("unsafe-temporary-artifact");
+      if (unsafeTemp(info)) throw new InstallError("unsafe-temporary-artifact");
       found.push(path);
     }
   }
@@ -877,47 +876,66 @@ async function clearOwnedArtifacts(
   for (const path of observation.ownedTemps) await removeOwnedTemp(path);
 }
 
+function unsafeTemp(info: Stats): boolean {
+  return !info.isFile() || (info.mode & 0o777) !== 0o600 || info.uid !== process.getuid?.();
+}
+
 async function removeOwnedTemp(path: string): Promise<void> {
-  const info = await lstat(path);
-  if (!info.isFile() || (info.mode & 0o777) !== 0o600 || info.uid !== process.getuid?.())
-    throw new InstallError("unsafe-temporary-artifact");
+  if (unsafeTemp(await lstat(path))) throw new InstallError("unsafe-temporary-artifact");
   await unlink(path);
   await syncDirectory(dirname(path));
 }
 
-const unlinkedLockPattern = /^lock\.[a-f0-9-]{36}\.[a-f0-9-]{36}\.tmp$/;
+const unlinkedLockPattern = /^lock\.([a-f0-9-]{36})\.[a-f0-9-]{36}\.tmp$/;
+type UnlinkedLock = Readonly<{ path: string; observedHash: string | null }>;
 
-// A kill after the lock temporary is written but before it is linked leaves no lock, so no
-// transaction began and no target, backup or record was written. Only a live named owner blocks
-// its removal; an empty or partial record can only come from a writer that died mid-write.
-async function unlinkedLockTemps(stateDir: string): Promise<string[]> {
+// A kill after the lock temporary is written but before it is linked leaves no lock, so that
+// operation wrote no target, backup or record. Only a live named owner blocks removal. An empty
+// or partial record usually means its writer died mid-write; a live writer between open and write
+// looks the same, and removing its temporary makes its link fail before any lock or target effect.
+async function unlinkedLocks(stateDir: string): Promise<UnlinkedLock[]> {
   const names = await readdir(stateDir).catch((error: unknown) => {
     if (isMissing(error)) return [];
     throw error;
   });
-  const found: string[] = [];
-  for (const name of names.filter((item) => unlinkedLockPattern.test(item)).sort()) {
-    const path = join(stateDir, name);
-    const info = await lstat(path).catch((error: unknown) => {
-      if (isMissing(error)) return null;
-      throw error;
-    });
-    if (!info) continue;
-    if (!info.isFile() || (info.mode & 0o777) !== 0o600 || info.uid !== process.getuid?.())
-      throw new InstallError("unsafe-temporary-artifact");
-    if (await unlinkedLockOwnerAlive(path)) throw new InstallError("transaction-active");
-    found.push(path);
+  const found: UnlinkedLock[] = [];
+  for (const name of names.sort()) {
+    const id = unlinkedLockPattern.exec(name)?.[1];
+    if (!id) continue;
+    const lock = await unlinkedLock(stateDir, name, id);
+    if (lock) found.push(lock);
   }
   return found;
 }
 
-async function unlinkedLockOwnerAlive(path: string): Promise<boolean> {
+async function unlinkedLock(
+  stateDir: string,
+  name: string,
+  id: string,
+): Promise<UnlinkedLock | null> {
+  const path = join(stateDir, name);
+  const info = await lstat(path).catch((error: unknown) => {
+    if (isMissing(error)) return null;
+    throw error;
+  });
+  if (!info) return null;
+  if (unsafeTemp(info)) throw new InstallError("unsafe-temporary-artifact");
+  const record = await unlinkedLockRecord(path);
+  if (record && ownerAlive(record.pid)) throw new InstallError("transaction-active");
+  // Apply and rollback both name the preview ID, so its preview names the target at risk.
+  const preview = await loadPreview(stateDir, id);
+  if (record && (record.previewId !== id || record.targetPath !== preview.targetPath))
+    throw new InstallError("invalid-lock");
+  return { path, observedHash: (await readArtifact(preview.targetPath))?.hash ?? null };
+}
+
+async function unlinkedLockRecord(path: string): Promise<Lock | null> {
   const artifact = await readArtifact(path);
-  if (!artifact) return false;
+  if (!artifact) return null;
   try {
-    return ownerAlive(lockFrom(parseRecord(artifact.bytes, "invalid-lock")).pid);
+    return lockFrom(parseRecord(artifact.bytes, "invalid-lock"));
   } catch (error) {
-    if (error instanceof InstallError) return false;
+    if (error instanceof InstallError) return null;
     throw error;
   }
 }
@@ -926,22 +944,28 @@ async function recoverUnlinkedLocks(
   stateDir: string,
   expectedTargetHash: string | null | undefined,
 ): Promise<Record<string, unknown> | null> {
-  const temps = await unlinkedLockTemps(stateDir);
-  if (temps.length === 0) return null;
-  const unchanged = {
+  const locks = await unlinkedLocks(stateDir);
+  const first = locks[0];
+  if (!first) return null;
+  // One acknowledgement covers every unlinked temporary whose target shows the same hash.
+  const group = locks.filter((lock) => lock.observedHash === first.observedHash);
+  const observed = {
+    observedHash: first.observedHash,
     lockPresent: false,
     transactionId: null,
+    remainingUnlinkedLockTemporaryCount: locks.length - group.length,
     sourceState: "not-checked",
     builtState: "not-checked",
-    installedState: "not-checked",
+    installedState: "hash-observed-only",
     finickyReload: "unverified",
     visibleRoute: "unverified",
   };
   if (expectedTargetHash === undefined)
-    return { state: "lock-not-acquired", unlinkedLockTemporaryCount: temps.length, ...unchanged };
+    return { state: "lock-not-acquired", unlinkedLockTemporaryCount: group.length, ...observed };
   if (expectedTargetHash !== null) validHash(expectedTargetHash);
-  for (const path of temps) await removeOwnedTemp(path);
-  return { state: "recovered", clearedTemporaryArtifactCount: temps.length, ...unchanged };
+  if (first.observedHash !== expectedTargetHash) throw new InstallError("stale-target");
+  for (const lock of group) await removeOwnedTemp(lock.path);
+  return { state: "recovered", clearedTemporaryArtifactCount: group.length, ...observed };
 }
 
 export async function recoverInstall(

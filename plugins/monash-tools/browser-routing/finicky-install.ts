@@ -27,7 +27,8 @@ Default target is ~/.finicky.js. Default stateDir is ~/.local/state/monash-tools
 Pass the same stateDir to preview, apply, verify, rollback, recover and resolve.
 Only apply and rollback replace target bytes.
 Resolve clears a dead transaction lock after the observed target hash is acknowledged.
-It also clears a lock temporary left before its lock was linked; no transaction began.
+A lock temporary left before its lock was linked means no transaction began; recover
+reports its preview target's observed hash, and resolve clears it after the same acknowledgement.
 File-byte verification does not prove Finicky reload or visible browser routing.
 Use bun --silent run for pure machine JSON through the package script.
 `;

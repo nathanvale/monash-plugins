@@ -531,7 +531,17 @@ describe("guarded Finicky install process using only a temporary target", () => 
     same(observed.state, "lock-not-acquired");
     same(observed.lockPresent, false);
     same(observed.unlinkedLockTemporaryCount, 2);
+    same(observed.observedHash, digest(priorBytes));
     expect((await stat(written)).isFile()).toBe(true);
+
+    for (const wrong of [built.candidateHash, null]) {
+      refusal(
+        await run("resolve", { stateDir: f.stateDir, expectedTargetHash: wrong }),
+        "stale-target",
+      );
+    }
+    expect((await stat(written)).isFile()).toBe(true);
+    expect((await stat(empty)).isFile()).toBe(true);
 
     const resolveResult = await run("resolve", {
       stateDir: f.stateDir,
@@ -576,12 +586,64 @@ describe("guarded Finicky install process using only a temporary target", () => 
 
     await writeFile(temp, "", { mode: 0o600 });
     await chmod(temp, 0o644);
+    refusal(await run("recover", { stateDir: f.stateDir }), "unsafe-temporary-artifact");
     refusal(
       await run("resolve", { stateDir: f.stateDir, expectedTargetHash: digest(priorBytes) }),
       "unsafe-temporary-artifact",
     );
     same((await stat(temp)).mode & 0o777, 0o644);
     same(digest(await readFile(f.targetPath)), digest(priorBytes));
+  });
+
+  // Wrong behaviour caught: resolve accepts any hash for an unlinked lock temporary, so the
+  // operator never acknowledges the target that operation would have changed.
+  test("each unlinked lock temporary resolves only against its own target's observed hash, including an absent target", async () => {
+    const f = await fixture();
+    const built = await build(f);
+    const absentTarget = join(f.folder, "absent", ".finicky.js");
+    await mkdir(join(f.folder, "absent"), { mode: 0o700 });
+    const present = String((await preview(f, built.candidateHash)).previewId);
+    const absentView = await preview({ ...f, targetPath: absentTarget }, built.candidateHash);
+    same(absentView.observedTargetHash, null);
+    const absent = String(absentView.previewId);
+    const tempFor = (id: string) =>
+      join(f.stateDir, `lock.${id}.11111111-1111-4111-8111-111111111111.tmp`);
+    await writeFile(tempFor(present), "", { mode: 0o600 });
+    await writeFile(tempFor(absent), "", { mode: 0o600 });
+    // Independent oracle: temporaries are acknowledged in ascending preview-ID order.
+    const ordered = present < absent ? [present, absent] : [absent, present];
+    const hashFor = (id: string) => (id === present ? digest(priorBytes) : null);
+    const outputs: string[] = [];
+
+    for (const [index, id] of ordered.entries()) {
+      const remaining = ordered.length - index - 1;
+      const observedResult = await run("recover", { stateDir: f.stateDir });
+      const observed = success(observedResult);
+      same(observed.state, "lock-not-acquired");
+      same(observed.observedHash, hashFor(id));
+      same(observed.unlinkedLockTemporaryCount, 1);
+      same(observed.remainingUnlinkedLockTemporaryCount, remaining);
+      const wrong = hashFor(id) === null ? digest(priorBytes) : null;
+      const refused = await run("resolve", { stateDir: f.stateDir, expectedTargetHash: wrong });
+      refusal(refused, "stale-target");
+      expect((await stat(tempFor(id))).isFile()).toBe(true);
+      const resolvedResult = await run("resolve", {
+        stateDir: f.stateDir,
+        expectedTargetHash: hashFor(id),
+      });
+      const resolved = success(resolvedResult);
+      same(resolved.clearedTemporaryArtifactCount, 1);
+      same(await stat(tempFor(id)).catch(() => null), null);
+      outputs.push(observedResult.stdout, refused.stdout, resolvedResult.stdout);
+    }
+    same(success(await run("recover", { stateDir: f.stateDir })).state, "no-interruption");
+    same(await stat(absentTarget).catch(() => null), null);
+    same(digest(await readFile(f.targetPath)), digest(priorBytes));
+    for (const output of outputs) {
+      for (const path of [f.folder, f.targetPath, absentTarget, f.stateDir]) {
+        expect(output.includes(path)).toBe(false);
+      }
+    }
   });
 
   test("unsafe paths, state mode, active lock, oversized request, and candidate conflict refuse precisely", async () => {
