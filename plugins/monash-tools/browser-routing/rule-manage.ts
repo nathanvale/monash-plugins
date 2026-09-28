@@ -4,7 +4,7 @@ import { basename, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { fixtureInventory } from "../tests/browser-routing/fixtures.ts";
-import { parseRuleText, RuleDocumentError } from "./rule-document.ts";
+import { parseRuleText, type RuleDocument, RuleDocumentError } from "./rule-document.ts";
 import { applyRuleEdit, type Edit, proposeRule, sourceRevision } from "./rule-management.ts";
 
 const defaultSourcePath = fileURLToPath(new URL("./rules.v1.json", import.meta.url));
@@ -25,7 +25,8 @@ Rule edits do not build, install, or dispatch Finicky.
 
 type ParsedCommand =
   | Readonly<{ kind: "help" }>
-  | Readonly<{ kind: "list" | "propose"; json: boolean; sourcePath: string }>
+  | Readonly<{ kind: "list"; json: boolean; sourcePath: string }>
+  | Readonly<{ kind: "propose"; json: boolean; sourcePath: string }>
   | Readonly<{ kind: "inspect"; json: boolean; sourcePath: string; id: string }>
   | Readonly<{
       kind: "add" | "update";
@@ -41,130 +42,190 @@ type ParsedCommand =
       id: string;
     }>;
 
-export function parseRuleManageArgs(args: readonly string[]): ParsedCommand {
-  if (args.length === 0 || (args.length === 1 && ["--help", "-h"].includes(args[0] ?? ""))) {
-    return { kind: "help" };
-  }
-  let parsed: ReturnType<typeof parseArgs>;
+type EditCommand = Extract<ParsedCommand, { kind: "add" | "update" | "remove" }>;
+
+const optionTypes = {
+  json: { type: "boolean" },
+  "rules-file": { type: "string" },
+  url: { type: "string" },
+  request: { type: "string" },
+  "if-revision": { type: "string" },
+  "reviewed-scope": { type: "boolean" },
+} as const;
+
+type OptionName = keyof typeof optionTypes;
+
+type Invocation = Readonly<{
+  values: ReturnType<typeof parseOptions>["values"];
+  positionals: readonly string[];
+  names: readonly string[];
+  json: boolean;
+  sourcePath: string;
+}>;
+
+const readOptions: readonly OptionName[] = ["json", "rules-file"];
+const editOptions: readonly OptionName[] = [
+  ...readOptions,
+  "request",
+  "if-revision",
+  "reviewed-scope",
+];
+const removeOptions: readonly OptionName[] = [...readOptions, "if-revision"];
+
+function parseOptions(args: readonly string[]) {
+  return parseArgs({
+    args: [...args],
+    allowPositionals: true,
+    strict: true,
+    tokens: true,
+    options: optionTypes,
+  });
+}
+
+function tokenize(args: readonly string[]) {
+  let parsed: ReturnType<typeof parseOptions>;
   try {
-    parsed = parseArgs({
-      args: [...args],
-      allowPositionals: true,
-      strict: true,
-      tokens: true,
-      options: {
-        json: { type: "boolean" },
-        "rules-file": { type: "string" },
-        url: { type: "string" },
-        request: { type: "string" },
-        "if-revision": { type: "string" },
-        "reviewed-scope": { type: "boolean" },
-      },
-    });
+    parsed = parseOptions(args);
   } catch {
     throw new RuleDocumentError("invalid-usage");
   }
-  const names =
-    parsed.tokens?.filter((token) => token.kind === "option").map((token) => token.name) ?? [];
+  const names = parsed.tokens.filter((token) => token.kind === "option").map((token) => token.name);
   if (new Set(names).size !== names.length) throw new RuleDocumentError("invalid-usage");
-  const sourcePath = parsed.values["rules-file"] ?? defaultSourcePath;
-  if (
-    typeof sourcePath !== "string" ||
-    !isAbsolute(sourcePath) ||
-    basename(sourcePath) !== "rules.v1.json"
-  ) {
+  return { values: parsed.values, positionals: parsed.positionals, names };
+}
+
+function rulesFile(path: string | undefined): string {
+  const sourcePath = path ?? defaultSourcePath;
+  if (!isAbsolute(sourcePath) || basename(sourcePath) !== "rules.v1.json") {
     throw new RuleDocumentError("invalid-rules-file");
   }
-  const json = parsed.values.json === true;
-  const [command, id] = parsed.positionals;
-  const allowed = (options: readonly string[]) => names.every((name) => options.includes(name));
-  if (command === "list" && parsed.positionals.length === 1 && allowed(["json", "rules-file"])) {
+  return sourcePath;
+}
+
+function accepts(
+  invocation: Invocation,
+  positionalCount: number,
+  options: readonly OptionName[],
+): boolean {
+  return (
+    invocation.positionals.length === positionalCount &&
+    invocation.names.every((name) => (options as readonly string[]).includes(name))
+  );
+}
+
+function readCommand(invocation: Invocation): ParsedCommand | undefined {
+  const { json, positionals, sourcePath, values } = invocation;
+  const [command, id] = positionals;
+  if (command === "list" && accepts(invocation, 1, readOptions)) {
     return { kind: "list", json, sourcePath };
   }
-  if (
-    command === "inspect" &&
-    parsed.positionals.length === 2 &&
-    id &&
-    allowed(["json", "rules-file"])
-  ) {
+  if (command === "inspect" && id && accepts(invocation, 2, readOptions)) {
     return { kind: "inspect", json, sourcePath, id };
   }
   if (
     command === "propose" &&
-    parsed.positionals.length === 1 &&
-    parsed.values.url === "-" &&
-    allowed(["json", "rules-file", "url"])
+    values.url === "-" &&
+    accepts(invocation, 1, [...readOptions, "url"])
   ) {
     return { kind: "propose", json, sourcePath };
   }
+  return undefined;
+}
+
+function editCommand(invocation: Invocation): ParsedCommand {
+  const { json, positionals, sourcePath, values } = invocation;
+  const [command, id] = positionals;
   if (command !== "add" && command !== "update" && command !== "remove") {
     throw new RuleDocumentError("invalid-usage");
   }
-  const expectedRevision = parsed.values["if-revision"];
+  const expectedRevision = values["if-revision"];
   if (typeof expectedRevision !== "string" || !/^[a-f0-9]{64}$/.test(expectedRevision)) {
     throw new RuleDocumentError("revision-required");
   }
-  if ((command === "add" || command === "update") && parsed.values["reviewed-scope"] !== true) {
-    throw new RuleDocumentError("scope-review-required");
+  if (command === "remove") {
+    if (id && accepts(invocation, 2, removeOptions)) {
+      return { kind: "remove", json, sourcePath, expectedRevision, id };
+    }
+    throw new RuleDocumentError("invalid-usage");
   }
-  if (
-    (command === "add" || command === "update") &&
-    parsed.positionals.length === 1 &&
-    parsed.values.request === "-" &&
-    parsed.values["reviewed-scope"] === true &&
-    allowed(["json", "rules-file", "request", "if-revision", "reviewed-scope"])
-  ) {
+  if (values["reviewed-scope"] !== true) throw new RuleDocumentError("scope-review-required");
+  if (values.request === "-" && accepts(invocation, 1, editOptions)) {
     return { kind: command, json, sourcePath, expectedRevision };
   }
-  if (
-    command === "remove" &&
-    parsed.positionals.length === 2 &&
-    id &&
-    allowed(["json", "rules-file", "if-revision"])
-  ) {
-    return { kind: "remove", json, sourcePath, expectedRevision, id };
-  }
   throw new RuleDocumentError("invalid-usage");
+}
+
+export function parseRuleManageArgs(args: readonly string[]): ParsedCommand {
+  if (args.length === 0 || (args.length === 1 && ["--help", "-h"].includes(args[0] ?? ""))) {
+    return { kind: "help" };
+  }
+  const { values, positionals, names } = tokenize(args);
+  const invocation: Invocation = {
+    values,
+    positionals,
+    names,
+    json: values.json === true,
+    sourcePath: rulesFile(values["rules-file"]),
+  };
+  return readCommand(invocation) ?? editCommand(invocation);
 }
 
 function output(json: boolean, data: unknown, human: string): void {
   console.log(json ? JSON.stringify({ schemaVersion: 1, status: "ok", data }) : human);
 }
 
-function fail(error: unknown, json: boolean): never {
-  const filesystemError =
+const repairQuestions = new Map([
+  ["need-tenant-or-path-evidence", "Which tenant or path segment identifies this work surface?"],
+  ["port-scope-unsupported", "Can this route be identified without a port-specific condition?"],
+  [
+    "scope-review-required",
+    "Has Nathan reviewed the exact scope and an independent negative neighbour?",
+  ],
+  [
+    "source-locked",
+    "Inspect the lock owner PID and orphaned temp files; remove them only after that process stops.",
+  ],
+  ["stale-source-revision", "Refresh the rule list and review the current source before retrying."],
+]);
+const fixtureRepairQuestion = "Which independently authored fixture should change for this scope?";
+const unexpectedFailureCodes = new Set(["filesystem-error", "internal-error"]);
+
+function isFilesystemError(error: unknown): boolean {
+  return (
     typeof error === "object" &&
     error !== null &&
     "code" in error &&
     typeof error.code === "string" &&
-    /^E[A-Z]+$/.test(error.code);
-  const code =
-    error instanceof RuleDocumentError
-      ? error.code
-      : filesystemError
-        ? "filesystem-error"
-        : "internal-error";
+    /^E[A-Z]+$/.test(error.code)
+  );
+}
+
+function failureCode(error: unknown): string {
+  if (error instanceof RuleDocumentError) return error.code;
+  return isFilesystemError(error) ? "filesystem-error" : "internal-error";
+}
+
+function repairQuestion(code: string): string | undefined {
+  const fixtureFailure = code.endsWith("fixture-inventory") || code.endsWith("fixture-regression");
+  return repairQuestions.get(code) ?? (fixtureFailure ? fixtureRepairQuestion : undefined);
+}
+
+function humanFailure(code: string, path?: string, question?: string): string {
+  const location = path ? ` at ${path}` : "";
+  const repair = question ? `\n${question}` : "";
+  return `rule management failed: ${code}${location}${repair}`;
+}
+
+function fail(error: unknown, json: boolean): never {
+  const code = failureCode(error);
   const path = error instanceof RuleDocumentError ? error.path : undefined;
-  const repairQuestion =
-    code === "need-tenant-or-path-evidence"
-      ? "Which tenant or path segment identifies this work surface?"
-      : code === "port-scope-unsupported"
-        ? "Can this route be identified without a port-specific condition?"
-        : code === "scope-review-required"
-          ? "Has Nathan reviewed the exact scope and an independent negative neighbour?"
-          : code === "source-locked"
-            ? "Inspect the lock owner PID and orphaned temp files; remove them only after that process stops."
-            : code === "stale-source-revision"
-              ? "Refresh the rule list and review the current source before retrying."
-              : code.endsWith("fixture-inventory") || code.endsWith("fixture-regression")
-                ? "Which independently authored fixture should change for this scope?"
-                : undefined;
+  const question = repairQuestion(code);
   console.error(
     json
-      ? JSON.stringify({ schemaVersion: 1, status: "error", code, path, repairQuestion })
-      : `rule management failed: ${code}${path ? ` at ${path}` : ""}${repairQuestion ? `\n${repairQuestion}` : ""}`,
+      ? JSON.stringify({ schemaVersion: 1, status: "error", code, path, repairQuestion: question })
+      : humanFailure(code, path, question),
   );
-  process.exit(code === "filesystem-error" || code === "internal-error" ? 5 : 2);
+  process.exit(unexpectedFailureCodes.has(code) ? 5 : 2);
 }
 
 async function stdin(): Promise<string> {
@@ -216,77 +277,90 @@ async function editSource(
   }
 }
 
+function showProposal(urlText: string, json: boolean): void {
+  const proposal = proposeRule(urlText);
+  const queryNote = proposal.queryIgnored ? "\nQuery parameters are outside the match." : "";
+  output(
+    json,
+    {
+      kind: proposal.kind,
+      scope: "exact-host-and-path",
+      boundary: "adjacent-path",
+      approval: "required",
+      queryIgnored: proposal.queryIgnored,
+    },
+    `Suggested ${proposal.kind}: ${proposal.match.host}${proposal.match.pathPrefix}\nBoundary example: ${proposal.boundaryExample}${queryNote}\nReview exact scope and author an independent negative neighbour before adding.`,
+  );
+}
+
+function showList(document: RuleDocument, currentText: string, json: boolean): void {
+  const revision = sourceRevision(currentText);
+  const rows = document.rules.map((rule) => ({
+    id: rule.id,
+    kind: rule.kind,
+    destinationRole: rule.destinationRole,
+  }));
+  output(
+    json,
+    { revision, rules: rows },
+    `Revision: ${revision}\n${rows.map((row) => `${row.id}  ${row.kind}  ${row.destinationRole}`).join("\n")}`,
+  );
+}
+
+function showRule(document: RuleDocument, id: string, json: boolean): void {
+  const rule = document.rules.find((item) => item.id === id);
+  if (!rule) throw new RuleDocumentError("rule-not-found");
+  output(
+    json,
+    {
+      id: rule.id,
+      kind: rule.kind,
+      destinationRole: rule.destinationRole,
+      negativeFixtureId: "negativeFixtureId" in rule ? rule.negativeFixtureId : undefined,
+    },
+    JSON.stringify(rule, null, 2),
+  );
+}
+
+async function requestedEdit(command: EditCommand): Promise<Edit> {
+  if (command.kind === "remove") return { action: "remove", id: command.id };
+  let rule: unknown;
+  try {
+    rule = JSON.parse(await stdin());
+  } catch {
+    throw new RuleDocumentError("invalid-json");
+  }
+  return { action: command.kind, reviewedScope: true, rule };
+}
+
+async function runCommand(command: ParsedCommand, json: boolean): Promise<void> {
+  if (command.kind === "help") {
+    console.log(help);
+    return;
+  }
+  if (command.kind === "propose") {
+    showProposal(await stdin(), json);
+    return;
+  }
+  const currentText = await readFile(command.sourcePath, "utf8");
+  const document = parseRuleText(currentText);
+  if (command.kind === "list") {
+    showList(document, currentText, json);
+    return;
+  }
+  if (command.kind === "inspect") {
+    showRule(document, command.id, json);
+    return;
+  }
+  const edit = await requestedEdit(command);
+  const revision = await editSource(command.sourcePath, edit, command.expectedRevision);
+  output(json, { revision }, `Rule file updated. Revision: ${revision}`);
+}
+
 async function main(args: string[]): Promise<void> {
   const json = args.includes("--json");
   try {
-    const command = parseRuleManageArgs(args);
-    if (command.kind === "help") {
-      console.log(help);
-      return;
-    }
-    if (command.kind === "propose") {
-      const proposal = proposeRule(await stdin());
-      output(
-        json,
-        {
-          kind: proposal.kind,
-          scope: "exact-host-and-path",
-          boundary: "adjacent-path",
-          approval: "required",
-          queryIgnored: proposal.queryIgnored,
-        },
-        `Suggested ${proposal.kind}: ${proposal.match.host}${proposal.match.pathPrefix}\nBoundary example: ${proposal.boundaryExample}${proposal.queryIgnored ? "\nQuery parameters are outside the match." : ""}\nReview exact scope and author an independent negative neighbour before adding.`,
-      );
-      return;
-    }
-    const currentText = await readFile(command.sourcePath, "utf8");
-    const document = parseRuleText(currentText);
-    if (command.kind === "list") {
-      const rows = document.rules.map((rule) => ({
-        id: rule.id,
-        kind: rule.kind,
-        destinationRole: rule.destinationRole,
-      }));
-      output(
-        json,
-        { revision: sourceRevision(currentText), rules: rows },
-        `Revision: ${sourceRevision(currentText)}\n${rows.map((row) => `${row.id}  ${row.kind}  ${row.destinationRole}`).join("\n")}`,
-      );
-      return;
-    }
-    if (command.kind === "inspect") {
-      const rule = document.rules.find((item) => item.id === command.id);
-      if (!rule) throw new RuleDocumentError("rule-not-found");
-      output(
-        json,
-        {
-          id: rule.id,
-          kind: rule.kind,
-          destinationRole: rule.destinationRole,
-          negativeFixtureId: "negativeFixtureId" in rule ? rule.negativeFixtureId : undefined,
-        },
-        JSON.stringify(rule, null, 2),
-      );
-      return;
-    }
-    if (command.kind === "add" || command.kind === "update" || command.kind === "remove") {
-      let edit: Edit;
-      if (command.kind === "remove") {
-        edit = { action: "remove", id: command.id };
-      } else {
-        let rule: unknown;
-        try {
-          rule = JSON.parse(await stdin());
-        } catch {
-          throw new RuleDocumentError("invalid-json");
-        }
-        edit = { action: command.kind, reviewedScope: true, rule };
-      }
-      const revision = await editSource(command.sourcePath, edit, command.expectedRevision);
-      output(json, { revision }, `Rule file updated. Revision: ${revision}`);
-      return;
-    }
-    throw new RuleDocumentError("invalid-usage");
+    await runCommand(parseRuleManageArgs(args), json);
   } catch (error) {
     fail(error, json);
   }

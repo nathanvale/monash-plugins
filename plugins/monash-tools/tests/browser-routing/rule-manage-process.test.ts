@@ -1,6 +1,17 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { chmod, copyFile, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,6 +19,10 @@ import { fileURLToPath } from "node:url";
 const directory = fileURLToPath(new URL("../../browser-routing/", import.meta.url));
 const script = resolve(directory, "rule-manage.ts");
 const approvedSource = resolve(directory, "rules.v1.json");
+const testDirectory = fileURLToPath(new URL("./", import.meta.url));
+const approvedFixtureOwner = resolve(testDirectory, "fixtures.ts");
+const candidateFixtures = resolve(testDirectory, "rule-manage-process-fixtures.ts");
+const packageModules = resolve(directory, "../node_modules");
 const expectedIds = [
   "WORK-SUFFIX-01",
   "SHARED-PATH-01",
@@ -42,11 +57,65 @@ async function sourceCopy() {
   return { folder, path, text, revision: digest(text) };
 }
 
-async function run(path: string, args: readonly string[], input = "") {
+type FixtureOwner = "approved" | "candidate" | "candidate-without-negative";
+
+// A candidate owner extends an exact approved fixture copy with the hand-authored test evidence.
+function fixtureShim(owner: Exclude<FixtureOwner, "approved">): string {
+  const negative = owner === "candidate" ? ", candidateNegativeFixture" : "";
+  return `import { fixtureInventory as approved } from "./approved-fixtures.ts";
+import {
+  candidateNegativeFixture,
+  candidatePositiveFixture,
+} from "./rule-manage-process-fixtures.ts";
+
+export const fixtureInventory = {
+  ...approved,
+  positives: [...approved.positives, candidatePositiveFixture],
+  negatives: [...approved.negatives${negative}],
+};
+`;
+}
+
+// Stages byte-identical checked-in CLI source in a restrictive package copy. Its fixed relative
+// fixture import then loads the copy's fixture owner; the CLI has no fixture bypass.
+async function stagedPackage(owner: FixtureOwner) {
+  const root = await mkdtemp(resolve(tmpdir(), "finicky-rules-package-"));
+  temporaryDirectories.push(root);
+  await chmod(root, 0o700);
+  const sourceFolder = resolve(root, "browser-routing");
+  const testFolder = resolve(root, "tests", "browser-routing");
+  for (const folder of [sourceFolder, resolve(root, "tests"), testFolder]) {
+    await mkdir(folder, { mode: 0o700 });
+  }
+  const staged: string[] = [];
+  for (const name of await readdir(directory)) {
+    if (!name.endsWith(".ts")) continue;
+    await copyFile(resolve(directory, name), resolve(sourceFolder, name));
+    staged.push(resolve(sourceFolder, name));
+  }
+  if (owner === "approved") {
+    await copyFile(approvedFixtureOwner, resolve(testFolder, "fixtures.ts"));
+  } else {
+    await copyFile(approvedFixtureOwner, resolve(testFolder, "approved-fixtures.ts"));
+    await copyFile(candidateFixtures, resolve(testFolder, "rule-manage-process-fixtures.ts"));
+    await writeFile(resolve(testFolder, "fixtures.ts"), fixtureShim(owner));
+  }
+  for (const name of await readdir(testFolder)) staged.push(resolve(testFolder, name));
+  for (const path of staged) await chmod(path, 0o400);
+  await symlink(packageModules, resolve(root, "node_modules"));
+  const cli = resolve(sourceFolder, "rule-manage.ts");
+  expect(digest(await readFile(cli, "utf8")) === digest(await readFile(script, "utf8"))).toBe(true);
+  return cli;
+}
+
+type RunOptions = Readonly<{ cli?: string; cwd?: string; json?: boolean }>;
+
+async function run(path: string, args: readonly string[], input = "", options: RunOptions = {}) {
+  const format = options.json === false ? [] : ["--json"];
   const child = Bun.spawn(
-    [process.execPath, "run", script, ...args, "--rules-file", path, "--json"],
+    [process.execPath, "run", options.cli ?? script, ...args, "--rules-file", path, ...format],
     {
-      cwd: resolve(path, ".."),
+      cwd: options.cwd ?? resolve(path, ".."),
       stdin: "pipe",
       stdout: "pipe",
       stderr: "pipe",
@@ -100,7 +169,27 @@ function machineError(result: Awaited<ReturnType<typeof run>>, code: string) {
   expect(result.stderr.trim().split("\n").length).toBe(1);
   const error = jsonRecord(result.stderr);
   expect(error.schemaVersion === 1 && error.status === "error" && error.code === code).toBe(true);
+  return error;
 }
+
+// Independent oracle: repair questions restated from the CLI contract.
+const repairQuestions = {
+  fixture: "Which independently authored fixture should change for this scope?",
+  port: "Can this route be identified without a port-specific condition?",
+  scope: "Has Nathan reviewed the exact scope and an independent negative neighbour?",
+  stale: "Refresh the rule list and review the current source before retrying.",
+  tenant: "Which tenant or path segment identifies this work surface?",
+} as const;
+
+// Hand-authored synthetic candidate; its fixtures live in rule-manage-process-fixtures.ts.
+const candidateRule = {
+  destinationRole: "work-profile",
+  host: "process-proof.example.invalid",
+  id: "SHARED-PATH-90",
+  kind: "url-prefix",
+  negativeFixtureId: "NEG-SHARED-90",
+  pathPrefix: "/tenant-proof",
+} as const;
 
 describe("rule management CLI with an isolated private source copy", () => {
   test("list, inspect and propose expose redacted machine envelopes", async () => {
@@ -252,6 +341,141 @@ describe("rule management CLI with an isolated private source copy", () => {
     ]);
     expect(removed.exitCode).toBe(2);
     machineError(removed, "positive-fixture-inventory");
+    expect((await readFile(copy.path, "utf8")) === copy.text).toBe(true);
+    expect(await readdir(copy.folder)).toEqual(["rules.v1.json"]);
+  });
+
+  test("failures keep stable codes, repair questions and exit classes", async () => {
+    const copy = await sourceCopy();
+    const staleRevision = "0".repeat(64);
+    const edit = ["add", "--request", "-", "--if-revision", copy.revision, "--reviewed-scope"];
+    const staleEdit = ["add", "--request", "-", "--if-revision", staleRevision, "--reviewed-scope"];
+    const rows = [
+      { args: ["list", "extra"], code: "invalid-usage", exitCode: 2 },
+      {
+        args: ["add", "--request", "-", "--reviewed-scope"],
+        code: "revision-required",
+        exitCode: 2,
+      },
+      {
+        args: ["add", "--request", "-", "--if-revision", copy.revision],
+        code: "scope-review-required",
+        exitCode: 2,
+        question: repairQuestions.scope,
+      },
+      {
+        args: staleEdit,
+        code: "stale-source-revision",
+        exitCode: 2,
+        input: JSON.stringify(candidateRule),
+        question: repairQuestions.stale,
+      },
+      {
+        args: edit,
+        code: "positive-fixture-inventory",
+        exitCode: 2,
+        input: JSON.stringify(candidateRule),
+        question: repairQuestions.fixture,
+      },
+      { args: edit, code: "invalid-json", exitCode: 2, input: "{" },
+      {
+        args: ["propose", "--url", "-"],
+        code: "need-tenant-or-path-evidence",
+        exitCode: 2,
+        input: "https://process-proof.example.invalid/",
+        question: repairQuestions.tenant,
+      },
+      {
+        args: ["propose", "--url", "-"],
+        code: "port-scope-unsupported",
+        exitCode: 2,
+        input: "https://process-proof.example.invalid:8443/tenant-proof",
+        question: repairQuestions.port,
+      },
+    ];
+    expect(rows.length).toBe(8);
+    for (const row of rows) {
+      const result = await run(copy.path, row.args, row.input);
+      expect(result.exitCode).toBe(row.exitCode);
+      expect(machineError(result, row.code).repairQuestion === row.question).toBe(true);
+    }
+
+    const missing = resolve(copy.folder, "absent", "rules.v1.json");
+    const unreadable = await run(missing, ["list"], "", { cwd: copy.folder });
+    expect(unreadable.exitCode).toBe(5);
+    expect(machineError(unreadable, "filesystem-error").repairQuestion === undefined).toBe(true);
+
+    const human = await run(copy.path, staleEdit, JSON.stringify(candidateRule), { json: false });
+    expect(human.exitCode).toBe(2);
+    expect(human.stdout.length).toBe(0);
+    expect(
+      human.stderr === `rule management failed: stale-source-revision\n${repairQuestions.stale}\n`,
+    ).toBe(true);
+    expect((await readFile(copy.path, "utf8")) === copy.text).toBe(true);
+    expect(await readdir(copy.folder)).toEqual(["rules.v1.json"]);
+  });
+
+  test("a reviewed add and its remove succeed through the staged CLI with authored fixtures", async () => {
+    const fixtureOwnerText = await readFile(approvedFixtureOwner, "utf8");
+    const copy = await sourceCopy();
+    const approvedRules = ruleDocument(copy.text).rules;
+    const candidateCli = await stagedPackage("candidate");
+    const approvedCli = await stagedPackage("approved");
+    const request = JSON.stringify(candidateRule);
+
+    const added = await run(
+      copy.path,
+      ["add", "--request", "-", "--if-revision", copy.revision, "--reviewed-scope"],
+      request,
+      { cli: candidateCli },
+    );
+    expect(added.exitCode).toBe(0);
+    const addedText = await readFile(copy.path, "utf8");
+    expect(machineResult(added).revision === digest(addedText)).toBe(true);
+    const addedRules = ruleDocument(addedText).rules;
+    expect(addedRules.map((rule) => rule.id)).toEqual([
+      ...expectedIds.slice(0, -1),
+      "SHARED-PATH-90",
+      "FALLBACK-01",
+    ]);
+    expect(JSON.stringify(addedRules.at(-2)) === request).toBe(true);
+    expect(
+      JSON.stringify(addedRules.filter((rule) => rule.id !== "SHARED-PATH-90")) ===
+        JSON.stringify(approvedRules),
+    ).toBe(true);
+    expect((await stat(copy.path)).mode & 0o777).toBe(0o600);
+    expect(await readdir(copy.folder)).toEqual(["rules.v1.json"]);
+
+    const inspected = machineResult(await run(copy.path, ["inspect", "SHARED-PATH-90"]));
+    expect(inspected.negativeFixtureId === "NEG-SHARED-90").toBe(true);
+
+    const removeArgs = ["remove", "SHARED-PATH-90", "--if-revision", digest(addedText)];
+    const unevidenced = await run(copy.path, removeArgs, "", { cli: candidateCli });
+    expect(unevidenced.exitCode).toBe(2);
+    machineError(unevidenced, "positive-fixture-inventory");
+    expect((await readFile(copy.path, "utf8")) === addedText).toBe(true);
+
+    const removed = await run(copy.path, removeArgs, "", { cli: approvedCli });
+    expect(removed.exitCode).toBe(0);
+    expect(machineResult(removed).revision === copy.revision).toBe(true);
+    expect((await readFile(copy.path, "utf8")) === copy.text).toBe(true);
+    expect((await stat(copy.path)).mode & 0o777).toBe(0o600);
+    expect(await readdir(copy.folder)).toEqual(["rules.v1.json"]);
+    expect((await readFile(approvedSource, "utf8")) === copy.text).toBe(true);
+    expect((await readFile(approvedFixtureOwner, "utf8")) === fixtureOwnerText).toBe(true);
+  });
+
+  test("the staged CLI refuses the candidate without its authored negative neighbour", async () => {
+    const copy = await sourceCopy();
+    const cli = await stagedPackage("candidate-without-negative");
+    const added = await run(
+      copy.path,
+      ["add", "--request", "-", "--if-revision", copy.revision, "--reviewed-scope"],
+      JSON.stringify(candidateRule),
+      { cli },
+    );
+    expect(added.exitCode).toBe(2);
+    machineError(added, "negative-fixture-inventory");
     expect((await readFile(copy.path, "utf8")) === copy.text).toBe(true);
     expect(await readdir(copy.folder)).toEqual(["rules.v1.json"]);
   });
