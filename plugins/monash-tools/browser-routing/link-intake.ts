@@ -1,7 +1,6 @@
-import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
-import { type EffectClass, successEnvelope } from "./cli-envelope.ts";
+import { refusalEnvelope, successEnvelope } from "./cli-envelope.ts";
 import {
   type BundleIdentity,
   InstallError,
@@ -9,16 +8,17 @@ import {
   observeBundleIdentity,
 } from "./finicky-installation.ts";
 import {
-  captureLink,
   discardLink,
   expectedRole,
   LINK_TTL_MS,
   LinkError,
   type LinkRecord,
   linkStateDir,
+  listLinks,
   minimizedLink,
+  newLinkRecord,
   readLink,
-  sweepLinks,
+  storeLink,
   validHandle,
 } from "./link-handle.ts";
 import { createRouteDecider, type RouteDecider, type RouteDecision } from "./matcher.ts";
@@ -26,23 +26,31 @@ import { RECURSION_BUNDLE_IDS } from "./routing-settings.ts";
 import { parseRuleText, RuleDocumentError } from "./rule-document.ts";
 import { sourceRevision } from "./rule-management.ts";
 
-const commands = ["capture", "diagnose", "discard"] as const;
+const commands = ["capture", "diagnose", "list", "discard"] as const;
 type Command = (typeof commands)[number];
+const ttlMinutes = LINK_TTL_MS / 60_000;
 
-const help = `Usage:
+const help = `Usage (agents add --json; no link command prints the link itself):
   pbpaste | bun run link -- capture --url - --expect work-profile|personal-profile [--json]
   bun run link -- diagnose HANDLE [--json]
+  bun run link -- list [--json]
   bun run link -- discard HANDLE [--json]
-Test and review overrides: --state-dir ABSOLUTE_DIR, --rules-file ABSOLUTE_PATH/rules.v1.json,
---target ABSOLUTE_PATH/.finicky.js (capture and diagnose), --state-dir only (discard).
+Test and review overrides: --state-dir ABSOLUTE_DIR (all commands), and for capture and
+diagnose --rules-file ABSOLUTE_PATH/rules.v1.json and --target ABSOLUTE_PATH/.finicky.js.
 
 Capture reads one http(s) link from stdin, keeps only its origin and path in an owner-only
-record, and returns an opaque HANDLE with a diagnosis. The link is never printed. A later
-diagnose or rules propose uses the HANDLE, so a changed clipboard cannot change the link.
-Pass HANDLE to: bun run rules -- propose --url-handle HANDLE [--json]
+record, and returns an opaque HANDLE with a diagnosis. Later steps use the HANDLE, so a changed
+clipboard cannot change the link. List shows live handles and their expiry, never links.
 
-Records expire ${LINK_TTL_MS / 3_600_000} hours after capture. Every link command first deletes
-expired records; discard deletes one now. Default state: ~/.local/state/monash-tools/link-intake.
+Use a HANDLE with rules propose:
+  Agents:                     bun --silent run rules -- propose --url-handle HANDLE --json
+  Nathan's own terminal only: bun run rules -- propose --url-handle HANDLE
+The second form prints the exact private scope; never run it from an agent transcript.
+
+Retention: a HANDLE is unusable ${ttlMinutes} minutes after capture. No timer deletes the record.
+Its plaintext file is removed by discard, or by the next link command or rules propose
+--url-handle that runs after that time; deletion at the expiry instant is not guaranteed.
+Default state: ~/.local/state/monash-tools/link-intake (created only by capture).
 
 Diagnose reports the source rule result, the checkout bundle built in memory, and the installed
 target's bytes as separate states. It never builds a candidate, installs, reloads Finicky, or
@@ -59,6 +67,9 @@ type Parsed = Readonly<{
   target: string | undefined;
 }>;
 
+// Effects this run has completed, appended as they happen so a refusal reports them too.
+type EffectLog = string[];
+
 const optionTypes = {
   json: { type: "boolean" },
   url: { type: "string" },
@@ -68,10 +79,11 @@ const optionTypes = {
   target: { type: "string" },
 } as const;
 
-const allowedOptions: Readonly<Record<Command, readonly string[]>> = {
-  capture: ["json", "url", "expect", "state-dir", "rules-file", "target"],
-  diagnose: ["json", "state-dir", "rules-file", "target"],
-  discard: ["json", "state-dir"],
+const shape: Readonly<Record<Command, Readonly<{ arity: number; options: readonly string[] }>>> = {
+  capture: { arity: 1, options: ["json", "url", "expect", "state-dir", "rules-file", "target"] },
+  diagnose: { arity: 2, options: ["json", "state-dir", "rules-file", "target"] },
+  list: { arity: 1, options: ["json", "state-dir"] },
+  discard: { arity: 2, options: ["json", "state-dir"] },
 };
 
 function tokens(args: readonly string[]) {
@@ -100,9 +112,9 @@ function usableCommand(
   const known = commands.find((item) => item === positionals[0]);
   if (!known) throw new LinkError("invalid-usage");
   const valid =
-    positionals.length === (known === "capture" ? 1 : 2) &&
+    positionals.length === shape[known].arity &&
     new Set(names).size === names.length &&
-    names.every((name) => allowedOptions[known].includes(name)) &&
+    names.every((name) => shape[known].options.includes(name)) &&
     (known !== "capture" || url === "-");
   if (!valid) throw new LinkError("invalid-usage");
   return known;
@@ -157,13 +169,18 @@ function decisionView(decision: RouteDecision) {
 
 type Finding = Readonly<{ code: string; nextAction: string }>;
 
+// Every command an agent is told to run carries --json. A human-mode command appears only as
+// something Nathan runs in his own terminal, because it prints exact private scope.
+const repairSource =
+  "Agent: run `bun --silent run rules -- list --json` and repair the rule source before any other step.";
+
 function installFinding(identity: BundleIdentity): Finding {
   if (identity.checkoutBuildHash === null || identity.targetState === "unreadable") {
     return {
       code: "install-identity-unknown",
       nextAction:
         identity.checkoutBuildHash === null
-          ? `The checkout cannot build (${identity.checkoutBuildRefusal}); repair the rule source before comparing the installed bundle.`
+          ? `The checkout cannot build (${identity.checkoutBuildRefusal}). ${repairSource}`
           : "The installed target is not a regular file; inspect it before any install step.",
     };
   }
@@ -178,13 +195,28 @@ function installFinding(identity: BundleIdentity): Finding {
     return {
       code: "source-and-install-agree",
       nextAction:
-        "Source and installed bytes agree for this link; Finicky reload and visible Chrome routing are unverified, so ask Nathan to confirm Finicky is running and click the link himself.",
+        "Source and installed bytes agree for this link. Finicky reload and visible Chrome routing are unverified: ask Nathan to confirm Finicky is running and click the link himself.",
     };
   }
   return {
     code: "install-differs-from-source",
     nextAction:
-      "The installed bundle is not this checkout's build; run install:finicky build and preview, then ask Nathan to approve apply.",
+      "The installed bundle is not this checkout's build. Agent: run `bun --silent run install:finicky -- build --json`, then preview with `--request - --json`, and ask Nathan to approve apply.",
+  };
+}
+
+function wrongRoute(record: LinkRecord, decision: RouteDecision & { kind: "route" }): Finding {
+  if (record.expected === "work-profile") {
+    const handle = record.handle;
+    return {
+      code: "source-missing-work-route",
+      nextAction: `No source rule sends this link to work. Agent: run \`bun --silent run rules -- propose --url-handle ${handle} --json\`. For exact-scope review, Nathan runs \`bun run rules -- propose --url-handle ${handle}\` in his own terminal; then follow Change a route.`,
+    };
+  }
+  const rule = decision.matchedRuleId;
+  return {
+    code: "source-routes-to-work",
+    nextAction: `Source rule ${rule} sends this link to work. Agent: run \`bun --silent run rules -- inspect ${rule} --json\`. Nathan reviews its exact scope with \`bun run rules -- inspect ${rule}\` in his own terminal before any update or removal.`,
   };
 }
 
@@ -197,7 +229,7 @@ function finding(
   if (source.state === "invalid") {
     return {
       code: "source-rules-invalid",
-      nextAction: `The rule source is invalid (${source.cause}); run rules list and repair it before any other step.`,
+      nextAction: `The rule source is invalid (${source.cause}). ${repairSource}`,
     };
   }
   if (decision.kind === "reject") {
@@ -207,16 +239,7 @@ function finding(
     };
   }
   if (decision.destinationRole === record.expected) return installFinding(identity);
-  if (record.expected === "work-profile") {
-    return {
-      code: "source-missing-work-route",
-      nextAction: `No source rule sends this link to work; run rules propose --url-handle ${record.handle}, then follow Change a route with Nathan's exact-scope review.`,
-    };
-  }
-  return {
-    code: "source-routes-to-work",
-    nextAction: `Source rule ${decision.matchedRuleId} sends this link to work; inspect it with Nathan before any update or removal.`,
-  };
+  return wrongRoute(record, decision);
 }
 
 async function diagnose(record: LinkRecord, parsed: Parsed): Promise<Record<string, unknown>> {
@@ -272,48 +295,52 @@ async function stdinText(): Promise<string> {
   return text;
 }
 
-async function run(parsed: Parsed): Promise<Record<string, unknown>> {
-  const stateDir = linkStateDir(parsed.stateDir);
-  if (parsed.command === "capture") {
-    const expected = expectedRole(parsed.expect);
-    const paths = installPaths({ sourcePath: parsed.rulesFile, targetPath: parsed.target });
-    const text = await stdinText();
-    await checkMinimizedDecision(text, paths.sourcePath);
-    const record = await captureLink(stateDir, text, expected);
-    try {
-      return await diagnose(record, parsed);
-    } catch (error) {
-      // A refused capture hands back no handle, so it keeps no record either.
-      await discardLink(stateDir, record.handle);
-      throw error;
-    }
-  }
-  const handle = validHandle(parsed.handle);
-  await sweepLinks(stateDir);
-  if (parsed.command === "discard") {
-    return { handle, state: (await discardLink(stateDir, handle)) ? "discarded" : "absent" };
-  }
-  return diagnose(await readLink(stateDir, handle), parsed);
+function logCleanup(effects: EffectLog, cleaned: number): void {
+  if (cleaned > 0) effects.push("link-records-deleted");
 }
 
-const effectClasses: Readonly<Record<Command, EffectClass>> = {
-  capture: "external",
-  diagnose: "inspect",
-  discard: "external",
-};
+// Diagnoses before storing, so a refused capture never writes a record.
+async function capture(parsed: Parsed, stateDir: string, effects: EffectLog) {
+  const expected = expectedRole(parsed.expect);
+  const paths = installPaths({ sourcePath: parsed.rulesFile, targetPath: parsed.target });
+  const text = await stdinText();
+  await checkMinimizedDecision(text, paths.sourcePath);
+  const record = newLinkRecord(text, expected);
+  const data = await diagnose(record, parsed);
+  logCleanup(effects, await storeLink(stateDir, record));
+  effects.push("link-record-written");
+  return data;
+}
 
-function envelope(command: string, message: string, result: Record<string, unknown>): string {
-  return JSON.stringify({
-    envelopeVersion: 2,
-    contractVersion: "2.0.0",
-    message,
-    availablePaths: commands.map((item) => `link-intake.${item}`),
-    result: { runId: randomUUID(), commandIdentity: `link-intake.${command}`, ...result },
-  });
+async function run(parsed: Parsed, effects: EffectLog): Promise<Record<string, unknown>> {
+  const stateDir = linkStateDir(parsed.stateDir);
+  switch (parsed.command) {
+    case "capture":
+      return capture(parsed, stateDir, effects);
+    case "list": {
+      const listed = await listLinks(stateDir);
+      logCleanup(effects, listed.cleaned);
+      return { links: listed.links };
+    }
+    case "discard": {
+      const result = await discardLink(stateDir, validHandle(parsed.handle));
+      if (result.discarded) effects.push("link-record-discarded");
+      logCleanup(effects, result.cleaned);
+      return { handle: parsed.handle, state: result.discarded ? "discarded" : "absent" };
+    }
+    case "diagnose": {
+      const read = await readLink(stateDir, validHandle(parsed.handle));
+      logCleanup(effects, read.cleaned);
+      return diagnose(read.record, parsed);
+    }
+  }
 }
 
 function nextFor(command: Command, data: Record<string, unknown>): string {
   if (command === "discard") return "Capture the link again if it is still needed.";
+  if (command === "list") {
+    return "Discard finished handles with `bun --silent run link -- discard HANDLE --json`.";
+  }
   return String(data.nextAction);
 }
 
@@ -327,31 +354,46 @@ function humanDiagnosis(data: Record<string, unknown>): string {
   return [
     `handle ${data.handle} expected=${data.expected} expires=${data.expiresAt}`,
     `source ${source.state} revision=${source.revision}: ${route}`,
-    `installed target=${installed.targetState} matches-checkout-build=${installed.bytesMatchCheckoutBuild}`,
+    `installed target=${installed.targetState} matches-checkout-build=${installed.bytesMatchCheckoutBuild ?? "not-applicable"}`,
     "finicky-reload=unverified visible-route=unverified",
     `finding ${data.finding}`,
     `next: ${data.nextAction}`,
   ].join("\n");
 }
 
-function emit(command: Command, json: boolean, data: Record<string, unknown>): void {
-  if (json) {
-    console.log(
-      successEnvelope({
-        cli: "link-intake",
-        command,
-        commands,
-        effectClass: effectClasses[command],
-        effect: command !== "diagnose",
-        data,
-        nextAction: nextFor(command, data),
-      }),
-    );
-  } else {
-    console.log(
-      command === "discard" ? `discard: ${data.handle} ${data.state}` : humanDiagnosis(data),
-    );
+function humanText(command: Command, data: Record<string, unknown>): string {
+  if (command === "discard") return `discard: ${data.handle} ${data.state}`;
+  if (command === "list") {
+    const links = data.links as readonly Record<string, unknown>[];
+    if (links.length === 0) return "no live handles";
+    return links
+      .map((item) => `${item.handle} ${item.expected} expires=${item.expiresAt}`)
+      .join("\n");
   }
+  return humanDiagnosis(data);
+}
+
+// Any completed effect makes the run external; a run that changed nothing is an inspection.
+function effectClass(effects: EffectLog) {
+  return effects.length > 0 ? "external" : "inspect";
+}
+
+function emit(parsed: Parsed, data: Record<string, unknown>, effects: EffectLog): void {
+  if (!parsed.json) {
+    console.log(humanText(parsed.command, data));
+    return;
+  }
+  console.log(
+    successEnvelope({
+      cli: "link-intake",
+      command: parsed.command,
+      commands,
+      effectClass: effectClass(effects),
+      effects: { completed: effects, uncertain: [] },
+      data,
+      nextAction: nextFor(parsed.command, data),
+    }),
+  );
 }
 
 const usageCodes = new Set([
@@ -369,8 +411,7 @@ const usageCodes = new Set([
 ]);
 
 const recopy = "Nothing was stored. Copy exactly one http(s) link and capture again.";
-const unsafeState =
-  "Restrict the link state directory to the owner (700, records 600), then retry.";
+const recapture = "copy the link again and capture a fresh handle.";
 const repairs: Readonly<Record<string, string>> = {
   "invalid-usage": "Read --help; pass the link on stdin, never as an argument.",
   "invalid-handle": "Use the handle that capture returned.",
@@ -385,46 +426,56 @@ const repairs: Readonly<Record<string, string>> = {
   "unsupported-scheme": "Nothing was stored. Finicky routes only http and https links.",
   "embedded-credentials":
     "Nothing was stored. Copy the link without its user:password part and capture again.",
-  "link-missing": "Capture the link again; this handle was discarded or never existed.",
-  "link-expired": "The expired record was deleted; copy the link again and capture it.",
-  "link-corrupt": "The unreadable record was deleted; copy the link again and capture it.",
-  "too-many-links": "Discard finished handles or wait for expiry, then capture again.",
-  "unsafe-state-dir": unsafeState,
-  "unsafe-link-record": unsafeState,
+  "link-missing": `This handle was discarded or never existed; ${recapture}`,
+  "link-expired": `The handle expired and its record was deleted; ${recapture}`,
+  "link-corrupt": `The unreadable record was deleted; ${recapture}`,
+  "unsafe-link-record": `The record was a symlink or not owner-only, so it was deleted unread; ${recapture}`,
+  "too-many-links":
+    "Run `bun --silent run link -- list --json` to see live handles (links are not shown), discard finished ones with `bun --silent run link -- discard HANDLE --json`, then capture again.",
+  "unsafe-state-dir":
+    "Restrict the link state directory to the owner (mode 700, owned by you), then retry.",
   "source-missing": "Restore the rule source, then retry.",
   "source-changed": "The rule source changed during diagnosis; run diagnose again.",
   "query-dependent-decision":
     "Nothing was stored. The matcher now reads query or fragment; report this before capturing.",
 };
 
-function failure(code: string): Record<string, unknown> {
-  const usage = usageCodes.has(code);
-  const internal = code === "internal-error";
-  const exitCode = internal ? 1 : usage ? 2 : 3;
-  const repairAction =
-    repairs[code] ?? "Inspect the link state directory, then retry once; report a repeat failure.";
-  return {
-    outcome: "refused",
-    effectClass: "inspect",
-    transactionState: "unchanged",
-    causeCode: code,
-    failureClass: internal ? "internal" : usage ? "usage" : "domain",
-    exitCode,
-    data: null,
-    retryable: code === "source-changed",
-    repairAction,
-    effects: { completed: [], remaining: [], uncertain: [], inventoryComplete: true },
-    nextAction: repairAction,
-  };
-}
-
 function failureCode(error: unknown): string {
   if (error instanceof LinkError || error instanceof InstallError) return error.code;
   return "internal-error";
 }
 
+function refuse(command: string, json: boolean, error: unknown, effects: EffectLog): number {
+  const code = failureCode(error);
+  if (error instanceof LinkError) logCleanup(effects, error.cleaned);
+  const usage = usageCodes.has(code);
+  const internal = code === "internal-error";
+  const exitCode = internal ? 1 : usage ? 2 : 3;
+  const repairAction =
+    repairs[code] ?? "Inspect the link state directory, then retry once; report a repeat failure.";
+  if (!json) {
+    console.error(`link-intake: ${code}. ${repairAction}`);
+    return exitCode;
+  }
+  console.log(
+    refusalEnvelope({
+      cli: "link-intake",
+      command,
+      commands,
+      effectClass: effectClass(effects),
+      effects: { completed: effects, uncertain: [] },
+      causeCode: code,
+      failureClass: internal ? "internal" : usage ? "usage" : "domain",
+      exitCode,
+      retryable: code === "source-changed",
+      repairAction,
+    }),
+  );
+  return exitCode;
+}
+
 async function main(args: readonly string[]): Promise<number> {
-  const json = args.includes("--json");
+  const effects: EffectLog = [];
   const named = commands.find((item) => item === args[0]) ?? "unknown";
   try {
     if (isHelp(args)) {
@@ -432,14 +483,10 @@ async function main(args: readonly string[]): Promise<number> {
       return 0;
     }
     const parsed = parseCommand(args);
-    emit(parsed.command, parsed.json, await run(parsed));
+    emit(parsed, await run(parsed, effects), effects);
     return 0;
   } catch (error) {
-    const code = failureCode(error);
-    const result = failure(code);
-    if (json) console.log(envelope(named, `${named} refused: ${code}`, result));
-    else console.error(`link-intake: ${code}. ${result.repairAction}`);
-    return result.exitCode as number;
+    return refuse(named, args.includes("--json"), error, effects);
   }
 }
 

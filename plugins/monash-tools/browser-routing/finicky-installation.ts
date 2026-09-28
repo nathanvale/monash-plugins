@@ -569,7 +569,7 @@ export async function observeBundleIdentity(
 ): Promise<BundleIdentity> {
   const build = await checkoutBuild(paths.sourcePath);
   const target = await observedTarget(paths.targetPath);
-  const comparable = build.checkoutBuildHash !== null && target.targetState !== "unreadable";
+  const comparable = build.checkoutBuildHash !== null && target.targetState === "present";
   return {
     ...build,
     ...target,

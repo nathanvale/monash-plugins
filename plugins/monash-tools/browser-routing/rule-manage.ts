@@ -20,8 +20,11 @@ const help = `Usage:
   bun run rules -- remove RULE_ID --if-revision SHA256 [--json] [--rules-file ABSOLUTE_PATH]
 
 The private rule file is browser-routing/rules.v1.json. Read a revision with list.
-Supply a URL or one rule JSON through stdin, or a HANDLE from bun run link -- capture. --reviewed-scope asserts that Nathan
-reviewed the exact scope; the independent fixture inventory must also admit every route.
+Supply a URL or one rule JSON through stdin, or a HANDLE from bun run link -- capture.
+--reviewed-scope asserts that Nathan reviewed the exact scope; the independent fixture
+inventory must also admit every route.
+Human-mode propose and inspect print exact private scope: agents always add --json, and
+Nathan runs the human form in his own terminal. --url-handle also deletes expired links.
 Rule edits do not build, install, or dispatch Finicky.
 `;
 
@@ -364,8 +367,8 @@ async function runCommand(command: ParsedCommand, json: boolean): Promise<void> 
   }
   if (command.kind === "propose") {
     if (!command.link) return showProposal(await stdin(), json);
-    const link = await readLink(command.link.stateDir, command.link.handle);
-    return showProposal(link.url, json, link.queryOrFragmentDropped);
+    const { record } = await readLink(command.link.stateDir, command.link.handle);
+    return showProposal(record.url, json, record.queryOrFragmentDropped);
   }
   const currentText = await readFile(command.sourcePath, "utf8");
   const document = parseRuleText(currentText);

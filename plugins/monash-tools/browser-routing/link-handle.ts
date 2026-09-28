@@ -5,20 +5,28 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { DESTINATION_ROLES, type DestinationRole } from "./matcher.ts";
 
-// A captured link is private. It lives only in one owner-only record, is never printed, and is
-// deleted on discard, on expiry, or by the sweep every link command runs first.
-export const LINK_TTL_MS = 8 * 60 * 60 * 1000;
+// A captured link is private. It lives only in one owner-only record and is never printed.
+// A handle is unusable once LINK_TTL_MS has passed since capture; capture time and file time both
+// cap validity, so an edited stored expiry cannot extend it. Deletion is lazy: no timer runs.
+// The plaintext record is removed by discard, or by the next link command or
+// rules propose --url-handle that sweeps after the TTL.
+// Provisional 1-hour window pending Nathan's choice; change only this constant.
+export const LINK_TTL_MS = 60 * 60 * 1000;
 const MAX_LIVE_LINKS = 20;
 const MAX_LINK_BYTES = 8192;
 const MAX_RECORD_BYTES = 16_384;
 const handlePattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const recordName = /^([a-f0-9-]{36})\.json$/;
-const temporaryName = /^\.([a-f0-9-]{36})\.[a-f0-9-]{36}\.tmp$/;
+const temporaryName = /^\.[a-f0-9-]{36}\.[a-f0-9-]{36}\.tmp$/;
 
 const linkStateDefault = join(homedir(), ".local", "state", "monash-tools", "link-intake");
 
+// `cleaned` counts files this call deleted before refusing, so the caller can report them.
 export class LinkError extends Error {
-  constructor(readonly code: string) {
+  constructor(
+    readonly code: string,
+    readonly cleaned = 0,
+  ) {
     super(code);
   }
 }
@@ -32,6 +40,20 @@ export type LinkRecord = Readonly<{
   capturedAt: string;
   expiresAt: string;
 }>;
+
+export type ListedLink = Readonly<{
+  handle: string;
+  expected: DestinationRole;
+  capturedAt: string;
+  expiresAt: string;
+}>;
+
+type Inspection =
+  | Readonly<{ kind: "live"; record: LinkRecord }>
+  | Readonly<{ kind: "missing" }>
+  | Readonly<{ kind: "refused"; code: "unsafe-link-record" | "link-corrupt" | "link-expired" }>;
+
+type SweepEntry = Readonly<{ live?: ListedLink; deleted: boolean }>;
 
 export function linkStateDir(value: string | undefined): string {
   if (value === undefined) return linkStateDefault;
@@ -77,12 +99,40 @@ export function minimizedLink(
   };
 }
 
-async function ownerOnlyDirectory(path: string): Promise<void> {
-  await mkdir(path, { recursive: true, mode: 0o700 });
-  const info = await lstat(path);
+// Pure: nothing is written until storeLink, so a refused diagnosis leaves no record.
+export function newLinkRecord(text: string, expected: DestinationRole): LinkRecord {
+  const minimized = minimizedLink(text);
+  const now = Date.now();
+  return {
+    version: 1,
+    handle: randomUUID(),
+    url: minimized.url,
+    expected,
+    queryOrFragmentDropped: minimized.queryOrFragmentDropped,
+    capturedAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + LINK_TTL_MS).toISOString(),
+  };
+}
+
+function isCode(error: unknown, code: string): boolean {
+  return typeof error === "object" && error !== null && "code" in error && error.code === code;
+}
+
+function checkOwnerOnly(info: Awaited<ReturnType<typeof lstat>>): void {
   const foreign = typeof process.getuid === "function" && info.uid !== process.getuid();
-  if (!info.isDirectory() || (info.mode & 0o077) !== 0 || foreign) {
+  if (!info.isDirectory() || (Number(info.mode) & 0o077) !== 0 || foreign) {
     throw new LinkError("unsafe-state-dir");
+  }
+}
+
+// Read paths never create the state directory; a missing one simply holds no links.
+async function existingStateDir(path: string): Promise<boolean> {
+  try {
+    checkOwnerOnly(await lstat(path));
+    return true;
+  } catch (error) {
+    if (isCode(error, "ENOENT")) return false;
+    throw error;
   }
 }
 
@@ -90,11 +140,9 @@ function recordPath(stateDir: string, handle: string): string {
   return join(stateDir, `${handle}.json`);
 }
 
-function isCode(error: unknown, code: string): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === code;
-}
-
-async function readRecordBytes(path: string): Promise<Uint8Array | null> {
+async function readRecordFile(
+  path: string,
+): Promise<Readonly<{ bytes: Uint8Array; mtimeMs: number }> | null> {
   let handle: Awaited<ReturnType<typeof open>>;
   try {
     handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
@@ -108,7 +156,7 @@ async function readRecordBytes(path: string): Promise<Uint8Array | null> {
     if (!info.isFile() || (info.mode & 0o077) !== 0 || info.size > MAX_RECORD_BYTES) {
       throw new LinkError("unsafe-link-record");
     }
-    return await handle.readFile();
+    return { bytes: await handle.readFile(), mtimeMs: info.mtimeMs };
   } finally {
     await handle.close();
   }
@@ -129,14 +177,34 @@ function parseRecord(bytes: Uint8Array, handle: string): LinkRecord | null {
     typeof record.url === "string" &&
     DESTINATION_ROLES.some((role) => role === record.expected) &&
     typeof record.queryOrFragmentDropped === "boolean" &&
-    typeof record.capturedAt === "string" &&
-    typeof record.expiresAt === "string" &&
-    Number.isFinite(Date.parse(record.expiresAt));
+    Number.isFinite(Date.parse(String(record.capturedAt))) &&
+    Number.isFinite(Date.parse(String(record.expiresAt)));
   return valid ? (record as LinkRecord) : null;
 }
 
-function expired(record: LinkRecord, now: number): boolean {
-  return Date.parse(record.expiresAt) <= now;
+// A stored expiresAt can only shorten validity: capture time and file time both cap it at TTL.
+function effectiveExpiry(record: LinkRecord, mtimeMs: number): number {
+  return Math.min(
+    Date.parse(record.expiresAt),
+    Date.parse(record.capturedAt) + LINK_TTL_MS,
+    mtimeMs + LINK_TTL_MS,
+  );
+}
+
+async function inspectRecord(path: string, handle: string, now: number): Promise<Inspection> {
+  let file: Awaited<ReturnType<typeof readRecordFile>>;
+  try {
+    file = await readRecordFile(path);
+  } catch (error) {
+    if (error instanceof LinkError) return { kind: "refused", code: "unsafe-link-record" };
+    throw error;
+  }
+  if (!file) return { kind: "missing" };
+  const record = parseRecord(file.bytes, handle);
+  if (!record) return { kind: "refused", code: "link-corrupt" };
+  const expiry = effectiveExpiry(record, file.mtimeMs);
+  if (expiry <= now) return { kind: "refused", code: "link-expired" };
+  return { kind: "live", record: { ...record, expiresAt: new Date(expiry).toISOString() } };
 }
 
 async function remove(path: string): Promise<boolean> {
@@ -149,53 +217,50 @@ async function remove(path: string): Promise<boolean> {
   }
 }
 
-async function sweepEntry(stateDir: string, name: string, now: number): Promise<boolean> {
+async function sweepRecord(path: string, handle: string, now: number): Promise<SweepEntry> {
+  const inspection = await inspectRecord(path, handle, now).catch(() => null);
+  if (inspection?.kind === "live") {
+    const { expected, capturedAt, expiresAt } = inspection.record;
+    return { live: { handle, expected, capturedAt, expiresAt }, deleted: false };
+  }
+  if (inspection?.kind !== "refused") return { deleted: false };
+  return { deleted: await remove(path).catch(() => false) };
+}
+
+async function sweepEntry(stateDir: string, name: string, now: number): Promise<SweepEntry> {
   const path = join(stateDir, name);
   const handle = recordName.exec(name)?.[1];
-  if (handle) {
-    const bytes = await readRecordBytes(path).catch(() => null);
-    const record = bytes ? parseRecord(bytes, handle) : null;
-    if (record && !expired(record, now)) return true;
-    await remove(path);
-    return false;
-  }
-  if (temporaryName.test(name)) {
-    const info = await lstat(path).catch(() => null);
-    if (info && info.mtimeMs + LINK_TTL_MS <= now) await remove(path);
-  }
-  return false;
+  if (handle) return sweepRecord(path, handle, now);
+  if (!temporaryName.test(name)) return { deleted: false };
+  const info = await lstat(path).catch(() => null);
+  const stale = info !== null && info.mtimeMs + LINK_TTL_MS <= now;
+  return { deleted: stale && (await remove(path).catch(() => false)) };
 }
 
-// Deletes expired and unreadable records, and temporaries older than the TTL. Returns the live
-// record count so capture can bound how many private links exist at once.
-export async function sweepLinks(stateDir: string, now = Date.now()): Promise<number> {
-  await ownerOnlyDirectory(stateDir);
-  let live = 0;
-  for (const name of await readdir(stateDir)) {
-    if (await sweepEntry(stateDir, name, now)) live += 1;
-  }
-  return live;
-}
-
-export async function captureLink(
+// Deletes expired, unreadable and unsafe records, and temporaries older than the TTL. Returns
+// the live records, value-free, and how many files it deleted.
+async function sweepLinks(
   stateDir: string,
-  text: string,
-  expected: DestinationRole,
-): Promise<LinkRecord> {
-  const minimized = minimizedLink(text);
-  if ((await sweepLinks(stateDir)) >= MAX_LIVE_LINKS) throw new LinkError("too-many-links");
+): Promise<Readonly<{ live: ListedLink[]; deleted: number }>> {
+  if (!(await existingStateDir(stateDir))) return { live: [], deleted: 0 };
   const now = Date.now();
-  const handle = randomUUID();
-  const record: LinkRecord = {
-    version: 1,
-    handle,
-    url: minimized.url,
-    expected,
-    queryOrFragmentDropped: minimized.queryOrFragmentDropped,
-    capturedAt: new Date(now).toISOString(),
-    expiresAt: new Date(now + LINK_TTL_MS).toISOString(),
-  };
-  const temporary = join(stateDir, `.${handle}.${randomUUID()}.tmp`);
+  const live: ListedLink[] = [];
+  let deleted = 0;
+  for (const name of (await readdir(stateDir)).sort()) {
+    const entry = await sweepEntry(stateDir, name, now);
+    if (entry.live) live.push(entry.live);
+    if (entry.deleted) deleted += 1;
+  }
+  return { live, deleted };
+}
+
+// The only path that creates the state directory. Returns how many files its sweep deleted.
+export async function storeLink(stateDir: string, record: LinkRecord): Promise<number> {
+  await mkdir(stateDir, { recursive: true, mode: 0o700 });
+  checkOwnerOnly(await lstat(stateDir));
+  const sweep = await sweepLinks(stateDir);
+  if (sweep.live.length >= MAX_LIVE_LINKS) throw new LinkError("too-many-links", sweep.deleted);
+  const temporary = join(stateDir, `.${record.handle}.${randomUUID()}.tmp`);
   try {
     const file = await open(temporary, "wx", 0o600);
     try {
@@ -204,31 +269,42 @@ export async function captureLink(
     } finally {
       await file.close();
     }
-    await link(temporary, recordPath(stateDir, handle));
+    await link(temporary, recordPath(stateDir, record.handle));
   } finally {
     await remove(temporary);
   }
-  return record;
+  return sweep.deleted;
 }
 
-export async function readLink(stateDir: string, handle: string): Promise<LinkRecord> {
-  await ownerOnlyDirectory(stateDir);
-  const path = recordPath(stateDir, validHandle(handle));
-  const bytes = await readRecordBytes(path);
-  if (!bytes) throw new LinkError("link-missing");
-  const record = parseRecord(bytes, handle);
-  if (!record) {
-    await remove(path);
-    throw new LinkError("link-corrupt");
-  }
-  if (expired(record, Date.now())) {
-    await remove(path);
-    throw new LinkError("link-expired");
-  }
-  return record;
+// Reports the named record's own refusal cause, deletes that refused record, then sweeps.
+export async function readLink(
+  stateDir: string,
+  handle: string,
+): Promise<Readonly<{ record: LinkRecord; cleaned: number }>> {
+  const valid = validHandle(handle);
+  if (!(await existingStateDir(stateDir))) throw new LinkError("link-missing");
+  const path = recordPath(stateDir, valid);
+  const inspection = await inspectRecord(path, valid, Date.now());
+  const named = inspection.kind === "refused" && (await remove(path)) ? 1 : 0;
+  const swept = (await sweepLinks(stateDir)).deleted;
+  if (inspection.kind === "live") return { record: inspection.record, cleaned: swept };
+  const code = inspection.kind === "missing" ? "link-missing" : inspection.code;
+  throw new LinkError(code, named + swept);
 }
 
-export async function discardLink(stateDir: string, handle: string): Promise<boolean> {
-  await ownerOnlyDirectory(stateDir);
-  return remove(recordPath(stateDir, validHandle(handle)));
+export async function discardLink(
+  stateDir: string,
+  handle: string,
+): Promise<Readonly<{ discarded: boolean; cleaned: number }>> {
+  const valid = validHandle(handle);
+  if (!(await existingStateDir(stateDir))) return { discarded: false, cleaned: 0 };
+  const discarded = await remove(recordPath(stateDir, valid));
+  return { discarded, cleaned: (await sweepLinks(stateDir)).deleted };
+}
+
+export async function listLinks(
+  stateDir: string,
+): Promise<Readonly<{ links: ListedLink[]; cleaned: number }>> {
+  const sweep = await sweepLinks(stateDir);
+  return { links: sweep.live, cleaned: sweep.deleted };
 }

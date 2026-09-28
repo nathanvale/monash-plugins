@@ -1,5 +1,4 @@
-import { randomUUID } from "node:crypto";
-import { successEnvelope } from "./cli-envelope.ts";
+import { refusalEnvelope, successEnvelope } from "./cli-envelope.ts";
 import {
   applyInstall,
   buildCandidate,
@@ -102,7 +101,12 @@ function emit(command: Command | "help", json: boolean, data: Record<string, unk
       command,
       commands,
       effectClass: effectClass(command),
-      effect: ["build", "preview", "apply", "rollback", "resolve"].includes(command),
+      effects: {
+        completed: ["build", "preview", "apply", "rollback", "resolve"].includes(command)
+          ? [command]
+          : [],
+        uncertain: [],
+      },
       data,
       nextAction: nextFor(command, data),
     }),
@@ -154,53 +158,32 @@ function isUsage(code: string): boolean {
   ].includes(code);
 }
 
-function failureResult(code: string, command: string): Record<string, unknown> {
+function fail(error: unknown, command: string, json: boolean): never {
+  const code = error instanceof InstallError ? error.code : "internal-error";
   const recovery = code === "recovery-required";
   const usage = isUsage(code);
   const repairAction = repairFor(code);
   const exitCode = code === "internal-error" ? 1 : usage ? 2 : 3;
-  return {
-    runId: randomUUID(),
-    commandIdentity: `finicky-install.${command}`,
-    outcome: recovery ? "failed" : "refused",
-    effectClass: "inspect",
-    transactionState: recovery ? "unknown" : "unchanged",
-    causeCode: code,
-    failureClass: code === "internal-error" ? "internal" : usage ? "usage" : "domain",
-    exitCode,
-    data: null,
-    retryable: false,
-    repairAction,
-    effects: {
-      completed: [],
-      remaining: [],
-      uncertain: recovery ? ["target-replacement"] : [],
-      inventoryComplete: !recovery,
-    },
-    ...(recovery
-      ? { handoff: "Inspect transaction and target before another write." }
-      : { nextAction: repairAction }),
-  };
-}
-
-function fail(error: unknown, command: string, json: boolean): never {
-  const code = error instanceof InstallError ? error.code : "internal-error";
-  const repairAction = repairFor(code);
-  const result = failureResult(code, command);
   if (json) {
     console.log(
-      JSON.stringify({
-        envelopeVersion: 2,
-        contractVersion: "2.0.0",
-        message: `${command} refused: ${code}`,
-        availablePaths: commands.map((item) => `finicky-install.${item}`),
-        result,
+      refusalEnvelope({
+        cli: "finicky-install",
+        command,
+        commands,
+        effectClass: "inspect",
+        effects: { completed: [], uncertain: recovery ? ["target-replacement"] : [] },
+        causeCode: code,
+        failureClass: code === "internal-error" ? "internal" : usage ? "usage" : "domain",
+        exitCode,
+        retryable: false,
+        repairAction,
+        ...(recovery ? { handoff: "Inspect transaction and target before another write." } : {}),
       }),
     );
   } else {
     console.error(`finicky-install: ${code}. ${repairAction}`);
   }
-  process.exit(result.exitCode as number);
+  process.exit(exitCode);
 }
 
 const repairMessages: Readonly<Record<string, string>> = {
