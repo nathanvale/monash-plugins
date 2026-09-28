@@ -26,16 +26,29 @@ function hostAndPath(host: string, path: string): string[] {
   return path.length > 1 ? [host, `${host}${path}`] : [host];
 }
 
-// Host-anchored values only: a bare generic path prefix also matches repository paths.
-async function privateLiterals(): Promise<string[]> {
+// Package file paths, as the skill spells them, for spotting a generic path prefix.
+async function packagePaths(): Promise<string> {
+  const entries = await readdir(packageRoot, { recursive: true });
+  return entries
+    .filter((path) => !/(^|\/)(node_modules|dist)(\/|$)/.test(path))
+    .map((path) => `plugins/monash-tools/${path}`)
+    .join("\n");
+}
+
+// Hosts, host-anchored paths, URLs, and every bare path prefix that is not a substring of a
+// package file path; a colliding generic prefix would match the skill's own path pointers.
+async function privateLiterals(): Promise<{ literals: string[]; collidingPaths: number }> {
   const document = JSON.parse(
     await readFile(join(packageRoot, "browser-routing/rules.v1.json"), "utf8"),
   ) as { rules: Record<string, unknown>[] };
+  const barePaths: string[] = [];
   const ruleValues = document.rules.flatMap((rule) => {
     const text = (key: string) => (typeof rule[key] === "string" ? rule[key] : undefined);
     const host = text("host");
+    const pathPrefix = text("pathPrefix") ?? "";
+    if (pathPrefix.length > 1) barePaths.push(pathPrefix);
     return [
-      ...(host ? hostAndPath(host, text("pathPrefix") ?? "") : []),
+      ...(host ? hostAndPath(host, pathPrefix) : []),
       ...[text("hostSuffix"), text("bundleId")].filter((value) => value !== undefined),
     ];
   });
@@ -48,12 +61,21 @@ async function privateLiterals(): Promise<string[]> {
   const fixtureParts = fixtureUrls.flatMap((text) => {
     try {
       const url = new URL(text);
+      if (url.pathname.length > 1) barePaths.push(url.pathname);
       return hostAndPath(url.hostname, url.pathname);
     } catch {
       return [];
     }
   });
-  return [...ruleValues, ...fixtureUrls, ...fixtureParts].filter((value) => value.length > 0);
+  const paths = await packagePaths();
+  const distinctPaths = [...new Set(barePaths)];
+  const scannedPaths = distinctPaths.filter((path) => !paths.includes(path));
+  return {
+    literals: [...ruleValues, ...fixtureUrls, ...fixtureParts, ...scannedPaths].filter(
+      (value) => value.length > 0,
+    ),
+    collidingPaths: distinctPaths.length - scannedPaths.length,
+  };
 }
 
 // Usage command lines only: help prose can still mention a flag the commands no longer accept.
@@ -69,11 +91,14 @@ function helpUsage(script: string): string {
 }
 
 describe("finicky-rules skill", () => {
-  // Wrong behaviour caught: a skill example or public manifest copies a private host or URL.
+  // Wrong behaviour caught: a skill example or public manifest copies a private host, path, or URL.
   test("skill files and both manifests carry no private rule or fixture literal", async () => {
-    const literals = await privateLiterals();
+    const { literals, collidingPaths } = await privateLiterals();
     const files = [...(await skillFiles()), ...manifests];
     expect(literals.length >= 20).toBe(true);
+    // Independent oracle: one known generic rule path prefix collides with a package path.
+    // A new collision drops a path from the scan, so it must be a reviewed edit here.
+    expect(collidingPaths).toBe(1);
     expect(files.length >= 4).toBe(true);
     for (const file of files) {
       const text = await readFile(file, "utf8");

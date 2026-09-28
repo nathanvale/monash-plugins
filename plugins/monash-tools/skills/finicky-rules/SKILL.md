@@ -66,7 +66,8 @@ rule does.
 4. **Request.** For an add or update, Nathan saves the one-rule JSON request
    to a mode-600 file outside the repository; the generated
    `browser-routing/rules.v1.schema.json` gives the shape. A removal takes the
-   rule ID instead. Done: the request path, or the rule ID, is known.
+   rule ID instead. Done: `stat -f %Lp` on the request path prints `600`
+   (metadata only, never the contents), or the rule ID is known.
 5. **Approval.** Nathan reviews the full fixture diff and the request in his
    own terminal, then approves this exact edit: the scope for an add or
    update, the rule ID for a removal. Done: an explicit approval naming this
