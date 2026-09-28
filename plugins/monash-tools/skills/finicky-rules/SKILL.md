@@ -1,6 +1,6 @@
 ---
 name: finicky-rules
-description: "Finicky browser-routing rules: list rules, preview a link against source rules when it opens in the wrong profile, or add, update, or remove a work-profile route; build, install, recover, or roll back the Finicky bundle."
+description: "Finicky browser-routing rules: list rules, diagnose a link that opens in the wrong profile, or add, update, or remove a work-profile route; build, install, recover, or roll back the Finicky bundle."
 ---
 
 # Finicky Rules
@@ -24,9 +24,13 @@ inventory, mode-600 request files, and Nathan's own terminal.
 - Human-mode `propose` and `inspect` and the full `git diff` print private
   values. Nathan views them in a separate plain terminal window. Agent tools
   and Claude Code `!` both write output into the transcript.
-- Feed URLs and rule requests through stdin from the clipboard (`pbpaste |`)
-  or a mode-600 file outside the repository. Command text, chat, commit
-  messages, PR text, and vault notes carry rule IDs and kinds only.
+- A link enters once, from the clipboard, through `link capture` (**Check a
+  link** step 1); a rule request enters through a mode-600 file outside the
+  repository. Command text, chat, commit messages, PR text, and vault notes
+  carry rule IDs, kinds, and capture handles only.
+- A capture `handle` is an opaque ID that names the captured link; every later
+  step uses the handle, so a changed clipboard cannot change the link. `link
+  --help` owns its expiry and retention.
 - Ask Nathan to copy an example URL to the clipboard. A URL pasted into chat is
   already exposed: use the clipboard route anyway and never repeat it.
 
@@ -34,24 +38,36 @@ inventory, mode-600 request files, and Nathan's own terminal.
 
 1. Work in an isolated task worktree and branch of this repository. Set `PKG`
    to its `plugins/monash-tools` directory and run commands there.
-2. Read `bun run rules -- --help`, `bun run route-check -- --help`, and, for
+2. Read `bun run rules -- --help`, `bun run link -- --help`, and, for
    installation, `bun run install:finicky -- --help`.
 3. Run `rules -- list --json`. Done: you hold the current revision and the
    opaque rule IDs.
 
 ## Check a link
 
-Read-only source preview: `route-check` evaluates this checkout's rule file,
-not the installed bundle or what Chrome did. Run it from `PKG` after **Start**
-step 1; go here when a link opens in the wrong profile.
+Go here when a link opens in the wrong profile. `link` reports this checkout's
+source rule result and whether the installed bundle's bytes match this
+checkout's build; Finicky reload and what Chrome did stay unverified. Run it
+from `PKG` after **Start** step 1.
 
-1. Run `pbpaste | jq -Rc '{url: .}' | bun --silent run route-check -- --request - --json`.
-   Done: the source state reported, with the outcome and the matched rule ID
-   or reject reason.
-2. Compare it with what Nathan saw. If they agree, the source rules produce
-   the wrong outcome: go to **Change a route**. If they disagree, run
-   **Install** step 1 and report the candidate and installed identities before
-   any rule change. Done: the next branch named.
+1. **Capture.** Ask Nathan to copy the link, then run
+   `pbpaste | bun --silent run link -- capture --url - --expect work-profile --json`,
+   with `--expect personal-profile` when it wrongly opened in work. Done: a
+   `handle` and a `finding`, or the refusal `causeCode` and `repairAction`
+   reported.
+2. **Route.** Follow the `finding`; its `nextAction` names the exact command.
+   - `source-missing-work-route`: go to **Change a route** with the handle.
+   - `source-routes-to-work`: go to **Change a route** for the named rule ID.
+   - `install-differs-from-source` or `install-absent`: go to **Install**;
+     rules stay unchanged.
+   - `source-and-install-agree`: ask Nathan to confirm Finicky is running and
+     to click the link himself.
+   - Any other finding: report its cause and stop for repair.
+
+   Done: the next branch named.
+3. **Discard.** When the journey ends, run
+   `bun --silent run link -- discard HANDLE --json`. Done: `discarded` or
+   `absent` reported.
 
 ## Change a route
 
@@ -59,14 +75,17 @@ Each step ends at its **Done** line; the next step starts only after it. Every
 edit revalidates the whole fixture inventory, so fixtures change before the
 rule does.
 
-1. **Identify.** For an add, run `propose --url - --json` from the clipboard.
-   For an update or removal, run `inspect RULE_ID --json`; an update that
-   changes scope also runs `propose` on its new example URL. Done: ok
-   envelopes, or each returned `repairQuestion` asked to Nathan and answered.
+1. **Identify.** For an add, run
+   `bun --silent run rules -- propose --url-handle HANDLE --json` with the
+   handle from **Check a link**; capture the example link there first when
+   there is none. For an update or removal, run `inspect RULE_ID --json`; an
+   update that changes scope also captures and proposes its new example link.
+   Done: ok envelopes, or each returned `repairQuestion` asked to Nathan and
+   answered.
 2. **Exact-scope review.** Give Nathan the same commands without `--json` to
-   run from `PKG` in his own terminal, still reading the URL from the
-   clipboard: `pbpaste | bun run rules -- propose --url -`. Done: Nathan says
-   he has seen the exact current and proposed scope.
+   run from `PKG` in his own terminal, for example
+   `bun run rules -- propose --url-handle HANDLE`. Done: Nathan says he has
+   seen the exact current and proposed scope.
 3. **Fixtures.** Nathan edits `fixtureInventory` in
    `tests/browser-routing/fixtures.ts` in his own editor. Every URL-matched
    work route pairs with exactly one fixture in `positives`, whose
@@ -103,10 +122,10 @@ rule does.
    and repair question reported. A fixture refusal returns to step 3. After
    `stale-source-revision`, re-list and restart at step 2 when the source
    changed.
-7. **Test.** Run `bun run check` and `bun run build:finicky` from `PKG`. Ask
-   Nathan to copy the example URL again, then run **Check a link** step 1.
-   Done: every check green and, for an add or update, the source preview
-   matches the edited rule ID; otherwise the failing output reported.
+7. **Test.** Run `bun run check` and `bun run build:finicky` from `PKG`, then
+   `bun --silent run link -- diagnose HANDLE --json`. Done: every check green
+   and, for an add or update, the diagnosis `source.matchedRuleId` is the
+   edited rule ID; otherwise the failing output reported.
 8. **Draft PR.** Stage named paths only, commit, push the task branch, and open
    a draft PR with `ghh`. Done: the draft PR link reported to Nathan for
    private diff review. A draft is not merged or installed.

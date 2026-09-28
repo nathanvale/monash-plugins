@@ -86,7 +86,7 @@ function helpUsage(script: string): string {
   const usage = result.stdout
     .toString()
     .split("\n")
-    .filter((line) => /^\s+bun run /.test(line));
+    .filter((line) => /^\s+(?:pbpaste \| )?bun run /.test(line));
   expect(usage.length > 0).toBe(true);
   return usage.join("\n");
 }
@@ -122,7 +122,7 @@ describe("finicky-rules skill", () => {
       "build:finicky",
       "check",
       "install:finicky",
-      "route-check",
+      "link",
       "rules",
     ]);
     for (const name of named) {
@@ -135,7 +135,7 @@ describe("finicky-rules skill", () => {
     const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
     const rulesHelp = helpUsage("browser-routing/rule-manage.ts");
     const installHelp = helpUsage("browser-routing/finicky-install.ts");
-    const routeHelp = helpUsage("browser-routing/route-check.ts");
+    const linkHelp = helpUsage("browser-routing/link-intake.ts");
     const codeWords = [...skill.matchAll(/`([^`\n]+)`/g)].map((match) =>
       (match[1] ?? "").split(/\s+/),
     );
@@ -146,6 +146,7 @@ describe("finicky-rules skill", () => {
     // Independent oracle: the flags this skill names; Bun owns --silent and Git owns --stat.
     const flags = [...new Set(skill.match(/--[a-z][a-z-]*/g))].sort();
     expect(flags).toEqual([
+      "--expect",
       "--help",
       "--if-revision",
       "--json",
@@ -154,9 +155,10 @@ describe("finicky-rules skill", () => {
       "--silent",
       "--stat",
       "--url",
+      "--url-handle",
     ]);
     for (const flag of flags.filter((item) => item !== "--silent" && item !== "--stat")) {
-      expect(inHelp(`${rulesHelp}\n${installHelp}\n${routeHelp}`, flag)).toBe(true);
+      expect(inHelp(`${rulesHelp}\n${installHelp}\n${linkHelp}`, flag)).toBe(true);
     }
 
     // Independent oracle: the subcommands this skill routes through, by owning CLI.
@@ -169,12 +171,41 @@ describe("finicky-rules skill", () => {
         text: installHelp,
         word,
       })),
+      ...["capture", "diagnose", "discard"].map((word) => ({ text: linkHelp, word })),
     ];
-    expect(subcommands.length).toBe(13);
+    expect(subcommands.length).toBe(16);
     for (const { text, word } of subcommands) {
       expect(inCode(word)).toBe(true);
       expect(inHelp(text, word)).toBe(true);
     }
+  });
+
+  // Wrong behaviour caught: the skill tells the agent to run a human-mode rules, link, or install
+  // command, whose output can carry exact private scope into the transcript, outside a step that
+  // hands it to Nathan's own terminal.
+  test("agent commands are redacted and exact scope stays in Nathan's own terminal", async () => {
+    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+    const steps = skill.split(/\n\s*\n|\n(?=\s*(?:\d+\.|-) )/);
+    const commands = steps.flatMap((step) =>
+      [...step.matchAll(/`([^`]+)`/g)]
+        .map((match) => match[1] ?? "")
+        .filter((code) => /\b(?:rules|link|install:finicky) -- [a-z]/.test(code))
+        .map((code) => ({ code, step })),
+    );
+    // Independent oracle: the skill's human-mode handoff is the one exact-scope propose.
+    const human = commands.filter(({ code }) => !code.includes("--json"));
+    expect(human.map(({ code }) => code)).toEqual(["bun run rules -- propose --url-handle HANDLE"]);
+    expect(human.every(({ step }) => step.includes("in his own terminal"))).toBe(true);
+    expect(commands.length >= 5).toBe(true);
+  });
+
+  // Wrong behaviour caught: a later step reads the clipboard again, so a changed clipboard can
+  // silently swap the link the journey reviews.
+  test("reads the clipboard once, into link capture", async () => {
+    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+    const clipboardReads = [...skill.matchAll(/`([^`]*pbpaste[^`]*)`/g)].map((match) => match[1]);
+    expect(clipboardReads.length).toBe(1);
+    expect(clipboardReads[0]?.includes("link -- capture --url -")).toBe(true);
   });
 
   // Wrong behaviour caught: fixture guidance omits an inventory list or binding field the validator

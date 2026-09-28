@@ -35,6 +35,7 @@ const help = `Usage (agents add --json; no link command prints the link itself):
   bun run link -- diagnose HANDLE [--json]
   bun run link -- list [--json]
   bun run link -- discard HANDLE [--json]
+  bun run link -- --help
 Test and review overrides: --state-dir ABSOLUTE_DIR (all commands), and for capture and
 diagnose --rules-file ABSOLUTE_PATH/rules.v1.json and --target ABSOLUTE_PATH/.finicky.js.
 
