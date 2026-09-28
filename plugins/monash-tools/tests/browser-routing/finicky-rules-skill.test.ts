@@ -189,14 +189,37 @@ describe("finicky-rules skill", () => {
     const commands = steps.flatMap((step) =>
       [...step.matchAll(/`([^`]+)`/g)]
         .map((match) => match[1] ?? "")
-        .filter((code) => /\b(?:rules|link|install:finicky) -- [a-z]/.test(code))
+        // CLI invocations, plus a bare subcommand that prints private scope in human mode.
+        .filter((code) =>
+          /\b(?:rules|link|install:finicky) -- [a-z]|^(?:inspect|propose) /.test(code),
+        )
         .map((code) => ({ code, step })),
     );
     // Independent oracle: the skill's human-mode handoff is the one exact-scope propose.
     const human = commands.filter(({ code }) => !code.includes("--json"));
     expect(human.map(({ code }) => code)).toEqual(["bun run rules -- propose --url-handle HANDLE"]);
     expect(human.every(({ step }) => step.includes("in his own terminal"))).toBe(true);
+    // Independent oracle: the redacted agent forms of the private-scope commands.
+    const agent = commands.map(({ code }) => code);
+    expect(agent.includes("bun --silent run rules -- inspect RULE_ID --json")).toBe(true);
+    expect(agent.includes("bun --silent run rules -- propose --url-handle HANDLE --json")).toBe(
+      true,
+    );
     expect(commands.length >= 5).toBe(true);
+  });
+
+  // Wrong behaviour caught: a branch that leaves Check a link ends without discarding its handle,
+  // so the captured private link lingers until a later sweep.
+  test("every handle-holding journey ends at the discard step", async () => {
+    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+    const section = (title: string) => skill.split(`## ${title}`)[1]?.split("\n## ")[0] ?? "";
+    const discardRoute = "go to **Check a link** step 3";
+    // Independent oracle: the two sections that leave Check a link and end a journey.
+    for (const title of ["Change a route", "Install"]) {
+      const text = section(title).replace(/\s+/g, " ");
+      expect(text.includes(discardRoute.replace(/\s+/g, " "))).toBe(true);
+    }
+    expect(section("Check a link").includes("link -- discard HANDLE --json")).toBe(true);
   });
 
   // Wrong behaviour caught: a later step reads the clipboard again, so a changed clipboard can

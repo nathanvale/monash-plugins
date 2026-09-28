@@ -31,6 +31,9 @@ inventory, mode-600 request files, and Nathan's own terminal.
 - A capture `handle` is an opaque ID that names the captured link; every later
   step uses the handle, so a changed clipboard cannot change the link. `link
   --help` owns its expiry and retention.
+- When a handle expires or is refused, Nathan copies the link again and
+  **Check a link** step 1 returns a new handle. The new handle replaces the
+  old one in every later step, including an update's new-scope proposal.
 - Ask Nathan to copy an example URL to the clipboard. A URL pasted into chat is
   already exposed: use the clipboard route anyway and never repeat it.
 
@@ -65,9 +68,11 @@ from `PKG` after **Start** step 1.
    - Any other finding: report its cause and stop for repair.
 
    Done: the next branch named.
-3. **Discard.** When the journey ends, run
-   `bun --silent run link -- discard HANDLE --json`. Done: `discarded` or
-   `absent` reported.
+3. **Discard.** Every journey that holds a handle ends here: after
+   `source-and-install-agree`, a stop for repair, **Change a route** step 8,
+   or **Install** step 4. Run
+   `bun --silent run link -- discard HANDLE --json` for each handle it
+   captured. Done: `discarded` or `absent` reported.
 
 ## Change a route
 
@@ -78,8 +83,9 @@ rule does.
 1. **Identify.** For an add, run
    `bun --silent run rules -- propose --url-handle HANDLE --json` with the
    handle from **Check a link**; capture the example link there first when
-   there is none. For an update or removal, run `inspect RULE_ID --json`; an
-   update that changes scope also captures and proposes its new example link.
+   there is none. For an update or removal, run
+   `bun --silent run rules -- inspect RULE_ID --json`; an update that changes
+   scope also captures its new example link and proposes with that new handle.
    Done: ok envelopes, or each returned `repairQuestion` asked to Nathan and
    answered.
 2. **Exact-scope review.** Give Nathan the same commands without `--json` to
@@ -128,7 +134,8 @@ rule does.
    edited rule ID; otherwise the failing output reported.
 8. **Draft PR.** Stage named paths only, commit, push the task branch, and open
    a draft PR with `ghh`. Done: the draft PR link reported to Nathan for
-   private diff review. A draft is not merged or installed.
+   private diff review. A draft is not merged or installed. Then go to
+   **Check a link** step 3.
 
 ## Install
 
@@ -141,7 +148,8 @@ Installation is separate from rule editing and follows exact source review.
 3. `apply`, then `verify`. Done: byte identity reported.
 4. Report source, built, installed, Finicky-reloaded, and visibly routed as
    separate states; byte verification proves only the first three. Visible
-   routing needs Nathan's own click in Chrome.
+   routing needs Nathan's own click in Chrome. Then go to **Check a link**
+   step 3.
 
 After an unknown outcome, run `recover` and report its result before any
 retry. When `recover` reports an observed target hash, or `null` for an absent
