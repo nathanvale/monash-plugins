@@ -240,12 +240,11 @@ function neighbourSuggestion(origin: string, pathPrefix: string): string {
   return `${origin}${pathPrefix}-personal-neighbour`;
 }
 
-// A request authors a new scope when it adds a url-prefix rule, or when its update of a url-prefix
-// rule changes the host or pathPrefix. A same-scope update keeps its reviewed neighbour.
+// A request authors a new url-prefix scope when it adds the rule, changes another kind into it, or
+// changes its host or pathPrefix. A same-scope update keeps its reviewed neighbour.
 function requestScopeIsNew(draft: Draft, rule: UrlPrefixRule): boolean {
   const { replaced } = draft;
-  if (replaced === undefined) return true;
-  if (replaced.kind !== "url-prefix") return false;
+  if (replaced?.kind !== "url-prefix") return true;
   return replaced.host !== rule.host || replaced.pathPrefix !== rule.pathPrefix;
 }
 

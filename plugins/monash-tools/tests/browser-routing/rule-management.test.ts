@@ -647,6 +647,54 @@ describe("rule change from a captured link", () => {
     expect(passes).toEqual([true, true, true, true, true, true]);
   });
 
+  // Wrong behaviour caught: a manual update that turns another kind into a url-prefix scope
+  // admitted on the CLI's suggestion for that new scope.
+  test("a manual kind change into a url-prefix scope is judged", () => {
+    const id = "WORK-KIND-90";
+    const host = "kind.example.invalid";
+    // Independent oracle: hand-authored URLs; the copy mimics the CLI suggestion.
+    const withPair = (negative: string) => ({
+      ...inventory,
+      positives: [
+        ...inventory.positives,
+        { expectedRuleId: id, url: `https://${host}/team-kind/1` },
+      ],
+      workNegatives: [
+        ...inventory.workNegatives,
+        { expectedRuleId: "FALLBACK-01", positiveRuleId: id, url: negative },
+      ],
+    });
+    // The host-wide kinds need a neighbour on another host; the path scope can use its own host.
+    const hostWide = withPair("https://neighbour.example.invalid/team-kind");
+    const authored = withPair(`https://${host}/team-other`);
+    const copied = withPair(`https://${host}/team-kind-personal-neighbour`);
+    const prefix = {
+      destinationRole: "work-profile",
+      host,
+      id,
+      kind: "url-prefix",
+      pathPrefix: "/team-kind",
+    };
+    for (const rule of [
+      { destinationRole: "work-profile", host, id, kind: "exact-host" },
+      { destinationRole: "work-profile", hostSuffix: host, id, kind: "host-suffix" },
+    ]) {
+      const added = applyRuleEdit(
+        source,
+        sourceRevision(source),
+        { action: "add", reviewedScope: true, rule },
+        hostWide,
+      );
+      const update = { action: "update", rule: prefix } as const;
+      expect(() => checkRuleEdit(added.text, added.revision, update, copied)).toThrow(
+        "negative-fixture-not-independent",
+      );
+      expect(checkRuleEdit(added.text, added.revision, update, authored).revision).toBe(
+        draftRuleEdit(added.text, added.revision, update).revision,
+      );
+    }
+  });
+
   // Wrong behaviour caught: a same-scope link update of an approved rule asks Nathan to re-author
   // approved evidence, or rewrites the approved bytes in the CLI's own key order.
   test("a same-scope link update of an approved rule is a no-op", () => {
