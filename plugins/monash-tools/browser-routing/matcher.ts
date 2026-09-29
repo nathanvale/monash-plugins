@@ -131,7 +131,7 @@ function isSharedRule(rule: RouteRule): rule is ExactHostRule | UrlPrefixRule {
   return rule.id.startsWith("SHARED-PATH-");
 }
 
-function expectedNegativeId(rule: ExactHostRule | UrlPrefixRule): RuleId {
+export function expectedNegativeId(rule: ExactHostRule | UrlPrefixRule): RuleId {
   return asRuleId(rule.id.replace("SHARED-PATH-", "NEG-SHARED-"));
 }
 
@@ -148,7 +148,7 @@ function matchSignature(rule: PositiveRule): string {
   }
 }
 
-function pathContains(outer: string, inner: string): boolean {
+export function pathContains(outer: string, inner: string): boolean {
   return inner === outer || inner.startsWith(`${outer}/`);
 }
 

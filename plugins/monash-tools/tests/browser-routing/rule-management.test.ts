@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import * as z from "zod";
+import { asRuleId } from "../../browser-routing/matcher.ts";
 import {
   parseRuleDocument,
   parseRuleText,
@@ -9,8 +10,13 @@ import {
 import { parseRuleManageArgs } from "../../browser-routing/rule-manage.ts";
 import {
   applyRuleEdit,
+  checkRuleEdit,
+  classifyChange,
+  draftRuleEdit,
+  linkChange,
   proposeRule,
   sourceRevision,
+  suggestedRuleId,
   validateFixtureInventory,
 } from "../../browser-routing/rule-management.ts";
 import { fixtureInventory } from "./fixtures.ts";
@@ -247,11 +253,227 @@ describe("private rule document", () => {
       boundaryExample: "https://shared.example.invalid/team/issues/123-personal-neighbour",
       kind: "url-prefix",
       match: { host: "shared.example.invalid", pathPrefix: "/team/issues/123" },
+      maxPathDepth: 3,
+      pathDepth: 3,
       queryIgnored: true,
     });
     expect(sourceRevision(source)).toBe(before);
     expect(() => proposeRule("https://shared.example.invalid/")).toThrow(
       "need-tenant-or-path-evidence",
     );
+  });
+});
+
+// Hand-authored synthetic link evidence for the engine rows; never an approved route.
+const engineLink = "https://engine.example.invalid/tenant-engine/items/7";
+const engineRule = (pathPrefix: string, host = "engine.example.invalid") => ({
+  destinationRole: "work-profile" as const,
+  host,
+  id: asRuleId("SHARED-PATH-90"),
+  kind: "url-prefix" as const,
+  negativeFixtureId: asRuleId("NEG-SHARED-90"),
+  pathPrefix,
+});
+
+describe("rule change from a captured link", () => {
+  // Wrong behaviour caught: a depth that widens to the whole host or ends on an empty segment.
+  test("path depth keeps leading segments and only narrows", () => {
+    const narrowed = proposeRule(engineLink, 1);
+    expect([narrowed.match.pathPrefix, narrowed.pathDepth, narrowed.maxPathDepth]).toEqual([
+      "/tenant-engine",
+      1,
+      3,
+    ]);
+    expect(narrowed.boundaryExample).toBe(
+      "https://engine.example.invalid/tenant-engine-personal-neighbour",
+    );
+    expect(proposeRule(engineLink, 2).match.pathPrefix).toBe("/tenant-engine/items");
+    for (const depth of [0, 4, 1.5, -1]) {
+      expect(() => proposeRule(engineLink, depth)).toThrow("path-depth-out-of-range");
+    }
+    expect(() => proposeRule("https://engine.example.invalid/a//b", 2)).toThrow(
+      "path-depth-out-of-range",
+    );
+  });
+
+  // Wrong behaviour caught: a broadening reported as a narrowing, so review looks safer than it is.
+  test("classifies a candidate against the rule it replaces", () => {
+    const candidate = { host: "engine.example.invalid", pathPrefix: "/tenant-engine/items" };
+    // Independent oracle: each current scope and the class a reviewer should see.
+    const rows = [
+      [undefined, "new"],
+      [engineRule("/tenant-engine/items"), "same"],
+      [engineRule("/tenant-engine"), "narrows"],
+      [engineRule("/tenant-engine/items/7"), "broadens"],
+      [engineRule("/tenant-engine/other"), "moves"],
+      [engineRule("/tenant-engine/items", "other.example.invalid"), "moves"],
+      [
+        {
+          destinationRole: "work-profile" as const,
+          host: "engine.example.invalid",
+          id: asRuleId("WORK-EXACT-90"),
+          kind: "exact-host" as const,
+        },
+        "narrows",
+      ],
+    ] as const;
+    expect(rows.map(([current]) => classifyChange(current, candidate))).toEqual(
+      rows.map(([, expected]) => expected),
+    );
+    for (const current of [
+      {
+        destinationRole: "work-profile" as const,
+        hostSuffix: "engine.example.invalid",
+        id: asRuleId("WORK-SUFFIX-90"),
+        kind: "host-suffix" as const,
+      },
+      {
+        bundleId: "invalid.engine.opener",
+        destinationRole: "work-profile" as const,
+        id: asRuleId("WORK-OPENER-90"),
+        kind: "opener" as const,
+      },
+    ]) {
+      expect(() => classifyChange(current, candidate)).toThrow("unsupported-link-update");
+    }
+  });
+
+  // Wrong behaviour caught: a generated rule without the matcher's negative pairing, or a
+  // binding that names the wrong fixture list.
+  test("generates one work rule with fixed key order and names its fixture binding", () => {
+    const document = parseRuleText(source);
+    const shared = linkChange(document, "SHARED-PATH-90", proposeRule(engineLink, 2));
+    expect(shared.change).toBe("new");
+    expect(shared.edit.action).toBe("add");
+    expect(JSON.stringify(shared.edit.rule)).toBe(
+      JSON.stringify({
+        id: "SHARED-PATH-90",
+        kind: "url-prefix",
+        destinationRole: "work-profile",
+        host: "engine.example.invalid",
+        pathPrefix: "/tenant-engine/items",
+        negativeFixtureId: "NEG-SHARED-90",
+      }),
+    );
+    expect(shared.fixtureBinding).toEqual({
+      positive: { list: "positives", expectedRuleId: "SHARED-PATH-90" },
+      negative: {
+        list: "negatives",
+        fixtureId: "NEG-SHARED-90",
+        positiveRuleId: "SHARED-PATH-90",
+        expectedRuleId: "FALLBACK-01",
+      },
+    });
+    const work = linkChange(document, "WORK-PATH-90", proposeRule(engineLink));
+    expect("negativeFixtureId" in work.edit.rule).toBe(false);
+    expect(work.fixtureBinding.negative).toEqual({
+      list: "workNegatives",
+      positiveRuleId: "WORK-PATH-90",
+      expectedRuleId: "FALLBACK-01",
+    });
+    expect(() => linkChange(document, "SHARED-PATH-08", proposeRule(engineLink), "add")).toThrow(
+      "duplicate-id",
+    );
+    expect(() => linkChange(document, "SHARED-PATH-90", proposeRule(engineLink), "update")).toThrow(
+      "rule-not-found",
+    );
+    // Independent oracle: the approved shared IDs end at 08.
+    expect(suggestedRuleId(document)).toBe("SHARED-PATH-09");
+  });
+
+  // Wrong behaviour caught: a refusal that names no fixture list, so Nathan cannot find the
+  // entry to change, or one that prints a fixture value.
+  test("fixture refusals name the list and entry without its value", () => {
+    const revision = sourceRevision(source);
+    const plan = linkChange(parseRuleText(source), "SHARED-PATH-90", proposeRule(engineLink, 2));
+    const positive = { expectedRuleId: "SHARED-PATH-90", url: `${engineLink}?view=1` };
+    const refusal = (run: () => unknown) => {
+      try {
+        run();
+      } catch (error) {
+        return error;
+      }
+      throw new Error("expected refusal");
+    };
+    expect(refusal(() => checkRuleEdit(source, revision, plan.edit, inventory))).toMatchObject({
+      code: "positive-fixture-inventory",
+      path: "$.positives",
+    });
+    const positiveOnly = { ...inventory, positives: [...inventory.positives, positive] };
+    expect(refusal(() => checkRuleEdit(source, revision, plan.edit, positiveOnly))).toMatchObject({
+      code: "negative-fixture-inventory",
+      path: "$.negatives",
+    });
+    const work = linkChange(parseRuleText(source), "WORK-PATH-90", proposeRule(engineLink, 2));
+    const workPositive = { ...positive, expectedRuleId: "WORK-PATH-90" };
+    const workOnly = { ...inventory, positives: [...inventory.positives, workPositive] };
+    expect(refusal(() => checkRuleEdit(source, revision, work.edit, workOnly))).toMatchObject({
+      code: "negative-fixture-inventory",
+      path: "$.workNegatives",
+    });
+    const stale = { ...positive, url: "https://engine.example.invalid/tenant-engine/other" };
+    const staleInventory = {
+      ...inventory,
+      positives: [...inventory.positives, stale],
+      negatives: [
+        ...inventory.negatives,
+        {
+          expectedRuleId: "FALLBACK-01",
+          fixtureId: "NEG-SHARED-90",
+          positiveRuleId: "SHARED-PATH-90",
+          url: "https://engine.example.invalid/tenant-engine/itemsx",
+        },
+      ],
+    };
+    const error = refusal(() => checkRuleEdit(source, revision, plan.edit, staleInventory));
+    expect(error).toMatchObject({
+      code: "positive-fixture-regression",
+      path: `$.positives[${inventory.positives.length}]`,
+    });
+    expect(String(error)).not.toContain("engine.example.invalid");
+  });
+
+  // Wrong behaviour caught: the CLI's own boundary suggestion admitted as independent evidence.
+  test("a negative equal to the generated rule's boundary suggestion is not independent", () => {
+    const revision = sourceRevision(source);
+    const plan = linkChange(parseRuleText(source), "SHARED-PATH-90", proposeRule(engineLink, 2));
+    const withNegative = (url: string) => ({
+      ...inventory,
+      positives: [...inventory.positives, { expectedRuleId: "SHARED-PATH-90", url: engineLink }],
+      negatives: [
+        ...inventory.negatives,
+        {
+          expectedRuleId: "FALLBACK-01",
+          fixtureId: "NEG-SHARED-90",
+          positiveRuleId: "SHARED-PATH-90",
+          url,
+        },
+      ],
+    });
+    // A copied suggestion with a changed scheme, trailing slash, and query is still a copy.
+    const copied = withNegative(
+      "http://engine.example.invalid/tenant-engine/items-personal-neighbour/?from=cli",
+    );
+    expect(() => checkRuleEdit(source, revision, plan.edit, copied)).toThrow(
+      "negative-fixture-not-independent",
+    );
+    const authored = withNegative("https://engine.example.invalid/tenant-engine/archive");
+    const checked = checkRuleEdit(source, revision, plan.edit, authored);
+    // A reviewed request carries no CLI suggestion, so only a link-generated rule is judged.
+    const { boundaryExample: _, ...request } = plan.edit;
+    expect(checkRuleEdit(source, revision, request, copied).revision).toBe(
+      draftRuleEdit(source, revision, request).revision,
+    );
+
+    // One candidate hash from propose, check, and the reviewed write.
+    expect(draftRuleEdit(source, revision, plan.edit).revision).toBe(checked.revision);
+    const written = applyRuleEdit(
+      source,
+      revision,
+      { ...plan.edit, reviewedScope: true },
+      authored,
+    );
+    expect(written.revision).toBe(checked.revision);
+    expect(sourceRevision(written.text)).toBe(checked.revision);
   });
 });
