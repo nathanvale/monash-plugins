@@ -37,7 +37,17 @@ describe("manifest surface", () => {
     expect(manifest.access).toBeUndefined();
     expect(manifest.tools).toBeUndefined();
     expect(manifest.ai).toBeUndefined();
-    expect(Object.keys(manifest.scripts).sort()).toEqual(["build", "check", "lint", "test", "typecheck"]);
+    expect(Object.keys(manifest.scripts).sort()).toEqual([
+      "build",
+      "check",
+      "lint",
+      "lint:manifest",
+      "test",
+      "typecheck",
+    ]);
+    // `ray lint` sends the manifest author to raycast.com, so the routine check never runs it.
+    expect(manifest.scripts.check).not.toContain("lint:manifest");
+    expect(manifest.scripts.lint).not.toContain("ray ");
     expect(JSON.stringify(manifest.scripts)).not.toMatch(/develop|publish/);
     // Without -o, `ray build` writes into ~/.config/raycast/extensions, which the live app reads.
     expect(manifest.scripts.build).toBe("ray build -e dist -o dist");

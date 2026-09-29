@@ -4,9 +4,9 @@
   "title": "Finicky Link Check",
   "description": "Private, never-published prototype. Checks one copied link against the Finicky rule CLI and shows a redacted diagnosis.",
   "icon": "extension-icon.png",
-  "author": "nathanvale",
+  "author": "nathan_vale",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "platforms": ["macOS"],
   "categories": ["Developer Tools"],
   "commands": [
@@ -47,7 +47,8 @@
   },
   "scripts": {
     "build": "ray build -e dist -o dist",
-    "lint": "ray lint",
+    "lint": "eslint src tests && prettier --check src tests",
+    "lint:manifest": "ray lint",
     "test": "bun test tests",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
     "check": "bun run typecheck && bun run lint && bun run test && bun run build"

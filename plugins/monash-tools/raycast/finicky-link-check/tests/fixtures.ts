@@ -1,4 +1,4 @@
-// Synthetic envelopes shaped like the t-0014 link CLI's Contract Core 2.0 output. They are the
+// Synthetic envelopes shaped like the merged link CLI's Contract Core 2.0 output. They are the
 // single owner of test data for this extension; the controller tests and the fake CLI import them.
 // Every private-looking value is a canary under the reserved `.invalid` TLD.
 
@@ -77,13 +77,18 @@ export function successEnvelope(command: string, data: Data): string {
   });
 }
 
-export function refusalEnvelope(command: string, causeCode: unknown, exitCode: number): string {
+export function refusalEnvelope(
+  command: string,
+  causeCode: unknown,
+  exitCode: number,
+  outcome: "refused" | "failed" = "refused",
+): string {
   return envelope(command, {
-    outcome: "refused",
+    outcome,
     effectClass: "inspect",
     transactionState: "unchanged",
     causeCode,
-    failureClass: exitCode === 2 ? "usage" : "domain",
+    failureClass: exitCode === 1 ? "internal" : exitCode === 2 ? "usage" : "domain",
     exitCode,
     data: null,
     retryable: false,

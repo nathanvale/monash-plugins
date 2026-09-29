@@ -1,7 +1,15 @@
 import { Action, ActionPanel, Clipboard, Detail, getPreferenceValues, Icon, Keyboard } from "@raycast/api";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createCliRunner } from "./cli-runner";
-import { checkCopiedLink, discardLink, type Handle, loadingView, rediagnoseLink, type ViewModel } from "./link-check";
+import {
+  checkCopiedLink,
+  discardLink,
+  failedView,
+  type Handle,
+  loadingView,
+  rediagnoseLink,
+  type ViewModel,
+} from "./link-check";
 
 type Preferences = Readonly<{ bunPath: string; packageDir: string }>;
 
@@ -44,20 +52,29 @@ export default function Command() {
     // The clipboard is read once per launch; later steps use the opaque handle.
     if (started.current) return;
     started.current = true;
-    void checkCopiedLink({ readClipboard: () => Clipboard.readText(), run: run() }).then((next) => {
-      setView(next);
-      setBusy(false);
-    });
+    // The journey settles to a view itself; the catch also covers a throw before it starts,
+    // such as a preference read.
+    void Promise.resolve()
+      .then(() => checkCopiedLink({ readClipboard: () => Clipboard.readText(), run: run() }))
+      .catch(() => failedView(null))
+      .then((next) => {
+        setView(next);
+        setBusy(false);
+      });
   }, []);
 
   const onStep = useMemo(
     () => (step: (handle: Handle) => Promise<ViewModel>) => {
       if (view.handle === null) return;
       setBusy(true);
-      void step(view.handle).then((next) => {
-        setView(next);
-        setBusy(false);
-      });
+      const handle = view.handle;
+      void Promise.resolve(handle)
+        .then(step)
+        .catch(() => failedView(handle))
+        .then((next) => {
+          setView(next);
+          setBusy(false);
+        });
     },
     [view.handle],
   );

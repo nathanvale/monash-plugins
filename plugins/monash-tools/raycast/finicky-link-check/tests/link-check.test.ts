@@ -11,6 +11,8 @@ import {
 } from "../src/link-check";
 import { CANARIES, diagnosisData, HANDLE, refusalEnvelope, SYNTHETIC_LINK, successEnvelope } from "./fixtures";
 
+const OTHER_HANDLE = "9c8d7e6f-5a4b-4c3d-9e2f-1a0b9c8d7e6f";
+
 // Independent oracle: the three argv shapes t-0014's `link --help` documents, restated here on
 // purpose so a change to the extension's command table has to change this test too.
 const CAPTURE_ARGS = ["--silent", "run", "link", "--", "capture", "--url", "-", "--expect", "work-profile", "--json"];
@@ -112,6 +114,36 @@ describe("Check Copied Link journey", () => {
     expect(view.title).toBe("Unrecognized finding");
   });
 
+  test("never renders a private value placed in a reject reason", async () => {
+    const leaky = diagnosisData(
+      { finding: "source-rejects-link" },
+      { outcome: "reject", reason: SYNTHETIC_LINK, destinationRole: undefined, matchedRuleId: undefined },
+    );
+    const cli = recorder(() => exited(successEnvelope("capture", leaky)));
+    const view = await checkCopiedLink({ readClipboard: clipboard(SYNTHETIC_LINK).readClipboard, run: cli.run });
+
+    expect(view.status).toBe("diagnosis");
+    expect(row(view, "Source outcome")).toBe("reject (unrecognized)");
+    expectRedacted(view);
+  });
+
+  test("renders a known reject reason", async () => {
+    const reject = diagnosisData({ finding: "source-rejects-link" }, { outcome: "reject", reason: "recursion" });
+    const cli = recorder(() => exited(successEnvelope("capture", reject)));
+    const view = await checkCopiedLink({ readClipboard: clipboard(SYNTHETIC_LINK).readClipboard, run: cli.run });
+    expect(row(view, "Source outcome")).toBe("reject (recursion)");
+  });
+
+  // A pattern-shaped expiry that is not a real instant must not reach the date formatter.
+  for (const expiresAt of ["2026-13-45T99:99:99Z", "2026-02-30T10:00:00Z"]) {
+    test(`shows an impossible expiry ${expiresAt} as unrecognized`, async () => {
+      const cli = recorder(() => exited(successEnvelope("capture", diagnosisData({ expiresAt }))));
+      const view = await checkCopiedLink({ readClipboard: clipboard(SYNTHETIC_LINK).readClipboard, run: cli.run });
+      expect(view.status).toBe("diagnosis");
+      expect(row(view, "Record expires")).toBe("unrecognized");
+    });
+  }
+
   test("gives every documented finding its own title", async () => {
     // Independent oracle: the eight finding codes t-0014's report lists.
     const codes = [
@@ -205,6 +237,26 @@ describe("handle steps", () => {
     expect(view.title).toBe("Link was already gone");
     expect(row(view, "Record")).toBe("absent");
   });
+
+  // A success envelope is believed only when it answers for the handle that was asked about and
+  // names a known discard state; otherwise the view claims nothing and keeps the handle to retry.
+  const untrusted: ReadonlyArray<readonly [string, "diagnose" | "discard", Record<string, unknown>]> = [
+    ["a discard with an unknown state", "discard", { handle: HANDLE, state: "deleted-maybe" }],
+    ["a discard whose state leaks the link", "discard", { handle: HANDLE, state: SYNTHETIC_LINK }],
+    ["a discard for another handle", "discard", { handle: OTHER_HANDLE, state: "discarded" }],
+    ["a diagnosis for another handle", "diagnose", diagnosisData({ handle: OTHER_HANDLE })],
+  ];
+  for (const [name, command, data] of untrusted) {
+    test(`does not trust ${name}`, async () => {
+      const cli = recorder(() => exited(successEnvelope(command, data)));
+      const step = command === "discard" ? discardLink : rediagnoseLink;
+      const view = await step(cli.run, HANDLE as Handle);
+      expect(view.status).toBe("error");
+      expect(row(view, "Error")).toBe("cli-unreadable");
+      expect(view.handle).toBe(HANDLE as Handle);
+      expectRedacted(view);
+    });
+  }
 });
 
 describe("error handling", () => {
@@ -245,28 +297,70 @@ describe("error handling", () => {
     expectRedacted(view);
   });
 
-  const refusals: ReadonlyArray<readonly [unknown, number, string, string]> = [
-    ["not-a-single-link", 2, "not-a-single-link", "Copy the link again, then run Check Copied Link again."],
-    ["link-expired", 3, "link-expired", "Copy the link again, then run Check Copied Link again."],
-    ["source-changed", 3, "source-changed", "The rule source changed during diagnosis. Run the check again."],
+  test("a throw while building the view still yields a view", async () => {
+    // An outcome whose fields throw on read stands in for any unforeseen fault after the run.
+    const hostile = {
+      get kind(): never {
+        throw new Error(SYNTHETIC_LINK);
+      },
+    } as unknown as RunOutcome;
+    const first = await checkCopiedLink({
+      readClipboard: clipboard(SYNTHETIC_LINK).readClipboard,
+      run: async () => hostile,
+    });
+    const again = await rediagnoseLink(async () => hostile, HANDLE as Handle);
+    expect(row(first, "Error")).toBe("extension-failed");
+    expect(row(again, "Error")).toBe("extension-failed");
+    expect(again.handle).toBe(HANDLE as Handle);
+    expectRedacted(first);
+  });
+
+  // Independent oracle: next actions restated from the merged link CLI's repair table, so each
+  // says what the CLI already did (for example, deleted a record) rather than guessing.
+  const refusals: ReadonlyArray<readonly [unknown, number, string, RegExp]> = [
+    ["not-a-single-link", 2, "not-a-single-link", /^Nothing was stored\. Copy the link again/],
+    ["invalid-usage", 2, "invalid-usage", /disagree on the command shape, so copying again will not help/],
+    ["link-expired", 3, "link-expired", /expired and the CLI deleted its record\. Copy the link again/],
+    ["unsafe-link-record", 3, "unsafe-link-record", /the CLI deleted it unread\. Copy the link again/],
     [
-      SYNTHETIC_LINK,
-      1,
-      "unrecognized",
-      "Continue in your own terminal with the Finicky rules skill. Inspect the refusal there.",
+      "query-dependent-decision",
+      3,
+      "query-dependent-decision",
+      /^Nothing was stored\. The rule matcher .* a recapture repeats this refusal\. .* Report it/,
     ],
+    ["too-many-links", 3, "too-many-links", /List live handles and discard finished ones/],
+    ["source-changed", 3, "source-changed", /^The rule source changed during diagnosis\. Run the check again\.$/],
+    // A well-formed code the extension does not know is not rendered: only known codes are.
+    ["future-cause-code", 3, "unrecognized", /Inspect the refusal there\.$/],
+    [SYNTHETIC_LINK, 3, "unrecognized", /Inspect the refusal there\.$/],
   ];
   for (const [cause, exitCode, shown, next] of refusals) {
-    test(`shows refusal ${shown} with an extension-owned next action`, async () => {
+    test(`shows refusal ${shown === "unrecognized" ? String(cause).slice(0, 20) : shown} with an extension-owned next action`, async () => {
       const cli = recorder(() => exited(refusalEnvelope("capture", cause, exitCode), exitCode));
       const view = await checkCopiedLink({ readClipboard: clipboard(SYNTHETIC_LINK).readClipboard, run: cli.run });
       expect(view.status).toBe("refused");
       expect(row(view, "Cause")).toBe(shown);
       expect(row(view, "Exit code")).toBe(String(exitCode));
-      expect(view.nextAction).toBe(next);
+      expect(view.nextAction).toMatch(next);
       expectRedacted(view);
     });
   }
+
+  test("shows a failed (internal) envelope as a refusal with a terminal next action", async () => {
+    const cli = recorder(() => exited(refusalEnvelope("capture", "internal-error", 1, "failed"), 1));
+    const view = await checkCopiedLink({ readClipboard: clipboard(SYNTHETIC_LINK).readClipboard, run: cli.run });
+    expect(view.status).toBe("refused");
+    expect(row(view, "Cause")).toBe("internal-error");
+    expect(row(view, "Exit code")).toBe("1");
+    expect(view.nextAction).toMatch(/failed internally/);
+  });
+
+  test("a refusal that ends the handle drops it, so no handle action is offered", async () => {
+    const cli = recorder(() => exited(refusalEnvelope("diagnose", "link-missing", 3), 3));
+    const view = await rediagnoseLink(cli.run, HANDLE as Handle);
+    expect(view.status).toBe("refused");
+    expect(view.handle).toBeNull();
+  });
 
   test("a refused diagnose keeps the handle so the link can still be discarded", async () => {
     const cli = recorder(() => exited(refusalEnvelope("diagnose", "source-changed", 3), 3));

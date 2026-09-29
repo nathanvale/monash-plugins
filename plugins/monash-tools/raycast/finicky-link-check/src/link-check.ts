@@ -1,8 +1,9 @@
 // Pure core of Check Copied Link. It has no Raycast import, so tests drive it directly.
 //
 // Redaction rule: the view model is built by allowlisting values, not keys. Every rendered value
-// is either a known enum member, a value matching a narrow pattern (handle, rule ID, revision),
-// or a sentence owned by this file. CLI free text (nextAction, repairAction) is never rendered.
+// is either a known enum member (including the refusal cause code), a value matching a narrow
+// pattern (handle, rule ID, revision, expiry), or a sentence owned by this file. CLI free text
+// (nextAction, repairAction) is never rendered.
 
 const EXPECTED_ROLE = "work-profile";
 const MAX_LINK_BYTES = 65_536;
@@ -12,7 +13,6 @@ export type Handle = string & { readonly __handle: true };
 const handlePattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const ruleIdPattern = /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/;
 const revisionPattern = /^[a-f0-9]{64}$/;
-const codePattern = /^[a-z][a-z0-9-]{0,63}$/;
 const isoPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 
 // --- Clipboard ---------------------------------------------------------------------------------
@@ -132,13 +132,21 @@ type Diagnosis = Readonly<{
 
 export type CliResult = Readonly<
   | { kind: "diagnosis"; diagnosis: Diagnosis }
-  | { kind: "discarded"; state: "discarded" | "absent" | "unrecognized" }
-  | { kind: "refused"; causeCode: string | null; exitCode: number }
+  | { kind: "discarded"; handle: Handle; state: "discarded" | "absent" }
+  | { kind: "refused"; causeCode: CauseCode | "unrecognized"; exitCode: number }
   | { kind: "unreadable" }
 >;
 
 function asHandle(value: unknown): Handle | null {
   return matching(value, handlePattern) as Handle | null;
+}
+
+// A pattern match alone would let an impossible date such as month 13 reach the formatter and throw.
+function expiry(value: unknown): string | null {
+  const iso = matching(value, isoPattern);
+  if (iso === null) return null;
+  const time = Date.parse(iso);
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 19) === iso.slice(0, 19) ? iso : null;
 }
 
 function flag(value: unknown): boolean | null {
@@ -153,7 +161,7 @@ function diagnosisFrom(data: Json): Diagnosis | null {
   return {
     handle,
     expected: member(data.expected, roles),
-    expiresAt: matching(data.expiresAt, isoPattern),
+    expiresAt: expiry(data.expiresAt),
     queryOrFragmentDropped: flag(data.queryOrFragmentDropped),
     sourceState: member(source.state, ["evaluated", "invalid"]),
     revision: matching(source.revision, revisionPattern),
@@ -179,9 +187,10 @@ function diagnosisFrom(data: Json): Diagnosis | null {
 function successResult(command: LinkCommand, data: Json | null): CliResult {
   if (data === null) return { kind: "unreadable" };
   if (command === "discard") {
-    return asHandle(data.handle) === null
-      ? { kind: "unreadable" }
-      : { kind: "discarded", state: member(data.state, ["discarded", "absent"]) };
+    const handle = asHandle(data.handle);
+    const state = member(data.state, ["discarded", "absent"]);
+    // An unknown state is not evidence that anything was deleted.
+    return handle === null || state === "unrecognized" ? { kind: "unreadable" } : { kind: "discarded", handle, state };
   }
   const diagnosis = diagnosisFrom(data);
   return diagnosis === null ? { kind: "unreadable" } : { kind: "diagnosis", diagnosis };
@@ -199,7 +208,7 @@ export function parseEnvelope(command: LinkCommand, stdout: string): CliResult {
   if (result.outcome === "success") return successResult(command, record(result.data));
   if (result.outcome === "refused" || result.outcome === "failed") {
     const exitCode = typeof result.exitCode === "number" ? result.exitCode : -1;
-    return { kind: "refused", causeCode: matching(result.causeCode, codePattern), exitCode };
+    return { kind: "refused", causeCode: member(result.causeCode, causeCodes), exitCode };
   }
   return { kind: "unreadable" };
 }
@@ -349,33 +358,83 @@ function emptyView(code: ClipboardRefusal): ViewModel {
   };
 }
 
-const refusalNext: Readonly<Record<string, string>> = {
-  "too-many-links": `Too many captured links are live. ${terminal} Discard finished handles or wait for expiry.`,
-  "unsafe-state-dir": `The link state folder is not owner-only. ${terminal} Repair its permissions there.`,
-  "unsafe-link-record": `A link record is not owner-only. ${terminal} Repair its permissions there.`,
-  "source-changed": "The rule source changed during diagnosis. Run the check again.",
-  "source-missing": `The rule source is missing. ${terminal}`,
-};
+const recapture = "Copy the link again, then run Check Copied Link again.";
+const drift = `The extension and the link CLI disagree on the command shape, so copying again will not help. ${terminal} Compare the extension with \`link --help\` there.`;
+const recopy = `Nothing was stored. ${recapture}`;
 
-function refusalView(causeCode: string | null, exitCode: number, handle: Handle | null): ViewModel {
-  const recopy = "Copy the link again, then run Check Copied Link again.";
-  const next =
-    (causeCode === null ? undefined : refusalNext[causeCode]) ??
-    (exitCode === 2 || exitCode === 3 ? recopy : `${terminal} Inspect the refusal there.`);
+// Every cause code the link CLI's refusal table names, with this extension's next action. A code
+// outside this table renders as `unrecognized`. `handleDead` marks refusals after which the CLI no
+// longer holds a record for the handle, so the view drops it and offers no handle action.
+const refusals = {
+  "invalid-usage": { next: drift, handleDead: false },
+  "invalid-handle": { next: drift, handleDead: true },
+  "invalid-expectation": { next: drift, handleDead: false },
+  "invalid-state-dir": { next: drift, handleDead: false },
+  "invalid-path": { next: drift, handleDead: false },
+  "empty-link": { next: recopy, handleDead: false },
+  "not-a-single-link": { next: recopy, handleDead: false },
+  "malformed-link": { next: recopy, handleDead: false },
+  "link-too-large": { next: recopy, handleDead: false },
+  "unsupported-scheme": { next: "Nothing was stored. Finicky routes only http and https links.", handleDead: false },
+  "embedded-credentials": {
+    next: "Nothing was stored. Copy the link without its user name or password part, then run the check again.",
+    handleDead: false,
+  },
+  "link-missing": { next: `This handle was discarded or never existed. ${recapture}`, handleDead: true },
+  "link-expired": { next: `The handle expired and the CLI deleted its record. ${recapture}`, handleDead: true },
+  "link-corrupt": { next: `The CLI deleted an unreadable record. ${recapture}`, handleDead: true },
+  "unsafe-link-record": {
+    next: `The record was not owner-only, so the CLI deleted it unread. ${recapture}`,
+    handleDead: true,
+  },
+  "too-many-links": {
+    next: `Too many captured links are live. ${terminal} List live handles and discard finished ones, then run the check again.`,
+    handleDead: false,
+  },
+  "unsafe-state-dir": {
+    next: `The link state folder is not owner-only. ${terminal} Restrict it to the owner (mode 700), then run the check again.`,
+    handleDead: false,
+  },
+  "source-missing": {
+    next: `The rule source is missing. ${terminal} Restore it, then run the check again.`,
+    handleDead: false,
+  },
+  "source-changed": { next: "The rule source changed during diagnosis. Run the check again.", handleDead: false },
+  "query-dependent-decision": {
+    next: `Nothing was stored. The rule matcher now reads the link's query or fragment, so a recapture repeats this refusal. ${terminal} Report it there before checking again.`,
+    handleDead: false,
+  },
+  "internal-error": {
+    next: `The link CLI failed internally. ${terminal} Run the link check there and report a repeat failure.`,
+    handleDead: false,
+  },
+} as const satisfies Readonly<Record<string, Readonly<{ next: string; handleDead: boolean }>>>;
+
+export type CauseCode = keyof typeof refusals;
+export const causeCodes = Object.keys(refusals) as readonly CauseCode[];
+
+function refusalView(causeCode: CauseCode | "unrecognized", exitCode: number, handle: Handle | null): ViewModel {
+  const known = causeCode === "unrecognized" ? null : refusals[causeCode];
   return {
     status: "refused",
     title: "The link CLI refused",
     message: "The Finicky link CLI refused this step.",
-    nextAction: next,
+    nextAction: known?.next ?? `${terminal} Inspect the refusal there.`,
     rows: [
-      { label: "Cause", value: causeCode ?? "unrecognized" },
+      { label: "Cause", value: causeCode },
       { label: "Exit code", value: String(exitCode) },
     ],
-    handle,
+    handle: known?.handleDead ? null : handle,
   };
 }
 
-type ErrorCode = "clipboard-unreadable" | "cli-unreadable" | "cli-timed-out" | "cli-unavailable" | "settings-invalid";
+type ErrorCode =
+  | "clipboard-unreadable"
+  | "cli-unreadable"
+  | "cli-timed-out"
+  | "cli-unavailable"
+  | "settings-invalid"
+  | "extension-failed";
 
 const errorText: Readonly<Record<ErrorCode, Readonly<{ message: string; nextAction: string }>>> = {
   "clipboard-unreadable": {
@@ -398,6 +457,10 @@ const errorText: Readonly<Record<ErrorCode, Readonly<{ message: string; nextActi
     message: "The extension preferences are not absolute paths.",
     nextAction: "Set absolute paths for the Bun Executable and monash-tools Package Folder preferences.",
   },
+  "extension-failed": {
+    message: "This extension failed while preparing the view.",
+    nextAction: `${terminal} Run the link check there.`,
+  },
 };
 
 function errorView(code: ErrorCode, handle: Handle | null): ViewModel {
@@ -411,11 +474,14 @@ function errorView(code: ErrorCode, handle: Handle | null): ViewModel {
   };
 }
 
-function discardedView(state: string): ViewModel {
+function discardedView(state: "discarded" | "absent"): ViewModel {
   return {
     status: "discarded",
     title: state === "absent" ? "Link was already gone" : "Link discarded",
-    message: "The captured link record is deleted.",
+    message:
+      state === "absent"
+        ? "The CLI held no record for this handle; it had expired or was already discarded."
+        : "The CLI deleted the captured link record.",
     nextAction: "Copy the link again if you still need it.",
     rows: [{ label: "Record", value: state }],
     handle: null,
@@ -438,9 +504,12 @@ async function runToView(run: LinkCliRunner, call: CliCall, handle: Handle | nul
   }
   if (outcome.kind !== "exited") return errorView(outcomeError(outcome), handle);
   const result = parseEnvelope(call.command, outcome.stdout);
-  // A success envelope counts only with a zero exit; anything else is unexplained output.
-  const succeeded = result.kind === "diagnosis" || result.kind === "discarded";
-  if (succeeded && outcome.exitCode !== 0) return errorView("cli-unreadable", handle);
+  // A success envelope counts only with a zero exit and, for a handle step, the requested handle;
+  // anything else is unexplained output.
+  if (result.kind === "diagnosis" || result.kind === "discarded") {
+    const answered = result.kind === "diagnosis" ? result.diagnosis.handle : result.handle;
+    if (outcome.exitCode !== 0 || (handle !== null && answered !== handle)) return errorView("cli-unreadable", handle);
+  }
   if (result.kind === "diagnosis") return diagnosisView(result.diagnosis);
   if (result.kind === "discarded") return discardedView(result.state);
   if (result.kind === "refused") return refusalView(result.causeCode, outcome.exitCode, handle);
@@ -451,23 +520,39 @@ async function runToView(run: LinkCliRunner, call: CliCall, handle: Handle | nul
 
 export type CheckDeps = Readonly<{ readClipboard: () => Promise<string | undefined>; run: LinkCliRunner }>;
 
-// Reads the clipboard exactly once. Never rejects, so Raycast never sees an unhandled error.
-export async function checkCopiedLink(deps: CheckDeps): Promise<ViewModel> {
-  let text: string | undefined;
+// The fallback for a step that throws anywhere. The component also uses it for a rejected promise.
+export function failedView(handle: Handle | null): ViewModel {
+  return errorView("extension-failed", handle);
+}
+
+// Every journey entry point settles to a view, so Raycast never sees an unhandled rejection.
+async function settled(step: () => Promise<ViewModel>, handle: Handle | null): Promise<ViewModel> {
   try {
-    text = await deps.readClipboard();
+    return await step();
   } catch {
-    return errorView("clipboard-unreadable", null);
+    return failedView(handle);
   }
-  const check = checkClipboardText(text);
-  if (check.kind === "refused") return emptyView(check.code);
-  return runToView(deps.run, captureCall(check.text), null);
+}
+
+// Reads the clipboard exactly once.
+export function checkCopiedLink(deps: CheckDeps): Promise<ViewModel> {
+  return settled(async () => {
+    let text: string | undefined;
+    try {
+      text = await deps.readClipboard();
+    } catch {
+      return errorView("clipboard-unreadable", null);
+    }
+    const check = checkClipboardText(text);
+    if (check.kind === "refused") return emptyView(check.code);
+    return runToView(deps.run, captureCall(check.text), null);
+  }, null);
 }
 
 export function rediagnoseLink(run: LinkCliRunner, handle: Handle): Promise<ViewModel> {
-  return runToView(run, handleCall("diagnose", handle), handle);
+  return settled(() => runToView(run, handleCall("diagnose", handle), handle), handle);
 }
 
 export function discardLink(run: LinkCliRunner, handle: Handle): Promise<ViewModel> {
-  return runToView(run, handleCall("discard", handle), handle);
+  return settled(() => runToView(run, handleCall("discard", handle), handle), handle);
 }

@@ -14,9 +14,11 @@ One view command, **Check Copied Link**:
 2. Runs `bun --silent run link -- capture --url - --expect work-profile --json` in the configured
    `monash-tools` folder. The link goes on stdin only. There is no shell, stderr is discarded, and
    nothing is logged or stored.
-3. Shows a redacted diagnosis in which every value is allowlisted by value: the source, installed,
-   reload and visible states, the finding, and a next action that this extension owns. The CLI's
-   free text is never rendered.
+3. Shows a redacted diagnosis. Each rendered value is a known enum member, a value matching a
+   narrow pattern (handle, rule ID, revision, a real expiry instant), or a sentence this
+   extension owns. That covers the source, installed, reload and visible states, the finding, and
+   on refusal the cause code, which must be one of the CLI's known codes. Anything else shows as
+   `unrecognized`. The CLI's free text is never rendered.
 4. Actions: **Copy Handle** (concealed from clipboard history), **Diagnose Again** (`⌘R`, uses
    the handle) and **Discard Link** (`⌃X`, `link discard HANDLE`).
 
@@ -33,12 +35,22 @@ cache or AI tools. `tests/surface-guard.test.ts` pins that surface.
 ## Checks
 
 ```sh
-bun install --frozen-lockfile
-bun run check   # typecheck, ray lint, bun tests, ray build -e dist -o dist
+bun install --frozen-lockfile                  # here, and once in plugins/monash-tools
+bun run check   # typecheck, ESLint and Prettier, bun tests, ray build -e dist -o dist
 ```
 
 Keep `-o dist` on every build. Without it, `ray build` writes into
-`~/.config/raycast/extensions`, which the live app reads.
+`~/.config/raycast/extensions`, which the live app reads. Running the build with `HOME` set to a
+scratch folder also proves that.
+
+`bun run lint:manifest` runs `ray lint`, which adds manifest validation but sends the manifest
+`author` to raycast.com. It is kept out of `check` so routine checks stay offline. Nathan chose
+`author: "nathan_vale"` (his Raycast username) and `license: "MIT"`, the only value Raycast's
+manifest schema accepts; the extension stays private and unpublished.
+
+`tests/cli-contract.test.ts` runs against the merged link CLI in this checkout. It needs
+`plugins/monash-tools/node_modules`, and it uses synthetic `.invalid` links, a hand-written rule
+source, and temporary state, target and `HOME` folders.
 
 ## Seam with the link CLI
 
@@ -50,5 +62,15 @@ envelope, and these `data` fields:
 - `installed.{targetState,bytesMatchCheckoutBuild}`
 - `finickyReload`, `visibleRoute` and `finding`
 - on refusal, `causeCode` and `exitCode`
+- on discard, `handle` and `state`
 
-An unknown finding or cause renders as `unrecognized` with a generic next action.
+A success envelope counts only with exit code 0 and, for Diagnose Again and Discard Link, the
+handle that was asked about; a discard must also name `discarded` or `absent`. An unknown finding
+or cause renders as `unrecognized` with a generic next action. A refusal after which the CLI holds
+no record (for example `link-missing` or `unsafe-link-record`) drops the handle, so no handle
+action is offered.
+
+`tests/cli-contract.test.ts` pins the seam: every extension call must fit a usage line from
+`link --help`, the extension must know every cause code in the CLI's repair table, every finding,
+and every matcher reject reason, and the production runner must render capture, diagnose, discard
+and a dead handle from the real CLI without any link text.
