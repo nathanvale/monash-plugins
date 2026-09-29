@@ -25,6 +25,7 @@ import { createRouteDecider, type RouteDecider, type RouteDecision } from "./mat
 import { RECURSION_BUNDLE_IDS } from "./routing-settings.ts";
 import { parseRuleText, RuleDocumentError } from "./rule-document.ts";
 import { sourceRevision } from "./rule-management.ts";
+import { toolsHome } from "./tools-home.ts";
 
 const commands = ["capture", "diagnose", "list", "discard"] as const;
 type Command = (typeof commands)[number];
@@ -38,6 +39,8 @@ const help = `Usage (agents add --json; no link command prints the link itself):
   bun run link -- --help
 Test and review overrides: --state-dir ABSOLUTE_DIR (all commands), and for capture and
 diagnose --rules-file ABSOLUTE_PATH/rules.v1.json and --target ABSOLUTE_PATH/.finicky.js.
+MONASH_TOOLS_HOME=ABSOLUTE_DIR (yours, mode 700) replaces ~ in the default link state, install
+state and Finicky target; flags still win. JSON data reports defaultsSource: home or override.
 
 Capture reads one http(s) link from stdin, keeps only its origin and path in an owner-only
 record, and returns an opaque HANDLE with a diagnosis. Later steps use the HANDLE, so a changed
@@ -409,6 +412,7 @@ const usageCodes = new Set([
   "unsupported-scheme",
   "embedded-credentials",
   "link-too-large",
+  "unsafe-tools-home",
 ]);
 
 const recopy = "Nothing was stored. Copy exactly one http(s) link and capture again.";
@@ -418,6 +422,8 @@ const repairs: Readonly<Record<string, string>> = {
   "invalid-handle": "Use the handle that capture returned.",
   "invalid-expectation": "Pass --expect work-profile or --expect personal-profile.",
   "invalid-state-dir": "Pass an absolute --state-dir.",
+  "unsafe-tools-home":
+    "Set MONASH_TOOLS_HOME to an absolute directory you own with mode 700, or unset it; nothing was read or written.",
   "invalid-path":
     "Pass an absolute --rules-file named rules.v1.json and --target named .finicky.js.",
   "empty-link": recopy,
@@ -484,7 +490,9 @@ async function main(args: readonly string[]): Promise<number> {
       return 0;
     }
     const parsed = parseCommand(args);
-    emit(parsed, await run(parsed, effects), effects);
+    // Resolved before any read or write, so an unsafe override refuses first.
+    const { defaultsSource } = toolsHome((code) => new LinkError(code));
+    emit(parsed, { ...(await run(parsed, effects)), defaultsSource }, effects);
     return 0;
   } catch (error) {
     return refuse(named, args.includes("--json"), error, effects);

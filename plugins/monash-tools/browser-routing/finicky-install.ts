@@ -11,6 +11,7 @@ import {
   validId,
   verifyInstall,
 } from "./finicky-installation.ts";
+import { toolsHome } from "./tools-home.ts";
 
 const commands = ["apply", "build", "preview", "recover", "resolve", "rollback", "verify"] as const;
 type Command = (typeof commands)[number];
@@ -24,6 +25,8 @@ Preview requires candidateId and accepts sourcePath, candidateDir, targetPath, s
 Apply requires previewId. Verify and rollback require transactionId.
 Resolve requires expectedTargetHash (SHA-256 or null). Every command except build accepts stateDir.
 Default target is ~/.finicky.js. Default stateDir is ~/.local/state/monash-tools/finicky-install.
+MONASH_TOOLS_HOME=ABSOLUTE_DIR (yours, mode 700) replaces ~ in both defaults; request fields still
+win. JSON data reports defaultsSource: home or override.
 Pass the same stateDir to preview, apply, verify, rollback, recover and resolve.
 Only apply and rollback replace target bytes.
 Resolve clears a dead transaction lock after the observed target hash is acknowledged.
@@ -151,6 +154,7 @@ function isUsage(code: string): boolean {
     "invalid-usage",
     "invalid-request",
     "request-too-large",
+    "unsafe-tools-home",
     "invalid-path",
     "invalid-id",
     "invalid-hash",
@@ -209,6 +213,8 @@ const repairMessages: Readonly<Record<string, string>> = {
   "rollback-unavailable":
     "This transaction has no verified prior installation; inspect its state before any new install.",
   "preview-consumed": "Create and review a fresh preview.",
+  "unsafe-tools-home":
+    "Set MONASH_TOOLS_HOME to an absolute directory you own with mode 700, or unset it; nothing was read or written.",
   "source-missing": "Restore and validate the approved rules source before building.",
   "invalid-rule-source": "Restore and validate the approved rules source before building.",
   "unsafe-state-mode": "Restrict the candidate or state directory to owner access before retrying.",
@@ -237,6 +243,8 @@ async function main(args: readonly string[]): Promise<void> {
       emit("help", parsed.json, { help });
       return;
     }
+    // Resolved before any read or write, so an unsafe override refuses first.
+    const { defaultsSource } = toolsHome((code) => new InstallError(code));
     const input = await request(parsed.hasRequest);
     let data: Record<string, unknown>;
     switch (parsed.command) {
@@ -263,7 +271,7 @@ async function main(args: readonly string[]): Promise<void> {
         data = await recoverInstall(statePath(input), input.expectedTargetHash as string | null);
         break;
     }
-    emit(parsed.command, parsed.json, data);
+    emit(parsed.command, parsed.json, { ...data, defaultsSource });
   } catch (error) {
     fail(error, commandName, json);
   }
