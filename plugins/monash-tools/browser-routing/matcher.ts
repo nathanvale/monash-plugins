@@ -75,6 +75,10 @@ export type FallbackRule = Readonly<{
 
 export type RouteRule = ExactHostRule | HostSuffixRule | UrlPrefixRule | OpenerRule | FallbackRule;
 
+type PositiveRule = Exclude<RouteRule, FallbackRule>;
+
+type HostScopedRule = ExactHostRule | UrlPrefixRule;
+
 export type RuleSetValidation =
   | Readonly<{ ok: true }>
   | Readonly<{
@@ -131,7 +135,7 @@ function expectedNegativeId(rule: ExactHostRule | UrlPrefixRule): RuleId {
   return asRuleId(rule.id.replace("SHARED-PATH-", "NEG-SHARED-"));
 }
 
-function matchSignature(rule: Exclude<RouteRule, FallbackRule>): string {
+function matchSignature(rule: PositiveRule): string {
   switch (rule.kind) {
     case "exact-host":
       return `exact-host\u0000${rule.host}`;
@@ -152,131 +156,152 @@ function hostWithinSuffix(host: string, suffix: string): boolean {
   return host === suffix || host.endsWith(`.${suffix}`);
 }
 
-function rulesOverlap(
-  left: Exclude<RouteRule, FallbackRule>,
-  right: Exclude<RouteRule, FallbackRule>,
-): boolean {
-  if (left.kind === "opener" || right.kind === "opener") {
-    return left.kind === "opener" && right.kind === "opener" && left.bundleId === right.bundleId;
-  }
+function suffixOverlap(suffix: HostSuffixRule, other: HostScopedRule | HostSuffixRule): boolean {
+  return other.kind === "host-suffix"
+    ? hostWithinSuffix(suffix.hostSuffix, other.hostSuffix) ||
+        hostWithinSuffix(other.hostSuffix, suffix.hostSuffix)
+    : hostWithinSuffix(other.host, suffix.hostSuffix);
+}
 
-  if (left.kind === "host-suffix" && right.kind === "host-suffix") {
-    return (
-      hostWithinSuffix(left.hostSuffix, right.hostSuffix) ||
-      hostWithinSuffix(right.hostSuffix, left.hostSuffix)
-    );
-  }
-
-  if (left.kind === "host-suffix") {
-    return right.kind === "exact-host" || right.kind === "url-prefix"
-      ? hostWithinSuffix(right.host, left.hostSuffix)
-      : false;
-  }
-
-  if (right.kind === "host-suffix") {
-    return left.kind === "exact-host" || left.kind === "url-prefix"
-      ? hostWithinSuffix(left.host, right.hostSuffix)
-      : false;
-  }
-
+function hostScopedOverlap(left: HostScopedRule, right: HostScopedRule): boolean {
   if (left.host !== right.host) {
     return false;
   }
-
   if (left.kind === "exact-host" || right.kind === "exact-host") {
     return true;
   }
-
   return (
     pathContains(left.pathPrefix, right.pathPrefix) ||
     pathContains(right.pathPrefix, left.pathPrefix)
   );
 }
 
-function precedenceRank(rule: Exclude<RouteRule, FallbackRule>): number {
+function rulesOverlap(left: PositiveRule, right: PositiveRule): boolean {
+  if (left.kind === "opener" || right.kind === "opener") {
+    return left.kind === "opener" && right.kind === "opener" && left.bundleId === right.bundleId;
+  }
+  if (left.kind === "host-suffix") {
+    return suffixOverlap(left, right);
+  }
+  if (right.kind === "host-suffix") {
+    return suffixOverlap(right, left);
+  }
+  return hostScopedOverlap(left, right);
+}
+
+export function precedenceRank(rule: Exclude<RouteRule, FallbackRule>): number {
   if (rule.kind === "opener") {
     return 0;
   }
   return isSharedRule(rule) ? 2 : 1;
 }
 
+type RuleSetIssue = Extract<RuleSetValidation, { ok: false }>["code"];
+
+// Mutable progress of one ordered pass over a rule set.
+type RuleSetScan = {
+  fallbackCount: number;
+  ids: Set<string>;
+  lastPrecedence: number;
+  positives: PositiveRule[];
+  signatures: Set<string>;
+};
+
+function isValidPathPrefix(pathPrefix: string): boolean {
+  return (
+    pathPrefix.startsWith("/") &&
+    pathPrefix !== "/" &&
+    !pathPrefix.endsWith("/") &&
+    !pathPrefix.includes("?") &&
+    !pathPrefix.includes("#")
+  );
+}
+
+function identityIssue(rule: RouteRule, scan: RuleSetScan): RuleSetIssue | undefined {
+  if (!/^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/.test(rule.id)) {
+    return "invalid-id";
+  }
+  if (scan.ids.has(rule.id)) {
+    return "duplicate-id";
+  }
+  scan.ids.add(rule.id);
+  return undefined;
+}
+
+function fallbackIssue(rule: FallbackRule, isLast: boolean): RuleSetIssue | undefined {
+  return rule.id === "FALLBACK-01" && isLast ? undefined : "invalid-fallback";
+}
+
+function matchScopeIssue(rule: PositiveRule): RuleSetIssue | undefined {
+  switch (rule.kind) {
+    case "exact-host":
+      return isNormalizedHost(rule.host) ? undefined : "invalid-host";
+    case "host-suffix":
+      return isNormalizedHost(rule.hostSuffix) ? undefined : "invalid-host";
+    case "url-prefix":
+      if (!isNormalizedHost(rule.host)) {
+        return "invalid-host";
+      }
+      return isValidPathPrefix(rule.pathPrefix) ? undefined : "invalid-path-prefix";
+    case "opener":
+      return rule.bundleId.trim() === rule.bundleId ? undefined : "invalid-id";
+  }
+}
+
+function negativePairIssue(rule: PositiveRule): RuleSetIssue | undefined {
+  const expected = isSharedRule(rule) ? expectedNegativeId(rule) : undefined;
+  return rule.negativeFixtureId === expected ? undefined : "invalid-negative-pair";
+}
+
+function orderingIssue(rule: PositiveRule, scan: RuleSetScan): RuleSetIssue | undefined {
+  const precedence = precedenceRank(rule);
+  if (precedence < scan.lastPrecedence) {
+    return "invalid-precedence";
+  }
+  scan.lastPrecedence = precedence;
+
+  const signature = matchSignature(rule);
+  if (scan.signatures.has(signature)) {
+    return "duplicate-match";
+  }
+  scan.signatures.add(signature);
+
+  if (scan.positives.some((prior) => rulesOverlap(prior, rule))) {
+    return "overlapping-match";
+  }
+  scan.positives.push(rule);
+  return undefined;
+}
+
+function ruleIssue(rule: RouteRule, isLast: boolean, scan: RuleSetScan): RuleSetIssue | undefined {
+  const identity = identityIssue(rule, scan);
+  if (identity !== undefined) {
+    return identity;
+  }
+  if (rule.kind === "fallback") {
+    scan.fallbackCount += 1;
+    return fallbackIssue(rule, isLast);
+  }
+  return matchScopeIssue(rule) ?? negativePairIssue(rule) ?? orderingIssue(rule, scan);
+}
+
 export function validateRuleSet(rules: readonly RouteRule[]): RuleSetValidation {
-  const ids = new Set<string>();
-  const signatures = new Set<string>();
-  const positives: Exclude<RouteRule, FallbackRule>[] = [];
-  let fallbackCount = 0;
-  let lastPrecedence = -1;
+  const scan: RuleSetScan = {
+    fallbackCount: 0,
+    ids: new Set(),
+    lastPrecedence: -1,
+    positives: [],
+    signatures: new Set(),
+  };
 
   for (const [index, rule] of rules.entries()) {
-    if (!/^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/.test(rule.id)) {
-      return { code: "invalid-id", ok: false };
+    const code = ruleIssue(rule, index === rules.length - 1, scan);
+    if (code !== undefined) {
+      return { code, ok: false };
     }
-    if (ids.has(rule.id)) {
-      return { code: "duplicate-id", ok: false };
-    }
-    ids.add(rule.id);
-
-    if (rule.kind === "fallback") {
-      fallbackCount += 1;
-      if (rule.id !== "FALLBACK-01" || index !== rules.length - 1) {
-        return { code: "invalid-fallback", ok: false };
-      }
-      continue;
-    }
-
-    if (rule.kind === "exact-host" && !isNormalizedHost(rule.host)) {
-      return { code: "invalid-host", ok: false };
-    }
-    if (rule.kind === "host-suffix" && !isNormalizedHost(rule.hostSuffix)) {
-      return { code: "invalid-host", ok: false };
-    }
-    if (rule.kind === "url-prefix") {
-      if (!isNormalizedHost(rule.host)) {
-        return { code: "invalid-host", ok: false };
-      }
-      if (
-        !rule.pathPrefix.startsWith("/") ||
-        rule.pathPrefix === "/" ||
-        rule.pathPrefix.endsWith("/") ||
-        rule.pathPrefix.includes("?") ||
-        rule.pathPrefix.includes("#")
-      ) {
-        return { code: "invalid-path-prefix", ok: false };
-      }
-    }
-    if (rule.kind === "opener" && rule.bundleId.trim() !== rule.bundleId) {
-      return { code: "invalid-id", ok: false };
-    }
-
-    if (isSharedRule(rule)) {
-      if (rule.negativeFixtureId !== expectedNegativeId(rule)) {
-        return { code: "invalid-negative-pair", ok: false };
-      }
-    } else if (rule.negativeFixtureId !== undefined) {
-      return { code: "invalid-negative-pair", ok: false };
-    }
-
-    const precedence = precedenceRank(rule);
-    if (precedence < lastPrecedence) {
-      return { code: "invalid-precedence", ok: false };
-    }
-    lastPrecedence = precedence;
-
-    const signature = matchSignature(rule);
-    if (signatures.has(signature)) {
-      return { code: "duplicate-match", ok: false };
-    }
-    signatures.add(signature);
-
-    for (const prior of positives) {
-      if (rulesOverlap(prior, rule)) {
-        return { code: "overlapping-match", ok: false };
-      }
-    }
-    positives.push(rule);
   }
 
-  return fallbackCount === 1 ? { ok: true } : { code: "invalid-fallback", ok: false };
+  return scan.fallbackCount === 1 ? { ok: true } : { code: "invalid-fallback", ok: false };
 }
 
 function retryFor(reason: RejectReason): RetryGuidance {
@@ -296,11 +321,33 @@ function reject(reason: RejectReason): RouteDecision {
   return { kind: "reject", reason, retry: retryFor(reason) };
 }
 
-function matchesRule(
-  rule: Exclude<RouteRule, FallbackRule>,
-  url: URL,
-  opener: OpenerContext | null,
-): boolean {
+function routeTo(rule: RouteRule, evidence: "opener" | "url" | "fallback"): RouteDecision {
+  return {
+    destinationRole: rule.destinationRole,
+    evidence,
+    kind: "route",
+    matchedRuleId: rule.id,
+  };
+}
+
+function parseRoutableUrl(text: string): URL | RejectReason {
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    return "malformed-url";
+  }
+
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    return "unsupported-scheme";
+  }
+  if (url.username !== "" || url.password !== "") {
+    return "embedded-credentials";
+  }
+  return url;
+}
+
+function matchesRule(rule: PositiveRule, url: URL, opener: OpenerContext | null): boolean {
   const hostname = normalizedRuntimeHost(url.hostname);
 
   switch (rule.kind) {
@@ -313,6 +360,22 @@ function matchesRule(
     case "opener":
       return opener?.bundleId === rule.bundleId;
   }
+}
+
+function firstPositiveRoute(
+  rules: readonly RouteRule[],
+  url: URL,
+  opener: OpenerContext | null,
+): RouteDecision | undefined {
+  for (const rule of rules) {
+    if (rule.kind === "fallback") {
+      break;
+    }
+    if (matchesRule(rule, url, opener)) {
+      return routeTo(rule, rule.kind === "opener" ? "opener" : "url");
+    }
+  }
+  return undefined;
 }
 
 export function createRouteDecider(
@@ -328,18 +391,9 @@ export function createRouteDecider(
       return reject("invalid-rule-set");
     }
 
-    let url: URL;
-    try {
-      url = new URL(input.url);
-    } catch {
-      return reject("malformed-url");
-    }
-
-    if (url.protocol !== "http:" && url.protocol !== "https:") {
-      return reject("unsupported-scheme");
-    }
-    if (url.username !== "" || url.password !== "") {
-      return reject("embedded-credentials");
+    const url = parseRoutableUrl(input.url);
+    if (typeof url === "string") {
+      return reject(url);
     }
 
     const opener = input.opener ?? null;
@@ -347,25 +401,6 @@ export function createRouteDecider(
       return reject("recursion");
     }
 
-    for (const rule of rules) {
-      if (rule.kind === "fallback") {
-        break;
-      }
-      if (matchesRule(rule, url, opener)) {
-        return {
-          destinationRole: rule.destinationRole,
-          evidence: rule.kind === "opener" ? "opener" : "url",
-          kind: "route",
-          matchedRuleId: rule.id,
-        };
-      }
-    }
-
-    return {
-      destinationRole: fallback.destinationRole,
-      evidence: "fallback",
-      kind: "route",
-      matchedRuleId: fallback.id,
-    };
+    return firstPositiveRoute(rules, url, opener) ?? routeTo(fallback, "fallback");
   };
 }

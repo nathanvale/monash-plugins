@@ -1,11 +1,14 @@
-import { decideRoute } from "./index.ts";
-import type {
-  RejectReason,
-  RetryGuidance,
-  RouteDecider,
-  RouteDecision,
-  RouteInput,
+import { readFile } from "node:fs/promises";
+import {
+  createRouteDecider,
+  type RejectReason,
+  type RetryGuidance,
+  type RouteDecider,
+  type RouteDecision,
+  type RouteInput,
 } from "./matcher.ts";
+import { RECURSION_BUNDLE_IDS } from "./routing-settings.ts";
+import { parseRuleText } from "./rule-document.ts";
 
 const SCHEMA_VERSION = 1 as const;
 const MAX_REQUEST_BYTES = 65_536;
@@ -256,7 +259,9 @@ function renderDecision(runId: string, decision: RouteDecision, json: boolean): 
 export async function main(
   args: readonly string[],
   stdinText: () => Promise<string>,
-  routeDecider: RouteDecider = decideRoute,
+  routeDecider?: RouteDecider,
+  ruleSourceText: () => Promise<string> = () =>
+    readFile(new URL("./rules.v1.json", import.meta.url), "utf8"),
 ): Promise<number> {
   const parsed = parseArguments(args);
   if (parsed.kind === "help") {
@@ -275,7 +280,17 @@ export async function main(
       return 2;
     }
 
-    const decision = routeDecider(request);
+    let decider = routeDecider;
+    if (!decider) {
+      try {
+        decider = createRouteDecider(parseRuleText(await ruleSourceText()).rules, {
+          recursionBundleIds: RECURSION_BUNDLE_IDS,
+        });
+      } catch {
+        decider = createRouteDecider([]);
+      }
+    }
+    const decision = decider(request);
     const runId = crypto.randomUUID();
     renderDecision(runId, decision, parsed.json);
     if (decision.kind === "route") {

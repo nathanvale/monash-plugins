@@ -1,0 +1,79 @@
+{
+  "$schema": "./rules.v1.schema.json",
+  "schemaVersion": 1,
+  "rules": [
+    {
+      "destinationRole": "work-profile",
+      "hostSuffix": "staff.monash",
+      "id": "WORK-SUFFIX-01",
+      "kind": "host-suffix"
+    },
+    {
+      "destinationRole": "work-profile",
+      "host": "monashuni.okta.com",
+      "id": "SHARED-PATH-01",
+      "kind": "exact-host",
+      "negativeFixtureId": "NEG-SHARED-01"
+    },
+    {
+      "destinationRole": "work-profile",
+      "host": "monash.zoom.us",
+      "id": "SHARED-PATH-02",
+      "kind": "url-prefix",
+      "negativeFixtureId": "NEG-SHARED-02",
+      "pathPrefix": "/meeting"
+    },
+    {
+      "destinationRole": "work-profile",
+      "host": "servicedeskonline-myit.onbmc.com",
+      "id": "SHARED-PATH-03",
+      "kind": "exact-host",
+      "negativeFixtureId": "NEG-SHARED-03"
+    },
+    {
+      "destinationRole": "work-profile",
+      "host": "monash-esol.atlassian.net",
+      "id": "SHARED-PATH-04",
+      "kind": "url-prefix",
+      "negativeFixtureId": "NEG-SHARED-04",
+      "pathPrefix": "/jira"
+    },
+    {
+      "destinationRole": "work-profile",
+      "host": "monash-esol.atlassian.net",
+      "id": "SHARED-PATH-05",
+      "kind": "url-prefix",
+      "negativeFixtureId": "NEG-SHARED-05",
+      "pathPrefix": "/wiki"
+    },
+    {
+      "destinationRole": "work-profile",
+      "host": "monash.csod.com",
+      "id": "SHARED-PATH-06",
+      "kind": "url-prefix",
+      "negativeFixtureId": "NEG-SHARED-06",
+      "pathPrefix": "/samldefault.aspx"
+    },
+    {
+      "destinationRole": "work-profile",
+      "host": "eservices.monash.edu.au",
+      "id": "SHARED-PATH-07",
+      "kind": "url-prefix",
+      "negativeFixtureId": "NEG-SHARED-07",
+      "pathPrefix": "/irj/portal"
+    },
+    {
+      "destinationRole": "work-profile",
+      "host": "monash-esol.atlassian.net",
+      "id": "SHARED-PATH-08",
+      "kind": "url-prefix",
+      "negativeFixtureId": "NEG-SHARED-08",
+      "pathPrefix": "/browse"
+    },
+    {
+      "destinationRole": "personal-profile",
+      "id": "FALLBACK-01",
+      "kind": "fallback"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "name": "monash-tools",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Private Monash workflows and Bitbucket Cloud tools.",
   "author": {
     "name": "Nathan Vale"

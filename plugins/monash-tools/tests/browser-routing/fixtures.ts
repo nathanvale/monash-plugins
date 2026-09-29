@@ -73,7 +73,15 @@ export const negativeSharedFixtures = [
 export const suffixBoundaryFixture = {
   expectedRuleId: "FALLBACK-01",
   fixtureId: "NEG-WORK-SUFFIX-01",
+  positiveRuleId: "WORK-SUFFIX-01",
   url: "https://notstaff.monash/personal-neighbour",
+} as const;
+
+// Independent expected-result inventory consumed by tests and rule editing.
+export const fixtureInventory = {
+  positives: positiveRoutingFixtures,
+  negatives: negativeSharedFixtures,
+  workNegatives: [suffixBoundaryFixture],
 } as const;
 
 export const expectedProfileDisplayNames = {

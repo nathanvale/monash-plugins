@@ -1,0 +1,4 @@
+interface:
+  display_name: "Finicky Rules"
+  short_description: "Manage private Finicky browser-routing rules"
+  default_prompt: "Use the Finicky Rules skill to list the current routing rules and report the next safe action."

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { asRuleId, type RouteDecider } from "../../browser-routing/matcher.ts";
 import { main } from "../../browser-routing/route-check.ts";
 
@@ -30,6 +31,48 @@ describe("route-check terminal mappings", () => {
     expect(JSON.parse(String(stderr.mock.calls[0]?.[0]))).toMatchObject({
       error: { action: "REPAIR_CONFIG", exitCodeHint: 4 },
       status: "error",
+    });
+  });
+
+  test("a malformed hand-edited document returns configuration repair exit 4", async () => {
+    const stdout = spyOn(console, "log").mockImplementation(() => {});
+    const stderr = spyOn(console, "error").mockImplementation(() => {});
+    const source = JSON.parse(
+      readFileSync(new URL("../../browser-routing/rules.v1.json", import.meta.url), "utf8"),
+    );
+    source.rules[1].id = source.rules[0].id;
+
+    const exitCode = await main(
+      ["--request", "-", "--json"],
+      async () => JSON.stringify({ url: "https://example.invalid/" }),
+      undefined,
+      async () => JSON.stringify(source),
+    );
+
+    expect(exitCode).toBe(4);
+    expect(JSON.parse(String(stdout.mock.calls[0]?.[0]))).toMatchObject({
+      data: { outcome: "reject", reason: "invalid-rule-set" },
+    });
+    expect(JSON.parse(String(stderr.mock.calls[0]?.[0]))).toMatchObject({
+      error: { action: "REPAIR_CONFIG", exitCodeHint: 4 },
+    });
+  });
+
+  test("broken JSON also returns configuration repair exit 4", async () => {
+    const stdout = spyOn(console, "log").mockImplementation(() => {});
+    const stderr = spyOn(console, "error").mockImplementation(() => {});
+    const exitCode = await main(
+      ["--request", "-", "--json"],
+      async () => JSON.stringify({ url: "https://example.invalid/" }),
+      undefined,
+      async () => "{bad-json",
+    );
+    expect(exitCode).toBe(4);
+    expect(JSON.parse(String(stdout.mock.calls[0]?.[0]))).toMatchObject({
+      data: { outcome: "reject", reason: "invalid-rule-set" },
+    });
+    expect(JSON.parse(String(stderr.mock.calls[0]?.[0]))).toMatchObject({
+      error: { action: "REPAIR_CONFIG" },
     });
   });
 

@@ -1,2 +1,4 @@
 dist/
 node_modules/
+browser-routing/rules.v1.json.lock
+browser-routing/rules.v1.json.*.tmp
