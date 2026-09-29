@@ -99,6 +99,49 @@ describe("MONASH_TOOLS_HOME", () => {
     expect(await entries(home)).toEqual([]);
   });
 
+  // Wrong behaviour caught: the override beating an explicit --state-dir or request targetPath.
+  test("explicit link state and install target still win over the override", async () => {
+    const home = await restrictiveDirectory("tools-home-sentinel-");
+    const root = await restrictiveDirectory("tools-home-root-");
+    const explicit = await restrictiveDirectory("tools-home-explicit-");
+    const env = { HOME: home, MONASH_TOOLS_HOME: root };
+    const stateDir = join(explicit, "links");
+
+    const captured = data(
+      await linkCli(
+        ["capture", "--url", "-", "--expect", "work-profile", "--state-dir", stateDir],
+        env,
+        link,
+      ),
+    );
+    expect(captured.defaultsSource).toBe("override");
+    expect(await entries(stateDir)).toEqual([`${String(captured.handle)}.json`]);
+    expect(await entries(root)).toEqual([]);
+
+    // Three different synthetic targets: only the explicit one may be observed.
+    const target = (label: string) => `// synthetic ${label} target\n`;
+    const digestOf = (text: string) => createHash("sha256").update(text).digest("hex");
+    const targetPath = join(explicit, ".finicky.js");
+    await writeFile(targetPath, target("explicit"), { mode: 0o600 });
+    await writeFile(join(root, ".finicky.js"), target("override"), { mode: 0o600 });
+    await writeFile(join(home, ".finicky.js"), target("home"), { mode: 0o600 });
+    const candidateDir = join(explicit, "candidates");
+    const built = data(await installCli("build", { candidateDir }, env));
+    const preview = JSON.stringify(
+      data(
+        await installCli(
+          "preview",
+          { candidateDir, targetPath, candidateId: built.candidateHash },
+          env,
+        ),
+      ),
+    );
+    expect(
+      ["explicit", "override", "home"].map((label) => preview.includes(digestOf(target(label)))),
+    ).toEqual([true, false, false]);
+    expect(await entries(home)).toEqual([".finicky.js"]);
+  });
+
   // Wrong behaviour caught: an unsafe value accepted, or a refusal that falls back to HOME.
   test("an unsafe value refuses before any read or write, with no HOME fallback", async () => {
     const home = await restrictiveDirectory("tools-home-sentinel-");

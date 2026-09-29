@@ -41,6 +41,33 @@ describe("private rule document", () => {
     expect(() => validateFixtureInventory(rules, inventory)).not.toThrow();
   });
 
+  // Wrong behaviour caught: a preservation oracle that accepts a reordered, deleted, re-roled or
+  // re-kinded approved rule, or a rule after the fallback, so approved routing rests on fixtures alone.
+  test("the approved-baseline oracle accepts an insertion and refuses every drift", () => {
+    const base = approvedBaseline.map((rule) => ({ ...rule }) as Record<string, string>);
+    const added = { id: "SHARED-PATH-99", kind: "url-prefix", destinationRole: "work-profile" };
+    const changed = (index: number, field: string, value: string) =>
+      base.map((rule, at) => (at === index ? { ...rule, [field]: value } : rule));
+    const swapped = [...base];
+    [swapped[2], swapped[4]] = [
+      swapped[4] as Record<string, string>,
+      swapped[2] as Record<string, string>,
+    ];
+    // Independent oracle: each variant built from the baseline itself, and its verdict.
+    const rows = [
+      ["baseline", base, true],
+      ["insertion before the fallback", [...base.slice(0, -1), added, ...base.slice(-1)], true],
+      ["two approved rules swapped", swapped, false],
+      ["an approved role flipped", changed(1, "destinationRole", "personal-profile"), false],
+      ["an approved kind changed", changed(2, "kind", "exact-host"), false],
+      ["an approved rule deleted", base.filter((_, at) => at !== 3), false],
+      ["a rule after the fallback", [...base, added], false],
+    ] as const;
+    expect(rows.map(([name, rules]) => [name, holdsBaseline(rules as never)])).toEqual(
+      rows.map(([name, , verdict]) => [name, verdict]),
+    );
+  });
+
   test("refuses unsupported versions and unknown fields before matching", () => {
     const document = JSON.parse(source);
     expect(() => parseRuleDocument({ ...document, schemaVersion: 2 })).toThrow(
