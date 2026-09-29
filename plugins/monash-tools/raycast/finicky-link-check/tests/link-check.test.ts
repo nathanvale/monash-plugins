@@ -330,6 +330,12 @@ describe("error handling", () => {
     ],
     ["too-many-links", 3, "too-many-links", /List live handles and discard finished ones/],
     ["source-changed", 3, "source-changed", /^The rule source changed during diagnosis\. Run the check again\.$/],
+    [
+      "unsafe-tools-home",
+      2,
+      "unsafe-tools-home",
+      /^MONASH_TOOLS_HOME is set but is not a private folder, so the CLI read and wrote nothing\. .*mode 700, or unset it/,
+    ],
     // A well-formed code the extension does not know is not rendered: only known codes are.
     ["future-cause-code", 3, "unrecognized", /Inspect the refusal there\.$/],
     [SYNTHETIC_LINK, 3, "unrecognized", /Inspect the refusal there\.$/],
@@ -362,10 +368,15 @@ describe("error handling", () => {
     expect(view.handle).toBeNull();
   });
 
-  test("a refused diagnose keeps the handle so the link can still be discarded", async () => {
-    const cli = recorder(() => exited(refusalEnvelope("diagnose", "source-changed", 3), 3));
-    const view = await rediagnoseLink(cli.run, HANDLE as Handle);
-    expect(view.status).toBe("refused");
-    expect(view.handle).toBe(HANDLE as Handle);
-  });
+  for (const [cause, exitCode] of [
+    ["source-changed", 3],
+    ["unsafe-tools-home", 2],
+  ] as const) {
+    test(`a refused diagnose (${cause}) keeps the handle so the link can still be discarded`, async () => {
+      const cli = recorder(() => exited(refusalEnvelope("diagnose", cause, exitCode), exitCode));
+      const view = await rediagnoseLink(cli.run, HANDLE as Handle);
+      expect(view.status).toBe("refused");
+      expect(view.handle).toBe(HANDLE as Handle);
+    });
+  }
 });

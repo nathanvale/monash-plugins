@@ -395,6 +395,11 @@ const refusals = {
     next: `The link state folder is not owner-only. ${terminal} Restrict it to the owner (mode 700), then run the check again.`,
     handleDead: false,
   },
+  // The CLI refuses before any read or write, so a handle still names its record.
+  "unsafe-tools-home": {
+    next: `MONASH_TOOLS_HOME is set but is not a private folder, so the CLI read and wrote nothing. Point it at an absolute folder you own with mode 700, or unset it where Raycast starts, then run the check again.`,
+    handleDead: false,
+  },
   "source-missing": {
     next: `The rule source is missing. ${terminal} Restore it, then run the check again.`,
     handleDead: false,
