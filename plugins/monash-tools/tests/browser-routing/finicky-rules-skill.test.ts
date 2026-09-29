@@ -176,10 +176,14 @@ describe("finicky-rules skill", () => {
     // Independent oracle: the flags this skill names; Bun owns --silent and Git owns --stat.
     const flags = [...new Set(skill.match(/--[a-z][a-z-]*/g))].sort();
     expect(flags).toEqual([
+      "--check",
       "--expect",
       "--help",
+      "--id",
+      "--if-result",
       "--if-revision",
       "--json",
+      "--path-depth",
       "--request",
       "--reviewed-scope",
       "--silent",
@@ -227,15 +231,51 @@ describe("finicky-rules skill", () => {
     );
     // Independent oracle: the skill's human-mode handoff is the one exact-scope propose.
     const human = commands.filter(({ code }) => !code.includes("--json"));
-    expect(human.map(({ code }) => code)).toEqual(["bun run rules -- propose --url-handle HANDLE"]);
+    expect(human.map(({ code }) => code)).toEqual([
+      "bun run rules -- propose --url-handle HANDLE --id RULE_ID",
+    ]);
     expect(human.every(({ step }) => step.includes("in his own terminal"))).toBe(true);
     // Independent oracle: the redacted agent forms of the private-scope commands.
     const agent = commands.map(({ code }) => code);
     expect(agent.includes("bun --silent run rules -- inspect RULE_ID --json")).toBe(true);
-    expect(agent.includes("bun --silent run rules -- propose --url-handle HANDLE --json")).toBe(
-      true,
-    );
+    for (const code of [
+      "bun --silent run rules -- propose --url-handle HANDLE --json",
+      "bun --silent run rules -- propose --url-handle HANDLE --id RULE_ID --json",
+    ]) {
+      expect(agent.includes(code)).toBe(true);
+    }
     expect(commands.length >= 5).toBe(true);
+  });
+
+  // Wrong behaviour caught: a handle edit falls back to a request file, writes without the
+  // checked candidate, or its approval names nothing that binds the write to what Nathan saw.
+  test("a handle edit checks, then writes only the approved candidate", async () => {
+    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+    const between = (start: string, end: string) =>
+      (skill.split(start)[1]?.split(end)[0] ?? "").replace(/\s+/g, " ");
+    const handleSteps = between("1. **Propose.**", "7. **Test.**");
+    expect(handleSteps.length > 0).toBe(true);
+    // Independent oracle: request-file ritual that belongs only to Other edits.
+    for (const word of ["--request", "mode-600", "stat -f", "rules.v1.schema.json"]) {
+      expect(handleSteps.includes(word)).toBe(false);
+    }
+    const guarded = "--url-handle HANDLE --id RULE_ID --if-revision REVISION";
+    const check = between("4. **Check.**", "5. **Approval.**");
+    expect(check.includes(`rules -- add ${guarded} --check --json`)).toBe(true);
+    const approval = between("5. **Approval.**", "6. **Edit.**");
+    for (const phrase of ["rule ID", "`change`", "`candidateRevision`", "does not carry"]) {
+      expect(approval.includes(phrase)).toBe(true);
+    }
+    const write = between("6. **Edit.**", "7. **Test.**");
+    expect(
+      write.includes(`rules -- add ${guarded} --if-result CANDIDATE --reviewed-scope --json`),
+    ).toBe(true);
+    // Recapture after expiry keeps an approval only for an unchanged candidate.
+    expect(
+      write.includes("`link-expired`") && write.includes("`candidateRevision` is unchanged"),
+    ).toBe(true);
+    const otherEdits = between("**Other edits.**", "1. **Propose.**");
+    expect(otherEdits.includes("`--request -`") && otherEdits.includes("mode-600")).toBe(true);
   });
 
   // Wrong behaviour caught: a branch that leaves Check a link ends without discarding its handle,

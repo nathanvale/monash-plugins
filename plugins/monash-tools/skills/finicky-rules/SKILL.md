@@ -25,9 +25,10 @@ inventory, mode-600 request files, and Nathan's own terminal.
   values. Nathan views them in a separate plain terminal window. Agent tools
   and Claude Code `!` both write output into the transcript.
 - A link enters once, from the clipboard, through `link capture` (**Check a
-  link** step 1); a rule request enters through a mode-600 file outside the
-  repository. Command text, chat, commit messages, PR text, and vault notes
-  carry rule IDs, kinds, and capture handles only.
+  link** step 1), and its handle generates an add or update in memory. Any
+  other rule request enters through a mode-600 file outside the repository.
+  Command text, chat, commit messages, PR text, and vault notes carry rule
+  IDs, kinds, capture handles, and revision hashes only.
 - A capture `handle` is an opaque ID that names the captured link; every later
   step uses the handle, so a changed clipboard cannot change the link. `link
   --help` owns its expiry and retention.
@@ -82,56 +83,77 @@ from `PKG` after **Start** step 1.
 
 Each step ends at its **Done** line; the next step starts only after it. Every
 edit revalidates the whole fixture inventory, so fixtures change before the
-rule does.
+rule does. A work-profile handle carries an add or update through steps 1 to
+6. `REVISION` is the current `revision` from step 1 or `list`, and
+`CANDIDATE` the approved `candidateRevision`. An update uses `update` in place
+of `add`, and every command after step 1 repeats its `--path-depth N` when one
+was given.
 
-1. **Identify.** For an add, run
-   `bun --silent run rules -- propose --url-handle HANDLE --json` with the
-   handle from **Check a link**; capture the example link there first when
-   there is none. For an update or removal, run
-   `bun --silent run rules -- inspect RULE_ID --json`; an update that changes
-   scope also captures its new example link and proposes with that new handle.
-   Done: ok envelopes, or each returned `repairQuestion` asked to Nathan and
+**Other edits.** A removal, or a scope a link cannot express (`exact-host`,
+`host-suffix`, or `opener`), keeps steps 3, 5, 7, and 8 and replaces the
+handle commands:
+
+- Identify: run `bun --silent run rules -- inspect RULE_ID --json`; Nathan
+  runs the same command without `--json` in his own terminal.
+- Request: for an add or update, Nathan saves the one-rule JSON to a mode-600
+  file outside the repository (`browser-routing/rules.v1.schema.json` gives
+  the shape). Done: `stat -f %Lp` on its path prints `600`, never its
+  contents.
+- Check, then edit: run `add` or `update` with `--request -` and
+  `--if-revision`, reading that file on stdin, or
+  `bun --silent run rules -- remove RULE_ID --if-revision REVISION --check --json`.
+  After step 5, repeat it with `--reviewed-scope` in place of `--check` for an
+  add or update, or without `--check` for a removal.
+
+1. **Propose.** With the handle from **Check a link**, run
+   `bun --silent run rules -- propose --url-handle HANDLE --json` for a
+   `suggestedId`, then
+   `bun --silent run rules -- propose --url-handle HANDLE --id RULE_ID --json`
+   with that ID for an add, or the existing rule ID for an update. An update
+   that changes scope proposes from a work example of the new scope; to stop a
+   personal link routing to work, capture a work example of the narrower scope.
+   Done: an ok envelope with `change`, `fixtureBinding`, `revision`, and
+   `candidateRevision`, or each returned `repairQuestion` asked to Nathan and
    answered.
-2. **Exact-scope review.** Give Nathan the same commands without `--json` to
-   run from `PKG` in his own terminal, for example
-   `bun run rules -- propose --url-handle HANDLE`. Done: Nathan says he has
-   seen the exact current and proposed scope.
-3. **Fixtures.** Nathan edits `fixtureInventory` in
-   `tests/browser-routing/fixtures.ts` in his own editor. Every URL-matched
-   work route pairs with exactly one fixture in `positives`, whose
-   `expectedRuleId` is the rule ID, and one negative neighbour, whose
-   `positiveRuleId` is the rule ID and whose `expectedRuleId` is the personal
-   fallback rule ID:
-   - Shared-service (`SHARED-PATH-` ID): the neighbour sits in `negatives`.
-     Its `fixtureId` equals the rule's `negativeFixtureId`, which must be the
-     rule ID with `NEG-SHARED-` in place of `SHARED-PATH-`.
-   - Any other route: the neighbour sits in `workNegatives`.
-
-   An opener route cannot satisfy these URL-only fixtures, so the CLI refuses
-   it; report that to Nathan and stop at this step. For an add, write
-   both fixtures; for an update, retarget both to the new scope; for a
-   removal, retire every fixture that names the rule ID.
-   `validateFixtureInventory` in `browser-routing/rule-management.ts` owns the
-   pairing. The CLI's boundary example is only a suggestion; a neighbour
-   counts as independent when Nathan wrote it. Done: Nathan confirms one
-   positive and one neighbour for each added or updated rule ID, and
-   `git diff --stat` lists `tests/browser-routing/fixtures.ts`.
-4. **Request.** For an add or update, Nathan saves the one-rule JSON request
-   to a mode-600 file outside the repository; the generated
-   `browser-routing/rules.v1.schema.json` gives the shape, and a shared-service
-   request carries the step 3 `negativeFixtureId`. A removal takes the rule ID
-   instead. Done: `stat -f %Lp` on the request path prints `600`
-   (metadata only, never the contents), or the rule ID is known.
-5. **Approval.** Nathan reviews the full fixture diff and the request in his
-   own terminal, then approves this exact edit: the scope for an add or
-   update, the rule ID for a removal. Done: an explicit approval naming this
-   edit. Approval of an earlier or different edit does not carry.
-6. **Edit.** Run `add` or `update` with `--request -`, `--if-revision`, and
-   `--reviewed-scope`, reading the request file on stdin; or run `remove` with
-   the rule ID and `--if-revision`. Done: a new revision, or the refusal code
-   and repair question reported. A fixture refusal returns to step 3. After
-   `stale-source-revision`, re-list and restart at step 2 when the source
-   changed.
+2. **Exact-scope review.** Give Nathan the same command without `--json` to
+   run from `PKG` in his own terminal:
+   `bun run rules -- propose --url-handle HANDLE --id RULE_ID`. It prints the
+   current and proposed scope, the generated rule JSON, the destination, the
+   boundary example, and `candidateRevision`. When Nathan chooses fewer
+   leading path segments, repeat steps 1 and 2 with `--path-depth N`. Done:
+   Nathan says he has seen the exact current and proposed scope.
+3. **Fixtures.** Tell Nathan the lists and ID fields `fixtureBinding` names.
+   He edits `fixtureInventory` in `tests/browser-routing/fixtures.ts` in his
+   own editor: one entry in `positives` with its `expectedRuleId`, and one
+   negative neighbour with its `positiveRuleId` and personal-fallback
+   `expectedRuleId`, in `negatives` with a `fixtureId` equal to the rule's
+   `negativeFixtureId`, or in `workNegatives`. For an add, he writes both; for
+   an update, he retargets both to the new scope; for a removal, he retires
+   every fixture that names the rule ID. A narrowing's personal link makes a
+   good neighbour, and a second work page makes a good positive. A neighbour
+   counts as independent when Nathan chose it; the CLI refuses one equal to
+   its own boundary example. `validateFixtureInventory` in
+   `browser-routing/rule-management.ts` owns the pairing. Done: Nathan
+   confirms one positive and one neighbour for each added or updated rule ID,
+   and `git diff --stat` lists `tests/browser-routing/fixtures.ts`.
+4. **Check.** Run
+   `bun --silent run rules -- add --url-handle HANDLE --id RULE_ID --if-revision REVISION --check --json`.
+   Done: ok with the step 1 `candidateRevision`, or the refusal code, its
+   fixture list `path`, and its repair question reported. A fixture refusal
+   returns to step 3.
+5. **Approval.** Nathan reviews the full fixture diff in his own terminal,
+   then approves this exact edit. Done: an explicit approval naming the rule
+   ID, the `change`, and the first 12 characters of `candidateRevision`.
+   Approval of an earlier or different edit does not carry.
+6. **Edit.** Run
+   `bun --silent run rules -- add --url-handle HANDLE --id RULE_ID --if-revision REVISION --if-result CANDIDATE --reviewed-scope --json`.
+   Done: the returned `revision` equals the approved `candidateRevision`, or
+   the refusal code and repair question reported. After `link-expired`,
+   Nathan copies the same link again: repeat step 1 with the new handle, and
+   when `candidateRevision` is unchanged, the approval holds and this step
+   runs with the new handle; otherwise restart at step 2. After
+   `stale-source-revision` or `candidate-changed`, re-list and restart at
+   step 1.
 7. **Test.** Run `bun run check` and `bun run build:finicky` from `PKG`. Then
    run `bun --silent run link -- diagnose HANDLE --json` for every held
    handle: after an update, both the original link and the new-scope example.
@@ -142,7 +164,10 @@ rule does.
    handle expects `work-profile`, ask Nathan: "Which profile should this link
    open in once RULE_ID is removed?" This proves source routing only;
    installed bytes, Finicky reload, and visible Chrome routing belong to
-   **Install**. Done: every check green and every held handle passing, or
+   **Install**. A diagnosis then usually reports
+   `install-differs-from-source`: the recheck still passes on its `source`
+   fields, and its `nextAction` points to **Install**, which keeps its own
+   approval. Done: every check green and every held handle passing, or
    the failing output or unanswered question reported.
 8. **Draft PR.** Stage named paths only, commit, push the task branch, and open
    a draft PR with `ghh`. Done: the draft PR link reported to Nathan for
