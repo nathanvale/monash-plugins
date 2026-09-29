@@ -78,6 +78,7 @@ describe("Check Copied Link journey", () => {
       { label: "Source revision", value: "abababababab" },
       { label: "Source outcome", value: "route to personal-profile (fallback)" },
       { label: "Matched rule", value: "TEST-FALLBACK-01" },
+      { label: "Target location", value: "normal home" },
       { label: "Installed target", value: "present" },
       { label: "Matches checkout build", value: "no" },
       { label: "Finicky reload", value: "unverified" },
@@ -100,6 +101,7 @@ describe("Check Copied Link journey", () => {
         finding: "private-path-canary",
         finickyReload: "https://work-canary.invalid/",
         expiresAt: "query-canary",
+        defaultsSource: "/private-path-canary",
       },
       { matchedRuleId: SYNTHETIC_LINK, revision: "frag-canary", evidence: "work-canary.invalid", reason: "x" },
       { targetState: "/private-path-canary", bytesMatchCheckoutBuild: "private-path-canary" },
@@ -112,6 +114,7 @@ describe("Check Copied Link journey", () => {
     expect(row(view, "Matched rule")).toBe("none");
     expect(row(view, "Finding")).toBe("unrecognized");
     expect(view.title).toBe("Unrecognized finding");
+    expect(row(view, "Target location")).toBe("unrecognized");
   });
 
   test("never renders a private value placed in a reject reason", async () => {
@@ -133,6 +136,49 @@ describe("Check Copied Link journey", () => {
     const view = await checkCopiedLink({ readClipboard: clipboard(SYNTHETIC_LINK).readClipboard, run: cli.run });
     expect(row(view, "Source outcome")).toBe("reject (recursion)");
   });
+
+  // Agreement is the finding most likely to give false confidence, so each case uses it.
+  const agree = "Source and installed bytes agree.";
+  async function agreeingView(defaultsSource: unknown): Promise<ViewModel> {
+    const data = diagnosisData(
+      { finding: "source-and-install-agree", defaultsSource },
+      {},
+      { bytesMatchCheckoutBuild: true },
+    );
+    const cli = recorder(() => exited(successEnvelope("capture", data)));
+    return checkCopiedLink({ readClipboard: clipboard(SYNTHETIC_LINK).readClipboard, run: cli.run });
+  }
+
+  test("labels the normal home target without a caution", async () => {
+    const view = await agreeingView("home");
+    expect(row(view, "Target location")).toBe("normal home");
+    expect(row(view, "Installed target")).toBe("present");
+    expect(view.nextAction.startsWith(agree)).toBe(true);
+  });
+
+  test("labels an alternate tools home target and cautions before the finding", async () => {
+    const view = await agreeingView("override");
+    expect(view.title).toBe("Source and install agree");
+    expect(row(view, "Target location")).toBe("alternate tools home");
+    expect(row(view, "Installed target")).toBe("present (alternate tools home)");
+    expect(view.nextAction).toMatch(
+      /^MONASH_TOOLS_HOME points the CLI at an alternate tools home, so the install rows describe that target, not the normal home target Finicky reads\. Source and installed bytes agree\./,
+    );
+    expectRedacted(view);
+  });
+
+  // An older CLI omits the field; anything else unknown must not pass as the normal home target.
+  for (const source of [undefined, null, "Home", "overridden", 1, SYNTHETIC_LINK, "/private-path-canary"]) {
+    test(`never presents an unknown target location (${String(source).slice(0, 20)}) as the normal home`, async () => {
+      const view = await agreeingView(source);
+      expect(row(view, "Target location")).toBe("unrecognized");
+      expect(row(view, "Installed target")).toBe("present (unrecognized)");
+      expect(view.nextAction).toMatch(
+        /^The CLI did not say which Finicky target it checked, .* Source and installed bytes agree\./,
+      );
+      expectRedacted(view);
+    });
+  }
 
   // A pattern-shaped expiry that is not a real instant must not reach the date formatter.
   for (const expiresAt of ["2026-13-45T99:99:99Z", "2026-02-30T10:00:00Z"]) {

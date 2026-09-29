@@ -46,6 +46,7 @@ export function diagnosisData(overrides: Data = {}, source: Data = {}, installed
     finickyReload: "unverified",
     visibleRoute: "unverified",
     finding: "source-missing-work-route",
+    defaultsSource: "home",
     nextAction: "run rules propose cli-free-text-canary https://work-canary.invalid/private-path-canary",
     ...overrides,
   };

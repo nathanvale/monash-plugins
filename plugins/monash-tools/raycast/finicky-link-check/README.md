@@ -18,7 +18,11 @@ One view command, **Check Copied Link**:
    narrow pattern (handle, rule ID, revision, a real expiry instant), or a sentence this
    extension owns. That covers the source, installed, reload and visible states, the finding, and
    on refusal the cause code, which must be one of the CLI's known codes. Anything else shows as
-   `unrecognized`. The CLI's free text is never rendered.
+   `unrecognized`. The CLI's free text is never rendered. **Target location** says whether the
+   CLI checked the normal home target or an alternate one set by `MONASH_TOOLS_HOME`. Any location
+   other than the normal home also appears in the **Installed target** value and opens the next
+   action with a caution, so an alternate or unknown target never passes for the one Finicky
+   reads. The location is shown as a label only, never as a path.
 4. Actions: **Copy Handle** (concealed from clipboard history), **Diagnose Again** (`⌘R`, uses
    the handle) and **Discard Link** (`⌃X`, `link discard HANDLE`).
 
@@ -60,7 +64,7 @@ envelope, and these `data` fields:
 - `handle`, `expected`, `expiresAt` and `queryOrFragmentDropped`
 - `source.{state,revision,outcome,destinationRole,matchedRuleId,evidence,reason}`
 - `installed.{targetState,bytesMatchCheckoutBuild}`
-- `finickyReload`, `visibleRoute` and `finding`
+- `finickyReload`, `visibleRoute`, `finding` and `defaultsSource` (`home` or `override`)
 - on refusal, `causeCode` and `exitCode`
 - on discard, `handle` and `state`
 
@@ -73,4 +77,6 @@ action is offered.
 `tests/cli-contract.test.ts` pins the seam: every extension call must fit a usage line from
 `link --help`, the extension must know every cause code in the CLI's repair table, every finding,
 and every matcher reject reason, and the production runner must render capture, diagnose, discard
-and a dead handle from the real CLI without any link text.
+and a dead handle from the real CLI without any link text. It also runs the real CLI with a
+private `MONASH_TOOLS_HOME`, which must render as the alternate target, and with an unsafe one,
+which must be refused before anything is stored.

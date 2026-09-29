@@ -188,7 +188,12 @@ describe("production runner against the real link CLI", () => {
   let root = "";
   let stateDir = "";
   let run: LinkCliRunner = async () => ({ kind: "spawn-failed" });
-  const saved = { HOME: process.env.HOME, cache: process.env.BUN_RUNTIME_TRANSPILER_CACHE_PATH };
+  let alternate: LinkCliRunner = async () => ({ kind: "spawn-failed" });
+  const saved = {
+    HOME: process.env.HOME,
+    cache: process.env.BUN_RUNTIME_TRANSPILER_CACHE_PATH,
+    toolsHome: process.env.MONASH_TOOLS_HOME,
+  };
 
   beforeAll(() => {
     linkSource();
@@ -202,6 +207,8 @@ describe("production runner against the real link CLI", () => {
     // Keep bun's transpile cache and any default state out of the real HOME.
     process.env.HOME = home;
     process.env.BUN_RUNTIME_TRANSPILER_CACHE_PATH = "0";
+    // The runner passes its environment on, as Raycast's would; each test sets this explicitly.
+    delete process.env.MONASH_TOOLS_HOME;
     const state = ["--state-dir", stateDir];
     const full = createCliRunner({
       bunPath,
@@ -209,6 +216,12 @@ describe("production runner against the real link CLI", () => {
     });
     const discard = createCliRunner({ bunPath, packageDir: wrapper("discard", state) });
     run = (call) => (call.command === "discard" ? discard(call) : full(call));
+    // No --target here, so the CLI resolves the Finicky target from MONASH_TOOLS_HOME.
+    const noTarget = createCliRunner({
+      bunPath,
+      packageDir: wrapper("no-target", [...state, "--rules-file", rulesFile]),
+    });
+    alternate = (call) => (call.command === "discard" ? discard(call) : noTarget(call));
   });
 
   function wrapper(name: string, overrides: readonly string[]): string {
@@ -223,6 +236,8 @@ describe("production runner against the real link CLI", () => {
     process.env.HOME = saved.HOME;
     if (saved.cache === undefined) delete process.env.BUN_RUNTIME_TRANSPILER_CACHE_PATH;
     else process.env.BUN_RUNTIME_TRANSPILER_CACHE_PATH = saved.cache;
+    if (saved.toolsHome === undefined) delete process.env.MONASH_TOOLS_HOME;
+    else process.env.MONASH_TOOLS_HOME = saved.toolsHome;
     if (root !== "") rmSync(root, { recursive: true, force: true });
   });
 
@@ -231,6 +246,7 @@ describe("production runner against the real link CLI", () => {
     expect(work.status).toBe("diagnosis");
     expect(row(work, "Source outcome")).toBe("route to work-profile (url)");
     expect(row(work, "Matched rule")).toBe("CONTRACT-WORK-01");
+    expect(row(work, "Target location")).toBe("normal home");
     expect(row(work, "Installed target")).toBe("absent");
     expect(row(work, "Query or fragment dropped")).toBe("yes");
     expect(row(work, "Finding")).not.toBe("unrecognized");
@@ -265,5 +281,44 @@ describe("production runner against the real link CLI", () => {
     expectRedacted(home);
     await discardLink(run, home.handle as Handle);
     expect(readdirSync(stateDir).filter((name) => !name.startsWith("."))).toEqual([]);
+  }, 60_000);
+
+  test("a valid MONASH_TOOLS_HOME is labelled as the alternate target the CLI checked", async () => {
+    const toolsHome = join(root, "tools-home");
+    mkdirSync(toolsHome, { mode: 0o700 });
+    writeFileSync(join(toolsHome, ".finicky.js"), "// synthetic alternate target\n", { mode: 0o600 });
+    process.env.MONASH_TOOLS_HOME = toolsHome;
+    try {
+      const view = await checkCopiedLink({ readClipboard: async () => WORK_LINK, run: alternate });
+      expect(view.status).toBe("diagnosis");
+      expect(row(view, "Target location")).toBe("alternate tools home");
+      // Present only because the CLI looked under the alternate home; the normal run saw absent.
+      expect(row(view, "Installed target")).toBe("present (alternate tools home)");
+      expect(view.nextAction).toMatch(/^MONASH_TOOLS_HOME points the CLI at an alternate tools home/);
+      expectRedacted(view);
+      await discardLink(run, view.handle as Handle);
+    } finally {
+      delete process.env.MONASH_TOOLS_HOME;
+    }
+  }, 60_000);
+
+  test("an unsafe MONASH_TOOLS_HOME is refused before anything is stored", async () => {
+    const loose = join(root, "loose-home");
+    mkdirSync(loose, { mode: 0o755 });
+    chmodSync(loose, 0o755);
+    process.env.MONASH_TOOLS_HOME = loose;
+    try {
+      const view = await checkCopiedLink({ readClipboard: async () => WORK_LINK, run: alternate });
+      expect(view.status).toBe("refused");
+      expect(row(view, "Cause")).toBe("unsafe-tools-home");
+      expect(row(view, "Exit code")).toBe("2");
+      expect(view.nextAction).toMatch(
+        /^MONASH_TOOLS_HOME is set but is not a private folder, so the CLI read and wrote nothing\./,
+      );
+      expectRedacted(view);
+      expect(readdirSync(stateDir).filter((name) => !name.startsWith("."))).toEqual([]);
+    } finally {
+      delete process.env.MONASH_TOOLS_HOME;
+    }
   }, 60_000);
 });

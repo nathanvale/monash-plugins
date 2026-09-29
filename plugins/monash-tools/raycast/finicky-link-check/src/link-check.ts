@@ -110,6 +110,9 @@ const findings = [
   "source-rejects-link",
 ] as const;
 type Finding = (typeof findings)[number] | "unrecognized";
+// Where the CLI resolved its default Finicky target: the normal home, or MONASH_TOOLS_HOME.
+const defaultsSources = ["home", "override"] as const;
+type DefaultsSource = (typeof defaultsSources)[number] | "unrecognized";
 
 type Diagnosis = Readonly<{
   handle: Handle;
@@ -128,6 +131,7 @@ type Diagnosis = Readonly<{
   finickyReload: string;
   visibleRoute: string;
   finding: Finding;
+  defaultsSource: DefaultsSource;
 }>;
 
 export type CliResult = Readonly<
@@ -181,6 +185,7 @@ function diagnosisFrom(data: Json): Diagnosis | null {
     finickyReload: member(data.finickyReload, ["unverified", "verified"]),
     visibleRoute: member(data.visibleRoute, ["unverified", "verified"]),
     finding: member(data.finding, findings),
+    defaultsSource: member(data.defaultsSource, defaultsSources),
   };
 }
 
@@ -305,6 +310,26 @@ function sourceOutcome(d: Diagnosis): string {
   return "unrecognized";
 }
 
+// Only the normal home target is the one Finicky reads, so any other location qualifies the
+// installed-target value itself and can never render as the bare normal-home state.
+const targetLocation: Readonly<Record<DefaultsSource, Readonly<{ label: string; caution: string | null }>>> = {
+  home: { label: "normal home", caution: null },
+  override: {
+    label: "alternate tools home",
+    caution:
+      "MONASH_TOOLS_HOME points the CLI at an alternate tools home, so the install rows describe that target, not the normal home target Finicky reads.",
+  },
+  unrecognized: {
+    label: "unrecognized",
+    caution:
+      "The CLI did not say which Finicky target it checked, so the install rows may not describe the normal home target.",
+  },
+};
+
+function installedTarget(d: Diagnosis): string {
+  return d.defaultsSource === "home" ? d.targetState : `${d.targetState} (${targetLocation[d.defaultsSource].label})`;
+}
+
 function diagnosisRows(d: Diagnosis): Row[] {
   return [
     { label: "Handle", value: d.handle.slice(0, 8) },
@@ -313,7 +338,8 @@ function diagnosisRows(d: Diagnosis): Row[] {
     { label: "Source revision", value: d.revision === null ? "unrecognized" : d.revision.slice(0, 12) },
     { label: "Source outcome", value: sourceOutcome(d) },
     { label: "Matched rule", value: d.matchedRuleId ?? "none" },
-    { label: "Installed target", value: d.targetState },
+    { label: "Target location", value: targetLocation[d.defaultsSource].label },
+    { label: "Installed target", value: installedTarget(d) },
     { label: "Matches checkout build", value: yesNo(d.bytesMatch) },
     { label: "Finicky reload", value: d.finickyReload },
     { label: "Visible route", value: d.visibleRoute },
@@ -328,11 +354,12 @@ function diagnosisRows(d: Diagnosis): Row[] {
 
 function diagnosisView(d: Diagnosis): ViewModel {
   const text = findingText[d.finding];
+  const caution = targetLocation[d.defaultsSource].caution;
   return {
     status: "diagnosis",
     title: text.title,
     message: "Diagnosis from the Finicky link CLI. The link itself is never shown.",
-    nextAction: text.nextAction,
+    nextAction: caution === null ? text.nextAction : `${caution} ${text.nextAction}`,
     rows: diagnosisRows(d),
     handle: d.handle,
   };
