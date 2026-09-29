@@ -1,112 +1,20 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { createHash } from "node:crypto";
-import {
-  chmod,
-  copyFile,
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  rm,
-  stat,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-
-const directory = fileURLToPath(new URL("../../browser-routing/", import.meta.url));
-const script = resolve(directory, "rule-manage.ts");
-const approvedSource = resolve(directory, "rules.v1.json");
-const testDirectory = fileURLToPath(new URL("./", import.meta.url));
-const approvedFixtureOwner = resolve(testDirectory, "fixtures.ts");
-const candidateFixtures = resolve(testDirectory, "rule-manage-process-fixtures.ts");
-const packageModules = resolve(directory, "../node_modules");
-const expectedIds = [
-  "WORK-SUFFIX-01",
-  "SHARED-PATH-01",
-  "SHARED-PATH-02",
-  "SHARED-PATH-03",
-  "SHARED-PATH-04",
-  "SHARED-PATH-05",
-  "SHARED-PATH-06",
-  "SHARED-PATH-07",
-  "SHARED-PATH-08",
-  "FALLBACK-01",
-];
-const temporaryDirectories: string[] = [];
-
-afterEach(async () => {
-  for (const path of temporaryDirectories.splice(0))
-    await rm(path, { recursive: true, force: true });
-});
-
-function digest(text: string): string {
-  return createHash("sha256").update(text).digest("hex");
-}
-
-async function sourceCopy() {
-  const folder = await mkdtemp(resolve(tmpdir(), "finicky-rules-process-"));
-  temporaryDirectories.push(folder);
-  await chmod(folder, 0o700);
-  const path = resolve(folder, "rules.v1.json");
-  await copyFile(approvedSource, path);
-  await chmod(path, 0o600);
-  const text = await readFile(path, "utf8");
-  return { folder, path, text, revision: digest(text) };
-}
-
-type FixtureOwner = "approved" | "candidate" | "candidate-without-negative";
-
-// A candidate owner extends an exact approved fixture copy with the hand-authored test evidence.
-function fixtureShim(owner: Exclude<FixtureOwner, "approved">): string {
-  const negative = owner === "candidate" ? ", candidateNegativeFixture" : "";
-  return `import { fixtureInventory as approved } from "./approved-fixtures.ts";
+import { holdsBaseline } from "./approved-baseline.ts";
 import {
-  candidateNegativeFixture,
-  candidatePositiveFixture,
-} from "./rule-manage-process-fixtures.ts";
+  approvedFixtureOwner,
+  approvedSource,
+  digest,
+  removeTemporaryDirectories,
+  approvedSourceCopy as sourceCopy,
+  stagedPackage,
+} from "./process-staging.ts";
 
-export const fixtureInventory = {
-  ...approved,
-  positives: [...approved.positives, candidatePositiveFixture],
-  negatives: [...approved.negatives${negative}],
-};
-`;
-}
+const script = fileURLToPath(new URL("../../browser-routing/rule-manage.ts", import.meta.url));
 
-// Stages byte-identical checked-in CLI source in a restrictive package copy. Its fixed relative
-// fixture import then loads the copy's fixture owner; the CLI has no fixture bypass.
-async function stagedPackage(owner: FixtureOwner) {
-  const root = await mkdtemp(resolve(tmpdir(), "finicky-rules-package-"));
-  temporaryDirectories.push(root);
-  await chmod(root, 0o700);
-  const sourceFolder = resolve(root, "browser-routing");
-  const testFolder = resolve(root, "tests", "browser-routing");
-  for (const folder of [sourceFolder, resolve(root, "tests"), testFolder]) {
-    await mkdir(folder, { mode: 0o700 });
-  }
-  const staged: string[] = [];
-  for (const name of await readdir(directory)) {
-    if (!name.endsWith(".ts")) continue;
-    await copyFile(resolve(directory, name), resolve(sourceFolder, name));
-    staged.push(resolve(sourceFolder, name));
-  }
-  if (owner === "approved") {
-    await copyFile(approvedFixtureOwner, resolve(testFolder, "fixtures.ts"));
-  } else {
-    await copyFile(approvedFixtureOwner, resolve(testFolder, "approved-fixtures.ts"));
-    await copyFile(candidateFixtures, resolve(testFolder, "rule-manage-process-fixtures.ts"));
-    await writeFile(resolve(testFolder, "fixtures.ts"), fixtureShim(owner));
-  }
-  for (const name of await readdir(testFolder)) staged.push(resolve(testFolder, name));
-  for (const path of staged) await chmod(path, 0o400);
-  await symlink(packageModules, resolve(root, "node_modules"));
-  const cli = resolve(sourceFolder, "rule-manage.ts");
-  expect(digest(await readFile(cli, "utf8")) === digest(await readFile(script, "utf8"))).toBe(true);
-  return cli;
-}
+afterEach(removeTemporaryDirectories);
 
 type RunOptions = Readonly<{ cli?: string; cwd?: string; json?: boolean }>;
 
@@ -210,7 +118,12 @@ describe("rule management CLI with an isolated private source copy", () => {
     const listedIds = Array.isArray(listData.rules)
       ? listData.rules.map((rule: unknown) => record(rule).id)
       : [];
-    expect(JSON.stringify(listedIds) === JSON.stringify(expectedIds)).toBe(true);
+    // The listing is the copy's own rules, and the copy keeps the approved baseline.
+    const copyIds = ruleDocument(copy.text).rules.map((rule) => rule.id);
+    expect(JSON.stringify(listedIds) === JSON.stringify(copyIds)).toBe(true);
+    expect(
+      holdsBaseline(listData.rules as { id: string; kind: string; destinationRole: string }[]),
+    ).toBe(true);
 
     const inspected = await run(copy.path, ["inspect", "SHARED-PATH-08"]);
     expect(inspected.exitCode).toBe(0);
@@ -419,8 +332,13 @@ describe("rule management CLI with an isolated private source copy", () => {
     const fixtureOwnerText = await readFile(approvedFixtureOwner, "utf8");
     const copy = await sourceCopy();
     const approvedRules = ruleDocument(copy.text).rules;
-    const candidateCli = await stagedPackage("candidate");
-    const approvedCli = await stagedPackage("approved");
+    const candidateCli = (
+      await stagedPackage({
+        positives: ["candidatePositiveFixture"],
+        negatives: ["candidateNegativeFixture"],
+      })
+    ).cli("rule-manage.ts");
+    const approvedCli = (await stagedPackage()).cli("rule-manage.ts");
     const request = JSON.stringify(candidateRule);
 
     const added = await run(
@@ -433,11 +351,16 @@ describe("rule management CLI with an isolated private source copy", () => {
     const addedText = await readFile(copy.path, "utf8");
     expect(machineResult(added).revision === digest(addedText)).toBe(true);
     const addedRules = ruleDocument(addedText).rules;
+    // The before-state IDs, with the new rule inserted before the fallback.
+    const beforeIds = approvedRules.map((rule) => rule.id);
     expect(addedRules.map((rule) => rule.id)).toEqual([
-      ...expectedIds.slice(0, -1),
+      ...beforeIds.slice(0, -1),
       "SHARED-PATH-90",
       "FALLBACK-01",
     ]);
+    expect(
+      holdsBaseline(addedRules as { id: string; kind: string; destinationRole: string }[]),
+    ).toBe(true);
     expect(JSON.stringify(addedRules.at(-2)) === request).toBe(true);
     expect(
       JSON.stringify(addedRules.filter((rule) => rule.id !== "SHARED-PATH-90")) ===
@@ -467,7 +390,9 @@ describe("rule management CLI with an isolated private source copy", () => {
 
   test("the staged CLI refuses the candidate without its authored negative neighbour", async () => {
     const copy = await sourceCopy();
-    const cli = await stagedPackage("candidate-without-negative");
+    const cli = (await stagedPackage({ positives: ["candidatePositiveFixture"] })).cli(
+      "rule-manage.ts",
+    );
     const added = await run(
       copy.path,
       ["add", "--request", "-", "--if-revision", copy.revision, "--reviewed-scope"],

@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { link, lstat, mkdir, open, readdir, unlink } from "node:fs/promises";
-import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { DESTINATION_ROLES, type DestinationRole } from "./matcher.ts";
+import { toolsHome } from "./tools-home.ts";
 
 // A captured link is private. It lives only in one owner-only record and is never printed.
 // A handle is unusable once LINK_TTL_MS has passed since capture; capture time and file time both
@@ -18,8 +18,6 @@ const MAX_RECORD_BYTES = 16_384;
 const handlePattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const recordName = /^([a-f0-9-]{36})\.json$/;
 const temporaryName = /^\.[a-f0-9-]{36}\.[a-f0-9-]{36}\.tmp$/;
-
-const linkStateDefault = join(homedir(), ".local", "state", "monash-tools", "link-intake");
 
 // `cleaned` counts files this call deleted before refusing, so the caller can report them.
 export class LinkError extends Error {
@@ -56,7 +54,10 @@ type Inspection =
 type SweepEntry = Readonly<{ live?: ListedLink; deleted: boolean }>;
 
 export function linkStateDir(value: string | undefined): string {
-  if (value === undefined) return linkStateDefault;
+  if (value === undefined) {
+    const { root } = toolsHome((code) => new LinkError(code));
+    return join(root, ".local", "state", "monash-tools", "link-intake");
+  }
   if (!isAbsolute(value) || value.includes("\0")) throw new LinkError("invalid-state-dir");
   return resolve(value);
 }

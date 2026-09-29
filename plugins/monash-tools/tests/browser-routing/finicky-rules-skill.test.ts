@@ -176,10 +176,14 @@ describe("finicky-rules skill", () => {
     // Independent oracle: the flags this skill names; Bun owns --silent and Git owns --stat.
     const flags = [...new Set(skill.match(/--[a-z][a-z-]*/g))].sort();
     expect(flags).toEqual([
+      "--check",
       "--expect",
       "--help",
+      "--id",
+      "--if-result",
       "--if-revision",
       "--json",
+      "--path-depth",
       "--request",
       "--reviewed-scope",
       "--silent",
@@ -227,15 +231,99 @@ describe("finicky-rules skill", () => {
     );
     // Independent oracle: the skill's human-mode handoff is the one exact-scope propose.
     const human = commands.filter(({ code }) => !code.includes("--json"));
-    expect(human.map(({ code }) => code)).toEqual(["bun run rules -- propose --url-handle HANDLE"]);
+    expect(human.map(({ code }) => code)).toEqual([
+      "bun run rules -- propose --url-handle HANDLE --id RULE_ID",
+    ]);
     expect(human.every(({ step }) => step.includes("in his own terminal"))).toBe(true);
     // Independent oracle: the redacted agent forms of the private-scope commands.
     const agent = commands.map(({ code }) => code);
     expect(agent.includes("bun --silent run rules -- inspect RULE_ID --json")).toBe(true);
-    expect(agent.includes("bun --silent run rules -- propose --url-handle HANDLE --json")).toBe(
-      true,
-    );
+    for (const code of [
+      "bun --silent run rules -- propose --url-handle HANDLE --json",
+      "bun --silent run rules -- propose --url-handle HANDLE --id RULE_ID --json",
+    ]) {
+      expect(agent.includes(code)).toBe(true);
+    }
     expect(commands.length >= 5).toBe(true);
+  });
+
+  // Wrong behaviour caught: a handle edit falls back to a request file, writes without the
+  // checked candidate, or its approval names nothing that binds the write to what Nathan saw.
+  test("a handle edit checks, then writes only the approved candidate", async () => {
+    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+    const between = (start: string, end: string) =>
+      (skill.split(start)[1]?.split(end)[0] ?? "").replace(/\s+/g, " ");
+    const handleSteps = between("1. **Propose.**", "7. **Test.**");
+    expect(handleSteps.length > 0).toBe(true);
+    // Independent oracle: request-file ritual that belongs only to Other edits.
+    for (const word of ["--request", "mode-600", "stat -f", "rules.v1.schema.json"]) {
+      expect(handleSteps.includes(word)).toBe(false);
+    }
+    const guarded = "--url-handle HANDLE --id RULE_ID --if-revision REVISION";
+    const check = between("4. **Check.**", "5. **Approval.**");
+    expect(check.includes(`rules -- add ${guarded} --check --json`)).toBe(true);
+    const approval = between("5. **Approval.**", "6. **Edit.**");
+    for (const phrase of ["rule ID", "`change`", "`candidateRevision`", "does not carry"]) {
+      expect(approval.includes(phrase)).toBe(true);
+    }
+    const write = between("6. **Edit.**", "7. **Test.**");
+    expect(
+      write.includes(`rules -- add ${guarded} --if-result CANDIDATE --reviewed-scope --json`),
+    ).toBe(true);
+    // Recapture after expiry keeps an approval only for an unchanged candidate.
+    expect(
+      write.includes("`link-expired`") && write.includes("`candidateRevision` is unchanged"),
+    ).toBe(true);
+    const otherEdits = between("**Other edits.**", "1. **Propose.**");
+    expect(otherEdits.includes("`--request -`") && otherEdits.includes("mode-600")).toBe(true);
+  });
+
+  // Wrong behaviour caught: the skill claims an independence refusal the CLI does not make, sends
+  // a personal handle to propose, or approves a request edit its write cannot bind to.
+  test("scopes independence, role and request binding as the real CLI does", async () => {
+    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+    const between = (start: string, end: string) =>
+      (skill.split(start)[1]?.split(end)[0] ?? "").replace(/\s+/g, " ");
+    const help = Bun.spawnSync(["bun", "browser-routing/rule-manage.ts", "--help"], {
+      cwd: packageRoot,
+    });
+    expect(help.exitCode).toBe(0);
+    const helpText = help.stdout.toString().replace(/\s+/g, " ");
+    const usage = helpUsage("browser-routing/rule-manage.ts").split("\n");
+
+    // Independent oracle: the two rule origins whose neighbour the CLI judges.
+    const fixtures = between("3. **Fixtures.**", "4. **Check.**");
+    expect(
+      fixtures.includes(
+        "For a rule generated from a handle, or a `url-prefix` scope a request adds or changes, the CLI refuses a neighbour equal to its own boundary example",
+      ),
+    ).toBe(true);
+    expect(
+      helpText.includes(
+        "of a rule generated from a HANDLE, or of a url-prefix scope that --request - adds or changes",
+      ),
+    ).toBe(true);
+
+    // The narrowing branch proposes from a work capture, never the personal handle.
+    const propose = between("1. **Propose.**", "2. **Exact-scope review.**");
+    for (const phrase of ["takes a `work-profile` handle", "`--expect work-profile`"]) {
+      expect(propose.includes(phrase)).toBe(true);
+    }
+    expect(helpText.includes("every HANDLE command needs a work-profile capture")).toBe(true);
+    const route = between("2. **Route.**", "3. **Discard.**");
+    expect(route.includes("Hold this handle for its step 7 only")).toBe(true);
+
+    // Request and removal writes carry the approved candidate, as their usage lines allow.
+    const otherEdits = between("**Other edits.**", "1. **Propose.**");
+    for (const phrase of [
+      "`--if-result CANDIDATE --reviewed-scope` in place of `--check` for an add or update",
+      "`--if-result CANDIDATE` in place of `--check` for a removal",
+    ]) {
+      expect(otherEdits.includes(phrase)).toBe(true);
+    }
+    for (const form of ["--request - --if-revision SHA256 [--if-result", "remove RULE_ID"]) {
+      expect(usage.some((line) => line.includes(form) && line.includes("--if-result"))).toBe(true);
+    }
   });
 
   // Wrong behaviour caught: a branch that leaves Check a link ends without discarding its handle,

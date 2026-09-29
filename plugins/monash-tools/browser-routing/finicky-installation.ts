@@ -1,18 +1,23 @@
 import { createHash, randomUUID } from "node:crypto";
 import { constants, type Stats } from "node:fs";
 import { link, lstat, mkdir, open, readdir, rename, unlink } from "node:fs/promises";
-import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fixtureInventory } from "../tests/browser-routing/fixtures.ts";
 import { parseRuleText, RuleDocumentError } from "./rule-document.ts";
 import { validateFixtureInventory } from "./rule-management.ts";
+import { toolsHome } from "./tools-home.ts";
 
 const sourceDefault = fileURLToPath(new URL("./rules.v1.json", import.meta.url));
 const entrypoint = fileURLToPath(new URL("./finicky.config.ts", import.meta.url));
 const candidateDefault = fileURLToPath(new URL("../dist/finicky-candidates/", import.meta.url));
-const stateDefault = join(homedir(), ".local", "state", "monash-tools", "finicky-install");
-const targetDefault = join(homedir(), ".finicky.js");
+// Home-derived defaults resolve at use, so an unsafe MONASH_TOOLS_HOME refuses through the CLI.
+const homePath =
+  (...parts: string[]) =>
+  () =>
+    join(toolsHome((code) => new InstallError(code)).root, ...parts);
+const stateDefault = homePath(".local", "state", "monash-tools", "finicky-install");
+const targetDefault = homePath(".finicky.js");
 const hashPattern = /^[a-f0-9]{64}$/;
 const idPattern = /^[a-f0-9-]{36}$/;
 
@@ -63,8 +68,8 @@ export type InstallPaths = Readonly<{
 }>;
 
 export function installPaths(input: Record<string, unknown>): InstallPaths {
-  const sourcePath = pathField(input.sourcePath, sourceDefault);
-  const candidateDir = pathField(input.candidateDir, candidateDefault);
+  const sourcePath = pathField(input.sourcePath, () => sourceDefault);
+  const candidateDir = pathField(input.candidateDir, () => candidateDefault);
   const targetPath = pathField(input.targetPath, targetDefault);
   const stateDir = pathField(input.stateDir, stateDefault);
   if (basename(sourcePath) !== "rules.v1.json" || basename(targetPath) !== ".finicky.js") {
@@ -85,8 +90,8 @@ function containsPath(parent: string, child: string): boolean {
   return part === "" || (!part.startsWith("..") && !isAbsolute(part));
 }
 
-function pathField(value: unknown, fallback: string): string {
-  if (value === undefined) return fallback;
+function pathField(value: unknown, fallback: () => string): string {
+  if (value === undefined) return fallback();
   if (typeof value !== "string" || !isAbsolute(value) || value.includes("\0")) {
     throw new InstallError("invalid-path");
   }
