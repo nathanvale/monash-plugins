@@ -291,6 +291,7 @@ describe("production runner against the real link CLI", () => {
     try {
       const view = await checkCopiedLink({ readClipboard: async () => WORK_LINK, run: alternate });
       expect(view.status).toBe("diagnosis");
+      expect(view.title).toMatch(/ \(alternate tools home\)$/);
       expect(row(view, "Target location")).toBe("alternate tools home");
       // Present only because the CLI looked under the alternate home; the normal run saw absent.
       expect(row(view, "Installed target")).toBe("present (alternate tools home)");

@@ -113,7 +113,7 @@ describe("Check Copied Link journey", () => {
     expectRedacted(view);
     expect(row(view, "Matched rule")).toBe("none");
     expect(row(view, "Finding")).toBe("unrecognized");
-    expect(view.title).toBe("Unrecognized finding");
+    expect(view.title).toBe("Unrecognized finding (target location unrecognized)");
     expect(row(view, "Target location")).toBe("unrecognized");
   });
 
@@ -151,6 +151,7 @@ describe("Check Copied Link journey", () => {
 
   test("labels the normal home target without a caution", async () => {
     const view = await agreeingView("home");
+    expect(view.title).toBe("Source and install agree");
     expect(row(view, "Target location")).toBe("normal home");
     expect(row(view, "Installed target")).toBe("present");
     expect(view.nextAction.startsWith(agree)).toBe(true);
@@ -158,7 +159,7 @@ describe("Check Copied Link journey", () => {
 
   test("labels an alternate tools home target and cautions before the finding", async () => {
     const view = await agreeingView("override");
-    expect(view.title).toBe("Source and install agree");
+    expect(view.title).toBe("Source and install agree (alternate tools home)");
     expect(row(view, "Target location")).toBe("alternate tools home");
     expect(row(view, "Installed target")).toBe("present (alternate tools home)");
     expect(view.nextAction).toMatch(
@@ -171,6 +172,7 @@ describe("Check Copied Link journey", () => {
   for (const source of [undefined, null, "Home", "overridden", 1, SYNTHETIC_LINK, "/private-path-canary"]) {
     test(`never presents an unknown target location (${String(source).slice(0, 20)}) as the normal home`, async () => {
       const view = await agreeingView(source);
+      expect(view.title).toBe("Source and install agree (target location unrecognized)");
       expect(row(view, "Target location")).toBe("unrecognized");
       expect(row(view, "Installed target")).toBe("present (unrecognized)");
       expect(view.nextAction).toMatch(
@@ -212,6 +214,42 @@ describe("Check Copied Link journey", () => {
     }
     expect(titles.size).toBe(8);
   });
+
+  // The heading is the most prominent claim, so no finding may read as a normal-home result
+  // unless the CLI said it checked the normal home.
+  const allFindings = [
+    "source-missing-work-route",
+    "source-routes-to-work",
+    "install-absent",
+    "install-differs-from-source",
+    "source-and-install-agree",
+    "install-identity-unknown",
+    "source-rules-invalid",
+    "source-rejects-link",
+    "future-finding",
+  ];
+  for (const [source, qualifier] of [
+    ["override", " (alternate tools home)"],
+    [undefined, " (target location unrecognized)"],
+    ["private-path-canary", " (target location unrecognized)"],
+  ] as const) {
+    test(`qualifies every finding heading for target location ${String(source)}`, async () => {
+      for (const finding of allFindings) {
+        const home = await checkCopiedLink({
+          readClipboard: clipboard(SYNTHETIC_LINK).readClipboard,
+          run: recorder(() => exited(successEnvelope("capture", diagnosisData({ finding })))).run,
+        });
+        const other = await checkCopiedLink({
+          readClipboard: clipboard(SYNTHETIC_LINK).readClipboard,
+          run: recorder(() => exited(successEnvelope("capture", diagnosisData({ finding, defaultsSource: source }))))
+            .run,
+        });
+        expect(home.title).not.toContain("(");
+        expect(other.title).toBe(`${home.title}${qualifier}`);
+        expectRedacted(other);
+      }
+    });
+  }
 });
 
 describe("clipboard gate", () => {

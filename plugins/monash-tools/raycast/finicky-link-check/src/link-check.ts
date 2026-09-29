@@ -311,16 +311,20 @@ function sourceOutcome(d: Diagnosis): string {
 }
 
 // Only the normal home target is the one Finicky reads, so any other location qualifies the
-// installed-target value itself and can never render as the bare normal-home state.
-const targetLocation: Readonly<Record<DefaultsSource, Readonly<{ label: string; caution: string | null }>>> = {
-  home: { label: "normal home", caution: null },
+// heading and the installed-target value, and can never render as the bare normal-home state.
+const targetLocation: Readonly<
+  Record<DefaultsSource, Readonly<{ label: string; heading: string | null; caution: string | null }>>
+> = {
+  home: { label: "normal home", heading: null, caution: null },
   override: {
     label: "alternate tools home",
+    heading: "alternate tools home",
     caution:
       "MONASH_TOOLS_HOME points the CLI at an alternate tools home, so the install rows describe that target, not the normal home target Finicky reads.",
   },
   unrecognized: {
     label: "unrecognized",
+    heading: "target location unrecognized",
     caution:
       "The CLI did not say which Finicky target it checked, so the install rows may not describe the normal home target.",
   },
@@ -354,10 +358,10 @@ function diagnosisRows(d: Diagnosis): Row[] {
 
 function diagnosisView(d: Diagnosis): ViewModel {
   const text = findingText[d.finding];
-  const caution = targetLocation[d.defaultsSource].caution;
+  const { heading, caution } = targetLocation[d.defaultsSource];
   return {
     status: "diagnosis",
-    title: text.title,
+    title: heading === null ? text.title : `${text.title} (${heading})`,
     message: "Diagnosis from the Finicky link CLI. The link itself is never shown.",
     nextAction: caution === null ? text.nextAction : `${caution} ${text.nextAction}`,
     rows: diagnosisRows(d),

@@ -20,8 +20,8 @@ One view command, **Check Copied Link**:
    on refusal the cause code, which must be one of the CLI's known codes. Anything else shows as
    `unrecognized`. The CLI's free text is never rendered. **Target location** says whether the
    CLI checked the normal home target or an alternate one set by `MONASH_TOOLS_HOME`. Any location
-   other than the normal home also appears in the **Installed target** value and opens the next
-   action with a caution, so an alternate or unknown target never passes for the one Finicky
+   other than the normal home also qualifies the heading and the **Installed target** value and
+   opens the next action with a caution, so an alternate or unknown target never passes for the one Finicky
    reads. The location is shown as a label only, never as a path.
 4. Actions: **Copy Handle** (concealed from clipboard history), **Diagnose Again** (`⌘R`, uses
    the handle) and **Discard Link** (`⌃X`, `link discard HANDLE`).
@@ -35,6 +35,12 @@ cache or AI tools. `tests/surface-guard.test.ts` pins that surface.
 - **Bun Executable**: absolute path to `bun`. Raycast's Node process does not see mise shims.
 - **monash-tools Package Folder**: the `plugins/monash-tools` checkout that has the `link`
   script.
+
+Point the package folder at an unmodified `plugins/monash-tools` checkout; that is the only
+supported setup. The Target location label comes from the CLI's `defaultsSource`, which reports
+only whether `MONASH_TOOLS_HOME` moved the default target. A custom package whose `link` script
+bakes in `--target` (as the contract test's wrappers do) still reports `home`, so the view would
+say `normal home` for a target that is not the normal one.
 
 ## Checks
 
