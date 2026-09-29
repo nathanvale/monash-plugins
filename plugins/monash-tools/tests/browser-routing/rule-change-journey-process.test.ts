@@ -286,6 +286,10 @@ describe("captured link to reviewable rule change", () => {
       true,
     ]);
     expect("candidateRevision" in suggested || "fixtureBinding" in suggested).toBe(false);
+    // Depth only narrows the three captured segments; it never reaches host-wide.
+    for (const depth of ["0", "4"]) {
+      refused(await rules(space, ["propose", ...edit(handle, depth)]), "path-depth-out-of-range");
+    }
 
     const proposal = ok(await rules(space, ["propose", ...edit(handle, "1")]));
     const candidate = String(proposal.candidateRevision);
