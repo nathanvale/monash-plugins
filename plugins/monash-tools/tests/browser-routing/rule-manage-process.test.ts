@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { holdsBaseline } from "./approved-baseline.ts";
 import {
   approvedFixtureOwner,
   approvedSource,
@@ -12,18 +13,6 @@ import {
 } from "./process-staging.ts";
 
 const script = fileURLToPath(new URL("../../browser-routing/rule-manage.ts", import.meta.url));
-const expectedIds = [
-  "WORK-SUFFIX-01",
-  "SHARED-PATH-01",
-  "SHARED-PATH-02",
-  "SHARED-PATH-03",
-  "SHARED-PATH-04",
-  "SHARED-PATH-05",
-  "SHARED-PATH-06",
-  "SHARED-PATH-07",
-  "SHARED-PATH-08",
-  "FALLBACK-01",
-];
 
 afterEach(removeTemporaryDirectories);
 
@@ -129,7 +118,12 @@ describe("rule management CLI with an isolated private source copy", () => {
     const listedIds = Array.isArray(listData.rules)
       ? listData.rules.map((rule: unknown) => record(rule).id)
       : [];
-    expect(JSON.stringify(listedIds) === JSON.stringify(expectedIds)).toBe(true);
+    // The listing is the copy's own rules, and the copy keeps the approved baseline.
+    const copyIds = ruleDocument(copy.text).rules.map((rule) => rule.id);
+    expect(JSON.stringify(listedIds) === JSON.stringify(copyIds)).toBe(true);
+    expect(
+      holdsBaseline(listData.rules as { id: string; kind: string; destinationRole: string }[]),
+    ).toBe(true);
 
     const inspected = await run(copy.path, ["inspect", "SHARED-PATH-08"]);
     expect(inspected.exitCode).toBe(0);
@@ -357,11 +351,16 @@ describe("rule management CLI with an isolated private source copy", () => {
     const addedText = await readFile(copy.path, "utf8");
     expect(machineResult(added).revision === digest(addedText)).toBe(true);
     const addedRules = ruleDocument(addedText).rules;
+    // The before-state IDs, with the new rule inserted before the fallback.
+    const beforeIds = approvedRules.map((rule) => rule.id);
     expect(addedRules.map((rule) => rule.id)).toEqual([
-      ...expectedIds.slice(0, -1),
+      ...beforeIds.slice(0, -1),
       "SHARED-PATH-90",
       "FALLBACK-01",
     ]);
+    expect(
+      holdsBaseline(addedRules as { id: string; kind: string; destinationRole: string }[]),
+    ).toBe(true);
     expect(JSON.stringify(addedRules.at(-2)) === request).toBe(true);
     expect(
       JSON.stringify(addedRules.filter((rule) => rule.id !== "SHARED-PATH-90")) ===

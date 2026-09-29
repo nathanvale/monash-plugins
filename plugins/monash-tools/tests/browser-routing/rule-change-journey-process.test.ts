@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { lstat, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { holdsBaseline } from "./approved-baseline.ts";
 import { fixtureInventory as approvedInventory } from "./fixtures.ts";
 import {
   approvedFixtureOwner,
@@ -41,19 +42,6 @@ const markers = [
   "other-journey",
   "query-journey",
 ] as const;
-// Independent oracle: the approved rule IDs, in order.
-const approvedIds = [
-  "WORK-SUFFIX-01",
-  "SHARED-PATH-01",
-  "SHARED-PATH-02",
-  "SHARED-PATH-03",
-  "SHARED-PATH-04",
-  "SHARED-PATH-05",
-  "SHARED-PATH-06",
-  "SHARED-PATH-07",
-  "SHARED-PATH-08",
-  "FALLBACK-01",
-];
 const authoredPair: FixtureSelection = {
   positives: ["journeyPositiveFixture"],
   negatives: ["journeyNegativeFixture"],
@@ -82,6 +70,11 @@ const initialState = {
 afterEach(removeTemporaryDirectories);
 
 type Run = Readonly<{ exitCode: number; stdout: string; stderr: string }>;
+
+// Hermetic defaults: an ambient MONASH_TOOLS_HOME would change every envelope's defaultsSource.
+const homeDefaults = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => name !== "MONASH_TOOLS_HOME"),
+);
 
 // Every machine-mode run, for the privacy scan.
 const machineRuns: Run[] = [];
@@ -126,6 +119,7 @@ async function spawn(
   ).toBe(false);
   const child = Bun.spawn([process.execPath, "run", cli, ...args], {
     cwd,
+    env: homeDefaults,
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
@@ -236,6 +230,17 @@ async function expectSource(space: Journey, text: string): Promise<void> {
   expect(await readdir(space.sourceFolder)).toEqual(["rules.v1.json"]);
 }
 
+// The staged copy's IDs before any edit: the oracle for where an edit inserts its rule.
+async function originalIds(space: Journey): Promise<unknown[]> {
+  const rules = jsonRecord(space.original).rules as {
+    id: string;
+    kind: string;
+    destinationRole: string;
+  }[];
+  expect(holdsBaseline(rules)).toBe(true);
+  return rules.map((rule) => rule.id);
+}
+
 async function ruleIds(space: Journey): Promise<unknown[]> {
   const document = jsonRecord(await readFile(space.source, "utf8"));
   return (document.rules as unknown[]).map((rule) => record(rule).id);
@@ -295,7 +300,9 @@ describe("captured link to reviewable rule change", () => {
     const revision = await currentRevision(space);
 
     const suggested = ok(await rules(space, ["propose", "--url-handle", handle]));
-    expect(suggested.suggestedId).toBe("SHARED-PATH-09");
+    // An unused shared-path ID; the engine's baseline row pins the exact next number.
+    const unused = !(await originalIds(space)).includes(suggested.suggestedId);
+    expect(/^SHARED-PATH-\d{2}$/.test(String(suggested.suggestedId)) && unused).toBe(true);
     expect([suggested.pathDepth, suggested.maxPathDepth, suggested.revision === revision]).toEqual([
       3,
       3,
@@ -318,6 +325,7 @@ describe("captured link to reviewable rule change", () => {
         boundary: "adjacent-path",
         approval: "required",
         queryIgnored: true,
+        defaultsSource: "home",
         id: "SHARED-PATH-91",
         destinationRole: "work-profile",
         pathDepth: 1,
@@ -410,7 +418,7 @@ describe("captured link to reviewable rule change", () => {
     });
     await approvedEdit(space, "add", handle, "1");
     expect(await ruleIds(space)).toEqual([
-      ...approvedIds.slice(0, -1),
+      ...(await originalIds(space)).slice(0, -1),
       "SHARED-PATH-92",
       "SHARED-PATH-91",
       "FALLBACK-01",
@@ -432,6 +440,7 @@ describe("captured link to reviewable rule change", () => {
     expect({ ...checked, revision: checked.revision === revision } as unknown).toEqual({
       id: "SHARED-PATH-91",
       change: "new",
+      defaultsSource: "home",
       revision: true,
       candidateRevision: candidate,
     });
@@ -446,14 +455,19 @@ describe("captured link to reviewable rule change", () => {
     const written = ok(
       await rules(space, [...write, "--if-result", candidate, "--reviewed-scope"]),
     );
-    expect(written).toEqual({ id: "SHARED-PATH-91", change: "new", revision: candidate });
+    expect(written).toEqual({
+      id: "SHARED-PATH-91",
+      change: "new",
+      defaultsSource: "home",
+      revision: candidate,
+    });
     const addedText = await readFile(space.source, "utf8");
     expect(digest(addedText) === candidate).toBe(true);
     await expectSource(space, addedText);
 
     // Removing the inserted rule's JSON yields the approved bytes: IDs, order and destinations.
     expect(await ruleIds(space)).toEqual([
-      ...approvedIds.slice(0, -1),
+      ...(await originalIds(space)).slice(0, -1),
       "SHARED-PATH-91",
       "FALLBACK-01",
     ]);
@@ -603,7 +617,7 @@ describe("captured link to reviewable rule change", () => {
     expect((await diagnosis(space, moved)).matchedRuleId).toBe("SHARED-PATH-91");
     expect((await diagnosis(space, work)).destinationRole).toBe("personal-profile");
     expect(await ruleIds(space)).toEqual([
-      ...approvedIds.slice(0, -1),
+      ...(await originalIds(space)).slice(0, -1),
       "SHARED-PATH-91",
       "FALLBACK-01",
     ]);
@@ -679,7 +693,7 @@ describe("captured link to reviewable rule change", () => {
       true,
     );
     expect(await ruleIds(space)).toEqual([
-      ...approvedIds.slice(0, -1),
+      ...(await originalIds(space)).slice(0, -1),
       "SHARED-PATH-91",
       "FALLBACK-01",
     ]);
@@ -740,7 +754,7 @@ describe("captured link to reviewable rule change", () => {
       true,
     );
     expect(await ruleIds(space)).toEqual([
-      ...approvedIds.slice(0, -1),
+      ...(await originalIds(space)).slice(0, -1),
       "SHARED-PATH-91",
       "FALLBACK-01",
     ]);
@@ -771,7 +785,12 @@ describe("captured link to reviewable rule change", () => {
     expect(checked.candidateRevision === revision).toBe(true);
     const write = [...guard, "--if-result", revision, "--reviewed-scope"];
     const written = ok(await rules(space, ["update", ...edit(work, "1"), ...write]));
-    expect(written).toEqual({ id: "SHARED-PATH-91", change: "same", revision });
+    expect(written).toEqual({
+      id: "SHARED-PATH-91",
+      change: "same",
+      defaultsSource: "home",
+      revision,
+    });
     await expectSource(space, reviewed);
     expect((await stat(space.source)).ino).toBe(inode);
   });

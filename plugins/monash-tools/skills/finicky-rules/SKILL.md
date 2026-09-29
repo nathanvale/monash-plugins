@@ -143,7 +143,8 @@ handle commands:
    `expectedRuleId`, in `negatives` with a `fixtureId` equal to the rule's
    `negativeFixtureId`, or in `workNegatives`. For an add, he writes both; for
    an update, he retargets both to the new scope; for a removal, he retires
-   every fixture that names the rule ID. A narrowing's personal link makes a
+   every fixture that names the rule ID and, for an approved rule, its entry
+   in `tests/browser-routing/approved-baseline.ts`. A narrowing's personal link makes a
    good neighbour, and a second work page makes a good positive. A neighbour
    counts as independent when Nathan chose it. For a rule generated from a
    handle, or a `url-prefix` scope a request adds or changes, the CLI refuses

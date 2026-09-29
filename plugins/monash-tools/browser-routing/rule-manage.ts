@@ -22,6 +22,7 @@ import {
   sourceRevision,
   suggestedRuleId,
 } from "./rule-management.ts";
+import { type DefaultsSource, toolsHome } from "./tools-home.ts";
 
 const defaultSourcePath = fileURLToPath(new URL("./rules.v1.json", import.meta.url));
 const inventory = fixtureInventory;
@@ -53,7 +54,14 @@ Nathan runs the human form in his own terminal. --url-handle also deletes expire
 Rule edits do not build, install, or dispatch Finicky.
 `;
 
-type LinkSource = Readonly<{ handle: string; stateDir: string; id?: string; pathDepth?: number }>;
+// defaultsSource labels the root of the default link state, whether or not a flag overrides it.
+type LinkSource = Readonly<{
+  handle: string;
+  stateDir: string;
+  defaultsSource: DefaultsSource;
+  id?: string;
+  pathDepth?: number;
+}>;
 
 type LinkEditSource = LinkSource & Readonly<{ id: string }>;
 
@@ -194,9 +202,11 @@ function linkSource(values: Invocation["values"]): LinkSource | undefined {
   if (!handle) return undefined;
   const depth = values["path-depth"];
   if (depth !== undefined && !/^\d{1,4}$/.test(depth)) throw new RuleDocumentError("invalid-usage");
+  const { defaultsSource } = toolsHome((code) => new LinkError(code));
   return {
     handle,
     stateDir: linkStateDir(values["link-state-dir"]),
+    defaultsSource,
     ...(values.id === undefined ? {} : { id: values.id }),
     ...(depth === undefined ? {} : { pathDepth: Number(depth) }),
   };
@@ -316,6 +326,10 @@ const repairQuestions = new Map([
     "Which unused rule ID should this route take? propose without --id suggests one.",
   ],
   [
+    "unsafe-tools-home",
+    "Can MONASH_TOOLS_HOME name an absolute directory you own with mode 700, or be unset?",
+  ],
+  [
     "unsupported-link-update",
     "Can Nathan author this rule's reviewed JSON for --request -? A link cannot express its kind.",
   ],
@@ -431,14 +445,19 @@ async function editSource(
   }
 }
 
+// A proposal from a HANDLE carries the label of its link state's default root.
+type HandleProposal = LinkProposal & Readonly<{ defaultsSource?: DefaultsSource }>;
+
 // Redacted labels shared by every proposal; the exact scope appears only in human mode.
-function proposalLabels(proposal: LinkProposal) {
+function proposalLabels(proposal: HandleProposal) {
+  const { defaultsSource } = proposal;
   return {
     kind: proposal.kind,
     scope: "exact-host-and-path",
     boundary: "adjacent-path",
     approval: "required",
     queryIgnored: proposal.queryIgnored,
+    ...(defaultsSource === undefined ? {} : { defaultsSource }),
   };
 }
 
@@ -464,7 +483,7 @@ function showProposal(proposal: LinkProposal, json: boolean): void {
 }
 
 function showLinkProposal(
-  proposal: LinkProposal,
+  proposal: HandleProposal,
   revision: string,
   suggestedId: string,
   json: boolean,
@@ -504,7 +523,7 @@ function bindingLines(binding: FixtureBinding): string[] {
 
 type Candidate = Readonly<{
   plan: LinkChange;
-  proposal: LinkProposal;
+  proposal: HandleProposal;
   current: RouteRule | undefined;
   revision: string;
   candidateRevision: string;
@@ -572,13 +591,14 @@ function showRule(document: RuleDocument, id: string, json: boolean): void {
 
 // The captured link read once through its handle. A generated rule is a work route, so every
 // proposal needs a work-profile capture.
-async function linkProposal(link: LinkSource): Promise<LinkProposal> {
+async function linkProposal(link: LinkSource): Promise<HandleProposal> {
   const { record } = await readLink(link.stateDir, link.handle);
   if (record.expected !== "work-profile") {
     throw new RuleDocumentError("expectation-mismatch");
   }
   const proposal = proposeRule(record.url, link.pathDepth);
-  return { ...proposal, queryIgnored: proposal.queryIgnored || record.queryOrFragmentDropped };
+  const queryIgnored = proposal.queryIgnored || record.queryOrFragmentDropped;
+  return { ...proposal, queryIgnored, defaultsSource: link.defaultsSource };
 }
 
 async function runPropose(command: ProposeCommand, json: boolean): Promise<void> {
@@ -597,7 +617,10 @@ async function runPropose(command: ProposeCommand, json: boolean): Promise<void>
   showCandidate({ plan, proposal, current, revision, candidateRevision: draft.revision }, json);
 }
 
-type RequestedChange = Readonly<{ change: RuleChange; summary?: { id: string; change: string } }>;
+type RequestedChange = Readonly<{
+  change: RuleChange;
+  summary?: { id: string; change: string; defaultsSource: DefaultsSource };
+}>;
 
 async function requestedChange(
   command: EditCommand,
@@ -607,7 +630,8 @@ async function requestedChange(
   if (command.link) {
     const proposal = await linkProposal(command.link);
     const plan = linkChange(document, command.link.id, proposal, command.kind);
-    return { change: plan.edit, summary: { id: command.link.id, change: plan.change } };
+    const { id, defaultsSource } = command.link;
+    return { change: plan.edit, summary: { id, change: plan.change, defaultsSource } };
   }
   let rule: unknown;
   try {
