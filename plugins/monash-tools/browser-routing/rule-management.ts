@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import {
   asRuleId,
   createRouteDecider,
@@ -33,7 +34,8 @@ export type FixtureInventory = Readonly<{
 }>;
 
 // A rule change before scope review. boundaryExample is the neighbour the CLI suggested for a
-// link-generated rule; a negative fixture equal to it is not independent evidence.
+// link-generated rule; a negative fixture equal to it is not independent evidence. A new
+// url-prefix rule from a request is judged against the suggestion propose would give it.
 export type RuleChange = Readonly<
   | { action: "add" | "update"; rule: unknown; boundaryExample?: string }
   | { action: "remove"; id: string }
@@ -156,26 +158,35 @@ function addRule(editable: EditableRules, candidate: PositiveRule, rawRule: unkn
   editable.rawRules.splice(later, 0, rawRule);
 }
 
-function updateRule(editable: EditableRules, candidate: PositiveRule, rawRule: unknown): void {
+// A request is written as authored. A generated rule's key order is the CLI's own, so a generated
+// rule equal to the current one keeps its bytes and returns false: the update is a no-op.
+function updateRule(
+  editable: EditableRules,
+  candidate: PositiveRule,
+  rawRule: unknown,
+  generated: boolean,
+): boolean {
   const index = editable.rules.findIndex((item) => item.id === candidate.id);
   if (index < 0) throw new RuleDocumentError("rule-not-found");
+  if (generated && isDeepStrictEqual(editable.rules[index], candidate)) return false;
   editable.rules[index] = candidate;
   editable.rawRules[index] = rawRule;
+  return true;
 }
 
-// Returns the edited rule ID.
-function editRules(editable: EditableRules, change: RuleChange): string {
+// Returns the edited rule ID, and whether the rules changed at all.
+function editRules(editable: EditableRules, change: RuleChange): [string, boolean] {
   if (change.action === "remove") {
     removeRule(editable, change.id);
-    return change.id;
+    return [change.id, true];
   }
   const candidate = parseCandidate(change.rule);
-  if (change.action === "add") {
-    addRule(editable, candidate, change.rule);
-  } else {
-    updateRule(editable, candidate, change.rule);
+  if (change.action === "update") {
+    const generated = change.boundaryExample !== undefined;
+    return [candidate.id, updateRule(editable, candidate, change.rule, generated)];
   }
-  return candidate.id;
+  addRule(editable, candidate, change.rule);
+  return [candidate.id, true];
 }
 
 function assertCurrent(currentText: string, expectedRevision: string): void {
@@ -184,17 +195,29 @@ function assertCurrent(currentText: string, expectedRevision: string): void {
   }
 }
 
-type Draft = Readonly<{ editedId: string; revision: string; rules: RouteRule[]; text: string }>;
+type Draft = Readonly<{
+  editedId: string;
+  revision: string;
+  rules: RouteRule[];
+  text: string;
+  unchanged: boolean;
+}>;
 
+// An unchanged rule leaves the current file as it is: the same bytes and revision.
 function editedDraft(currentText: string, expectedRevision: string, change: RuleChange): Draft {
   assertCurrent(currentText, expectedRevision);
   const current = parseRuleText(currentText);
   const raw = JSON.parse(currentText) as { $schema?: string; schemaVersion: 1; rules: unknown[] };
   const editable: EditableRules = { rawRules: [...raw.rules], rules: [...current.rules] };
-  const editedId = editRules(editable, change);
+  const [editedId, changed] = editRules(editable, change);
+  if (!changed) {
+    const rules = [...current.rules];
+    return { editedId, revision: expectedRevision, rules, text: currentText, unchanged: true };
+  }
   const parsed = parseRuleDocument({ schemaVersion: 1, rules: editable.rawRules });
   const text = `${JSON.stringify({ ...raw, rules: editable.rawRules }, null, 2)}\n`;
-  return { editedId, revision: sourceRevision(text), rules: [...parsed.rules], text };
+  const revision = sourceRevision(text);
+  return { editedId, revision, rules: [...parsed.rules], text, unchanged: false };
 }
 
 // Host and path only, as the matcher reads them: scheme, query and fragment cannot disguise a copy.
@@ -205,6 +228,22 @@ function routePoint(text: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+// The adjacent-path neighbour propose prints for a url-prefix scope.
+function neighbourSuggestion(origin: string, pathPrefix: string): string {
+  return `${origin}${pathPrefix}-personal-neighbour`;
+}
+
+// Only newly authored evidence is judged: the negative of a rule generated from a link, or of a
+// new url-prefix rule from a request. A no-op link update and a manual update keep their reviewed
+// evidence, so approved neighbours need no re-authoring.
+function judgedBoundary(change: RuleChange, draft: Draft): string | undefined {
+  if (change.action === "remove" || draft.unchanged) return undefined;
+  if (change.boundaryExample !== undefined) return change.boundaryExample;
+  const rule = draft.rules.find((item) => item.id === draft.editedId);
+  if (change.action !== "add" || rule?.kind !== "url-prefix") return undefined;
+  return neighbourSuggestion(`https://${rule.host}`, rule.pathPrefix);
 }
 
 function assertIndependent(inventory: FixtureInventory, id: string, boundaryExample: string): void {
@@ -229,8 +268,8 @@ export function draftRuleEdit(
   return { revision, text };
 }
 
-// Full validation without a write or scope review: the whole fixture inventory, and for a
-// link-generated rule the independence of its own negative neighbour.
+// Full validation without a write or scope review: the whole fixture inventory, and for newly
+// authored evidence the independence of the edited rule's own negative neighbour.
 export function checkRuleEdit(
   currentText: string,
   expectedRevision: string,
@@ -239,9 +278,8 @@ export function checkRuleEdit(
 ): Readonly<{ revision: string; text: string }> {
   const draft = editedDraft(currentText, expectedRevision, change);
   validateFixtureInventory(draft.rules, inventory);
-  if (change.action !== "remove" && change.boundaryExample !== undefined) {
-    assertIndependent(inventory, draft.editedId, change.boundaryExample);
-  }
+  const boundary = judgedBoundary(change, draft);
+  if (boundary !== undefined) assertIndependent(inventory, draft.editedId, boundary);
   return { revision: draft.revision, text: draft.text };
 }
 
@@ -301,7 +339,7 @@ export function proposeRule(urlText: string, pathDepth?: number): LinkProposal {
   }
   const { depth, maxPathDepth, pathPrefix } = trimmedPath(fullPath, pathDepth);
   return {
-    boundaryExample: `${url.origin}${pathPrefix}-personal-neighbour`,
+    boundaryExample: neighbourSuggestion(url.origin, pathPrefix),
     kind: "url-prefix",
     match: { host: url.hostname, pathPrefix },
     maxPathDepth,

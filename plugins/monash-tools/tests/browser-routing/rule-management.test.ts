@@ -161,7 +161,7 @@ describe("private rule document", () => {
           expectedRuleId: "FALLBACK-01",
           fixtureId: "NEG-SHARED-09",
           positiveRuleId: "SHARED-PATH-09",
-          url: "https://new.example.invalid/work-personal-neighbour",
+          url: "https://new.example.invalid/workshop/7",
         },
       ],
     };
@@ -291,6 +291,32 @@ describe("private rule document", () => {
     expect(
       parseRuleManageArgs(["remove", "SHARED-PATH-08", "--if-revision", revision, "--check"]),
     ).toMatchObject({ kind: "remove", check: true });
+  });
+
+  // Wrong behaviour caught: a request or removal write that cannot bind to the candidate Nathan
+  // approved, or that accepts a malformed or check-time result.
+  test("request and removal writes can bind to the approved candidate hash", () => {
+    const revision = sourceRevision(source);
+    const request = ["update", "--request", "-", "--if-revision", revision];
+    const remove = ["remove", "SHARED-PATH-08", "--if-revision", revision];
+    expect(
+      parseRuleManageArgs([...request, "--if-result", revision, "--reviewed-scope"]),
+    ).toMatchObject({ kind: "update", check: false, expectedResult: revision });
+    expect(parseRuleManageArgs([...remove, "--if-result", revision])).toMatchObject({
+      kind: "remove",
+      check: false,
+      expectedResult: revision,
+    });
+    // Binding stays optional, so existing reviewed requests keep working.
+    expect("expectedResult" in parseRuleManageArgs([...request, "--reviewed-scope"])).toBe(false);
+    // Independent oracle: each refused combination and its code.
+    const rows = [
+      [[...request, "--if-result", "x", "--reviewed-scope"], "result-required"],
+      [[...remove, "--if-result", "x"], "result-required"],
+      [[...request, "--if-result", revision, "--check"], "invalid-usage"],
+      [[...remove, "--if-result", revision, "--check"], "invalid-usage"],
+    ] as const;
+    for (const [args, code] of rows) expect(() => parseRuleManageArgs(args)).toThrow(code);
   });
 
   test("proposal keeps an exact path and offers an adjacent boundary without source effects", () => {
@@ -506,10 +532,16 @@ describe("rule change from a captured link", () => {
     );
     const authored = withNegative("https://engine.example.invalid/tenant-engine/archive");
     const checked = checkRuleEdit(source, revision, plan.edit, authored);
-    // A reviewed request carries no CLI suggestion, so only a link-generated rule is judged.
+    // A new url-prefix rule from a request is judged against the suggestion propose gives it.
     const { boundaryExample: _, ...request } = plan.edit;
-    expect(checkRuleEdit(source, revision, request, copied).revision).toBe(
-      draftRuleEdit(source, revision, request).revision,
+    expect(() => checkRuleEdit(source, revision, request, copied)).toThrow(
+      "negative-fixture-not-independent",
+    );
+    // A manual update keeps its reviewed evidence, so an existing neighbour is never re-judged.
+    const added = applyRuleEdit(source, revision, { ...request, reviewedScope: true }, authored);
+    const update = { action: "update", rule: request.rule } as const;
+    expect(checkRuleEdit(added.text, added.revision, update, copied).revision).toBe(
+      draftRuleEdit(added.text, added.revision, update).revision,
     );
 
     // One candidate hash from propose, check, and the reviewed write.
@@ -522,5 +554,34 @@ describe("rule change from a captured link", () => {
     );
     expect(written.revision).toBe(checked.revision);
     expect(sourceRevision(written.text)).toBe(checked.revision);
+  });
+  // Wrong behaviour caught: a same-scope link update of an approved rule asks Nathan to re-author
+  // approved evidence, or rewrites the approved bytes in the CLI's own key order.
+  test("a same-scope link update of an approved rule is a no-op", () => {
+    const revision = sourceRevision(source);
+    const document = parseRuleText(source);
+    const approved = document.rules.filter((rule) => rule.kind === "url-prefix");
+    // Independent oracle: the approved rules include six url-prefix rules.
+    expect(approved.length).toBe(6);
+    for (const rule of approved) {
+      if (rule.kind !== "url-prefix") continue;
+      const depth = rule.pathPrefix.slice(1).split("/").length;
+      // In memory only; the link is never printed.
+      const proposal = proposeRule(`https://${rule.host}${rule.pathPrefix}/leaf`, depth);
+      const plan = linkChange(document, rule.id, proposal);
+      const checked = checkRuleEdit(source, revision, plan.edit, inventory);
+      const written = applyRuleEdit(
+        source,
+        revision,
+        { ...plan.edit, reviewedScope: true },
+        inventory,
+      );
+      expect(
+        plan.change === "same" &&
+          checked.revision === revision &&
+          written.text === source &&
+          draftRuleEdit(source, revision, plan.edit).revision === revision,
+      ).toBe(true);
+    }
   });
 });

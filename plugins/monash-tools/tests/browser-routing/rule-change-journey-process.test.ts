@@ -250,6 +250,22 @@ const edit = (handle: string, depth: string, id = "SHARED-PATH-91") => [
   depth,
 ];
 
+// SHARED-PATH-91 at /tenant-journey as Nathan would author it: keys in the approved file's order.
+const authoredRule = {
+  destinationRole: "work-profile",
+  host: "journey-proof.example.invalid",
+  id: "SHARED-PATH-91",
+  kind: "url-prefix",
+  negativeFixtureId: "NEG-SHARED-91",
+  pathPrefix: "/tenant-journey",
+};
+
+function request(space: Journey, args: readonly string[], rule: unknown = authoredRule) {
+  return rules(space, [...args.slice(0, 1), "--request", "-", ...args.slice(1)], {
+    input: JSON.stringify(rule),
+  });
+}
+
 // Proposes, checks, and writes one handle edit with the candidate Nathan approved.
 async function approvedEdit(
   space: Journey,
@@ -521,6 +537,7 @@ describe("captured link to reviewable rule change", () => {
     const handle = await handleFor(space, workLink, "personal-profile");
     const revision = await currentRevision(space);
     const mismatch = "expectation-mismatch";
+    refused(await rules(space, ["propose", "--url-handle", handle]), mismatch);
     refused(await rules(space, ["propose", ...edit(handle, "1")]), mismatch);
     refused(
       await rules(space, ["add", ...edit(handle, "1"), "--if-revision", revision, "--check"]),
@@ -625,6 +642,92 @@ describe("captured link to reviewable rule change", () => {
     expect(removed.revision === digest(space.original)).toBe(true);
     await expectSource(space, space.original);
     expect((await diagnosis(space, work)).matchedRuleId).toBe("FALLBACK-01");
+  });
+
+  // Wrong behaviour caught: a request check that passes or writes before both fixtures exist, a
+  // new rule admitted on the CLI's own boundary suggestion, a routine manual update re-judged, or
+  // a request or removal written from a candidate other than the one Nathan approved.
+  test("a request edit checks, judges a new rule's neighbour, and writes the approved candidate", async () => {
+    const space = await journey();
+    const revision = await currentRevision(space);
+    const check = ["add", "--if-revision", revision, "--check"];
+
+    refused(await request(space, check), "positive-fixture-inventory", "$.positives");
+    await space.pkg.setFixtures({ positives: ["journeyPositiveFixture"] });
+    refused(await request(space, check), "negative-fixture-inventory", "$.negatives");
+    await space.pkg.setFixtures({
+      positives: ["journeyPositiveFixture"],
+      negatives: ["journeyCopiedNegativeFixture"],
+    });
+    const copied = "negative-fixture-not-independent";
+    refused(await request(space, check), copied, addedNegative);
+    const reviewedAdd = ["add", "--if-revision", revision, "--reviewed-scope"];
+    refused(await request(space, reviewedAdd), copied, addedNegative);
+    await expectSource(space, space.original);
+
+    await space.pkg.setFixtures(authoredPair);
+    const checked = ok(await request(space, check));
+    const candidate = String(checked.candidateRevision);
+    expect(checked.revision === revision && /^[a-f0-9]{64}$/.test(candidate)).toBe(true);
+    expect(candidate === revision).toBe(false);
+    await expectSource(space, space.original);
+
+    refused(await request(space, [...reviewedAdd, "--if-result", revision]), "candidate-changed");
+    await expectSource(space, space.original);
+    const written = ok(await request(space, [...reviewedAdd, "--if-result", candidate]));
+    expect(written.revision === candidate && (await currentRevision(space)) === candidate).toBe(
+      true,
+    );
+    expect(await ruleIds(space)).toEqual([
+      ...approvedIds.slice(0, -1),
+      "SHARED-PATH-91",
+      "FALLBACK-01",
+    ]);
+
+    // A manual update keeps reviewed evidence, even a neighbour shaped like the suggestion.
+    await space.pkg.setFixtures({
+      positives: ["journeyPositiveFixture"],
+      negatives: ["journeyCopiedNegativeFixture"],
+    });
+    const updated = ok(await request(space, ["update", "--if-revision", candidate, "--check"]));
+    expect(updated.candidateRevision === candidate).toBe(true);
+
+    await space.pkg.setFixtures({});
+    const remove = ["remove", "SHARED-PATH-91", "--if-revision", candidate];
+    const removal = String(ok(await rules(space, [...remove, "--check"])).candidateRevision);
+    expect(removal === digest(space.original)).toBe(true);
+    refused(await rules(space, [...remove, "--if-result", candidate]), "candidate-changed");
+    expect((await currentRevision(space)) === candidate).toBe(true);
+    ok(await rules(space, [...remove, "--if-result", removal]));
+    await expectSource(space, space.original);
+  });
+
+  // Wrong behaviour caught: a same-scope link update of a reviewed rule asks Nathan to re-author
+  // its approved neighbour, or rewrites the rule's bytes in the CLI's own key order.
+  test("a same-scope handle update of a reviewed rule writes nothing", async () => {
+    const space = await journey(authoredPair);
+    const reviewedAdd = ["add", "--if-revision", await currentRevision(space), "--reviewed-scope"];
+    ok(await request(space, reviewedAdd));
+    // Nathan's reviewed neighbour has the suggestion's shape, as every approved url-prefix one does.
+    await space.pkg.setFixtures({
+      positives: ["journeyPositiveFixture"],
+      negatives: ["journeyCopiedNegativeFixture"],
+    });
+    const reviewed = await readFile(space.source, "utf8");
+    const revision = digest(reviewed);
+    const inode = (await stat(space.source)).ino;
+    const work = await handleFor(space, workLink);
+
+    const proposal = ok(await rules(space, ["propose", ...edit(work, "1")]));
+    expect(proposal.change === "same" && proposal.candidateRevision === revision).toBe(true);
+    const guard = ["--if-revision", revision];
+    const checked = ok(await rules(space, ["update", ...edit(work, "1"), ...guard, "--check"]));
+    expect(checked.candidateRevision === revision).toBe(true);
+    const write = [...guard, "--if-result", revision, "--reviewed-scope"];
+    const written = ok(await rules(space, ["update", ...edit(work, "1"), ...write]));
+    expect(written).toEqual({ id: "SHARED-PATH-91", change: "same", revision });
+    await expectSource(space, reviewed);
+    expect((await stat(space.source)).ino).toBe(inode);
   });
 
   // Wrong behaviour caught: any machine-mode output that carries a captured scope.

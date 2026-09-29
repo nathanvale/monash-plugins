@@ -33,18 +33,21 @@ const help = `Usage:
   bun run rules -- propose --url-handle HANDLE [--id RULE_ID] [--path-depth N] [--json] [--link-state-dir ABSOLUTE_DIR] [--rules-file ABSOLUTE_PATH]
   bun run rules -- add|update --url-handle HANDLE --id RULE_ID [--path-depth N] --if-revision SHA256 --check [--json] [--link-state-dir ABSOLUTE_DIR] [--rules-file ABSOLUTE_PATH]
   bun run rules -- add|update --url-handle HANDLE --id RULE_ID [--path-depth N] --if-revision SHA256 --if-result SHA256 --reviewed-scope [--json] [--link-state-dir ABSOLUTE_DIR] [--rules-file ABSOLUTE_PATH]
-  bun run rules -- add|update --request - --if-revision SHA256 --check|--reviewed-scope [--json] [--rules-file ABSOLUTE_PATH]
-  bun run rules -- remove RULE_ID --if-revision SHA256 [--check] [--json] [--rules-file ABSOLUTE_PATH]
+  bun run rules -- add|update --request - --if-revision SHA256 --check [--json] [--rules-file ABSOLUTE_PATH]
+  bun run rules -- add|update --request - --if-revision SHA256 [--if-result SHA256] --reviewed-scope [--json] [--rules-file ABSOLUTE_PATH]
+  bun run rules -- remove RULE_ID --if-revision SHA256 [--check|--if-result SHA256] [--json] [--rules-file ABSOLUTE_PATH]
 
 The private rule file is browser-routing/rules.v1.json. Read a revision with list.
-A HANDLE from bun run link -- capture generates one work-profile url-prefix rule in memory;
---path-depth keeps the first N path segments (default all). propose without --id suggests an
+A HANDLE from bun run link -- capture generates one work-profile url-prefix rule in memory, so
+every HANDLE command needs a work-profile capture; --path-depth keeps the first N path segments (default all). propose without --id suggests an
 unused ID; with --id it returns the change, fixtureBinding, and candidateRevision, the sha256 of
 the would-be rule file. Scopes a link cannot express take one rule JSON through stdin.
 --check validates the whole edit against the independent fixture inventory and writes nothing.
---reviewed-scope asserts that Nathan reviewed the exact scope; with --url-handle, --if-result
-must equal the candidateRevision he approved. The CLI's boundary example never counts as the
-independent negative neighbour of a rule generated from a HANDLE.
+--reviewed-scope asserts that Nathan reviewed the exact scope. --if-result must equal the
+candidateRevision he approved: required with --url-handle, and optional with --request - and
+remove. An update that leaves the rule unchanged writes nothing. The CLI's boundary example never
+counts as the independent negative neighbour of a rule generated from a HANDLE, or of a new
+url-prefix rule added with --request -.
 Human-mode propose and inspect print exact private scope: agents always add --json, and
 Nathan runs the human form in his own terminal. --url-handle also deletes expired links.
 Rule edits do not build, install, or dispatch Finicky.
@@ -54,11 +57,13 @@ type LinkSource = Readonly<{ handle: string; stateDir: string; id?: string; path
 
 type LinkEditSource = LinkSource & Readonly<{ id: string }>;
 
+// expectedResult is the candidateRevision Nathan approved; --check takes none.
 type EditBase = Readonly<{
   json: boolean;
   sourcePath: string;
   expectedRevision: string;
   check: boolean;
+  expectedResult?: string;
 }>;
 
 type ParsedCommand =
@@ -66,8 +71,7 @@ type ParsedCommand =
   | Readonly<{ kind: "list"; json: boolean; sourcePath: string }>
   | Readonly<{ kind: "propose"; json: boolean; sourcePath: string; link?: LinkSource }>
   | Readonly<{ kind: "inspect"; json: boolean; sourcePath: string; id: string }>
-  | (EditBase &
-      Readonly<{ kind: "add" | "update"; link?: LinkEditSource; expectedResult?: string }>)
+  | (EditBase & Readonly<{ kind: "add" | "update"; link?: LinkEditSource }>)
   | (EditBase & Readonly<{ kind: "remove"; id: string }>);
 
 type ProposeCommand = Extract<ParsedCommand, { kind: "propose" }>;
@@ -111,6 +115,7 @@ const requestEditOptions: readonly OptionName[] = [
   ...readOptions,
   "request",
   "if-revision",
+  "if-result",
   "reviewed-scope",
   "check",
 ];
@@ -121,7 +126,7 @@ const linkEditOptions: readonly OptionName[] = [
   "reviewed-scope",
   "check",
 ];
-const removeOptions: readonly OptionName[] = [...readOptions, "if-revision", "check"];
+const removeOptions: readonly OptionName[] = [...readOptions, "if-revision", "if-result", "check"];
 
 function parseOptions(args: readonly string[]) {
   return parseArgs({
@@ -219,9 +224,14 @@ function linkEditCommand(
     throw new RuleDocumentError("invalid-usage");
   const { id } = link;
   if (id === undefined) throw new RuleDocumentError("id-required");
-  if (base.check) return { kind, ...base, link: { ...link, id } };
-  const expectedResult = sha256Option(invocation.values["if-result"], "result-required");
-  return { kind, ...base, link: { ...link, id }, expectedResult };
+  if (!base.check && base.expectedResult === undefined) {
+    throw new RuleDocumentError("result-required");
+  }
+  return { kind, ...base, link: { ...link, id } };
+}
+
+function expectedResultOption(value: string | undefined): Pick<EditBase, "expectedResult"> {
+  return value === undefined ? {} : { expectedResult: sha256Option(value, "result-required") };
 }
 
 function editCommand(invocation: Invocation): ParsedCommand {
@@ -236,7 +246,13 @@ function editCommand(invocation: Invocation): ParsedCommand {
   if (check && (values["reviewed-scope"] === true || values["if-result"] !== undefined)) {
     throw new RuleDocumentError("invalid-usage");
   }
-  const base: EditBase = { json, sourcePath, expectedRevision, check };
+  const base: EditBase = {
+    json,
+    sourcePath,
+    expectedRevision,
+    check,
+    ...expectedResultOption(values["if-result"]),
+  };
   if (command === "remove") {
     if (id && accepts(invocation, 2, removeOptions)) return { kind: "remove", ...base, id };
     throw new RuleDocumentError("invalid-usage");
@@ -366,7 +382,8 @@ async function stdin(): Promise<string> {
   return text;
 }
 
-// expectedResult, when given, must equal the would-be file's hash before anything is written.
+// expectedResult, when given, must equal the would-be file's hash before anything is written. An
+// unchanged file is left untouched.
 async function editSource(
   sourcePath: string,
   edit: Edit,
@@ -392,6 +409,7 @@ async function editSource(
     if (expectedResult !== undefined && result.revision !== expectedResult) {
       throw new RuleDocumentError("candidate-changed");
     }
+    if (result.revision === expectedRevision) return result.revision;
     temporaryPath = `${sourcePath}.${process.pid}.${randomUUID()}.tmp`;
     const temporary = await open(temporaryPath, "wx", 0o600);
     try {
@@ -552,11 +570,11 @@ function showRule(document: RuleDocument, id: string, json: boolean): void {
   );
 }
 
-// The captured link read once through its handle. A generated rule is a work route, so a
-// candidate needs a work-profile capture.
-async function linkProposal(link: LinkSource, requireWork: boolean): Promise<LinkProposal> {
+// The captured link read once through its handle. A generated rule is a work route, so every
+// proposal needs a work-profile capture.
+async function linkProposal(link: LinkSource): Promise<LinkProposal> {
   const { record } = await readLink(link.stateDir, link.handle);
-  if (requireWork && record.expected !== "work-profile") {
+  if (record.expected !== "work-profile") {
     throw new RuleDocumentError("expectation-mismatch");
   }
   const proposal = proposeRule(record.url, link.pathDepth);
@@ -566,7 +584,7 @@ async function linkProposal(link: LinkSource, requireWork: boolean): Promise<Lin
 async function runPropose(command: ProposeCommand, json: boolean): Promise<void> {
   const { link } = command;
   if (!link) return showProposal(proposeRule(await stdin()), json);
-  const proposal = await linkProposal(link, link.id !== undefined);
+  const proposal = await linkProposal(link);
   const currentText = await readFile(command.sourcePath, "utf8");
   const document = parseRuleText(currentText);
   const revision = sourceRevision(currentText);
@@ -587,7 +605,7 @@ async function requestedChange(
 ): Promise<RequestedChange> {
   if (command.kind === "remove") return { change: { action: "remove", id: command.id } };
   if (command.link) {
-    const proposal = await linkProposal(command.link, true);
+    const proposal = await linkProposal(command.link);
     const plan = linkChange(document, command.link.id, proposal, command.kind);
     return { change: plan.edit, summary: { id: command.link.id, change: plan.change } };
   }
@@ -628,14 +646,14 @@ async function runEdit(
     );
     return;
   }
-  const expectedResult = "expectedResult" in command ? command.expectedResult : undefined;
   const revision = await editSource(
     command.sourcePath,
     reviewed(change),
     command.expectedRevision,
-    expectedResult,
+    command.expectedResult,
   );
-  output(json, { ...summary, revision }, `Rule file updated. Revision: ${revision}`);
+  const state = revision === command.expectedRevision ? "unchanged" : "updated";
+  output(json, { ...summary, revision }, `Rule file ${state}. Revision: ${revision}`);
 }
 
 async function runCommand(command: ParsedCommand, json: boolean): Promise<void> {
