@@ -46,8 +46,8 @@ the would-be rule file. Scopes a link cannot express take one rule JSON through 
 --reviewed-scope asserts that Nathan reviewed the exact scope. --if-result must equal the
 candidateRevision he approved: required with --url-handle, and optional with --request - and
 remove. An update that leaves the rule unchanged writes nothing. The CLI's boundary example never
-counts as the independent negative neighbour of a rule generated from a HANDLE, or of a new
-url-prefix rule added with --request -.
+counts as the independent negative neighbour of a rule generated from a HANDLE, or of a
+url-prefix scope that --request - adds or changes.
 Human-mode propose and inspect print exact private scope: agents always add --json, and
 Nathan runs the human form in his own terminal. --url-handle also deletes expired links.
 Rule edits do not build, install, or dispatch Finicky.

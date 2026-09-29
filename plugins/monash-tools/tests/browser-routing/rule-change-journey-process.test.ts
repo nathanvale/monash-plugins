@@ -702,6 +702,52 @@ describe("captured link to reviewable rule change", () => {
     await expectSource(space, space.original);
   });
 
+  // Wrong behaviour caught: a manual update that moves a url-prefix scope admitted on the CLI's
+  // suggestion for the new scope, or written without refusing before any byte changes.
+  test("a request update that moves a scope judges its new neighbour", async () => {
+    const space = await journey(authoredPair);
+    ok(
+      await request(space, [
+        "add",
+        "--if-revision",
+        await currentRevision(space),
+        "--reviewed-scope",
+      ]),
+    );
+    const reviewed = await readFile(space.source, "utf8");
+    const revision = digest(reviewed);
+    const moved = { ...authoredRule, pathPrefix: "/moved-journey" };
+    const check = ["update", "--if-revision", revision, "--check"];
+    const write = ["update", "--if-revision", revision, "--reviewed-scope"];
+
+    await space.pkg.setFixtures({
+      positives: ["journeyMovedPositiveFixture"],
+      negatives: ["journeyMovedCopiedNegativeFixture"],
+    });
+    const copied = "negative-fixture-not-independent";
+    refused(await request(space, check, moved), copied, addedNegative);
+    refused(await request(space, write, moved), copied, addedNegative);
+    await expectSource(space, reviewed);
+
+    await space.pkg.setFixtures({
+      positives: ["journeyMovedPositiveFixture"],
+      negatives: ["journeyMovedNegativeFixture"],
+    });
+    const candidate = String(ok(await request(space, check, moved)).candidateRevision);
+    expect(candidate === revision).toBe(false);
+    const written = ok(await request(space, [...write, "--if-result", candidate], moved));
+    expect(written.revision === candidate && (await currentRevision(space)) === candidate).toBe(
+      true,
+    );
+    expect(await ruleIds(space)).toEqual([
+      ...approvedIds.slice(0, -1),
+      "SHARED-PATH-91",
+      "FALLBACK-01",
+    ]);
+    const movedHandle = await handleFor(space, movedLink);
+    expect((await diagnosis(space, movedHandle)).matchedRuleId).toBe("SHARED-PATH-91");
+  });
+
   // Wrong behaviour caught: a same-scope link update of a reviewed rule asks Nathan to re-author
   // its approved neighbour, or rewrites the rule's bytes in the CLI's own key order.
   test("a same-scope handle update of a reviewed rule writes nothing", async () => {

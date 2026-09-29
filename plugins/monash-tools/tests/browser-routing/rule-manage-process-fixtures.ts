@@ -76,3 +76,11 @@ export const otherRuleNegativeFixture = {
   positiveRuleId: "SHARED-PATH-92",
   url: "https://journey-proof.example.invalid/tenant-journey-personal-neighbour",
 } as const;
+
+// Stands in for Nathan copying the CLI's suggestion for SHARED-PATH-91 moved to /moved-journey.
+export const journeyMovedCopiedNegativeFixture = {
+  expectedRuleId: "FALLBACK-01",
+  fixtureId: "NEG-SHARED-91",
+  positiveRuleId: "SHARED-PATH-91",
+  url: "https://journey-proof.example.invalid/moved-journey-personal-neighbour",
+} as const;

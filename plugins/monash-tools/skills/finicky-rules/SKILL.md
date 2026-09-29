@@ -146,9 +146,9 @@ handle commands:
    every fixture that names the rule ID. A narrowing's personal link makes a
    good neighbour, and a second work page makes a good positive. A neighbour
    counts as independent when Nathan chose it. For a rule generated from a
-   handle, or a new `url-prefix` rule from a request, the CLI refuses a
-   neighbour equal to its own boundary example; it does not re-judge the
-   neighbour of an unchanged rule or of a manual update.
+   handle, or a `url-prefix` scope a request adds or changes, the CLI refuses
+   a neighbour equal to its own boundary example; it does not re-judge the
+   neighbour of an unchanged scope.
    `validateFixtureInventory` in `browser-routing/rule-management.ts` owns
    the pairing. Done: Nathan
    confirms one positive and one neighbour for each added or updated rule ID,

@@ -295,12 +295,12 @@ describe("finicky-rules skill", () => {
     const fixtures = between("3. **Fixtures.**", "4. **Check.**");
     expect(
       fixtures.includes(
-        "For a rule generated from a handle, or a new `url-prefix` rule from a request, the CLI refuses a neighbour equal to its own boundary example",
+        "For a rule generated from a handle, or a `url-prefix` scope a request adds or changes, the CLI refuses a neighbour equal to its own boundary example",
       ),
     ).toBe(true);
     expect(
       helpText.includes(
-        "of a rule generated from a HANDLE, or of a new url-prefix rule added with --request -",
+        "of a rule generated from a HANDLE, or of a url-prefix scope that --request - adds or changes",
       ),
     ).toBe(true);
 

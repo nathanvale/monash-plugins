@@ -195,8 +195,10 @@ function assertCurrent(currentText: string, expectedRevision: string): void {
   }
 }
 
+// replaced is the rule an update replaces.
 type Draft = Readonly<{
   editedId: string;
+  replaced: RouteRule | undefined;
   revision: string;
   rules: RouteRule[];
   text: string;
@@ -210,14 +212,17 @@ function editedDraft(currentText: string, expectedRevision: string, change: Rule
   const raw = JSON.parse(currentText) as { $schema?: string; schemaVersion: 1; rules: unknown[] };
   const editable: EditableRules = { rawRules: [...raw.rules], rules: [...current.rules] };
   const [editedId, changed] = editRules(editable, change);
+  const replaced =
+    change.action === "update" ? current.rules.find((rule) => rule.id === editedId) : undefined;
   if (!changed) {
     const rules = [...current.rules];
-    return { editedId, revision: expectedRevision, rules, text: currentText, unchanged: true };
+    const text = currentText;
+    return { editedId, replaced, revision: expectedRevision, rules, text, unchanged: true };
   }
   const parsed = parseRuleDocument({ schemaVersion: 1, rules: editable.rawRules });
   const text = `${JSON.stringify({ ...raw, rules: editable.rawRules }, null, 2)}\n`;
   const revision = sourceRevision(text);
-  return { editedId, revision, rules: [...parsed.rules], text, unchanged: false };
+  return { editedId, replaced, revision, rules: [...parsed.rules], text, unchanged: false };
 }
 
 // Host and path only, as the matcher reads them: scheme, query and fragment cannot disguise a copy.
@@ -235,14 +240,24 @@ function neighbourSuggestion(origin: string, pathPrefix: string): string {
   return `${origin}${pathPrefix}-personal-neighbour`;
 }
 
+// A request authors a new scope when it adds a url-prefix rule, or when its update of a url-prefix
+// rule changes the host or pathPrefix. A same-scope update keeps its reviewed neighbour.
+function requestScopeIsNew(draft: Draft, rule: UrlPrefixRule): boolean {
+  const { replaced } = draft;
+  if (replaced === undefined) return true;
+  if (replaced.kind !== "url-prefix") return false;
+  return replaced.host !== rule.host || replaced.pathPrefix !== rule.pathPrefix;
+}
+
 // Only newly authored evidence is judged: the negative of a rule generated from a link, or of a
-// new url-prefix rule from a request. A no-op link update and a manual update keep their reviewed
-// evidence, so approved neighbours need no re-authoring.
+// url-prefix scope a request adds or changes. A no-op link update and a same-scope manual update
+// keep their reviewed evidence, so approved neighbours need no re-authoring: each equals the
+// suggestion for its current scope only.
 function judgedBoundary(change: RuleChange, draft: Draft): string | undefined {
   if (change.action === "remove" || draft.unchanged) return undefined;
   if (change.boundaryExample !== undefined) return change.boundaryExample;
   const rule = draft.rules.find((item) => item.id === draft.editedId);
-  if (change.action !== "add" || rule?.kind !== "url-prefix") return undefined;
+  if (rule?.kind !== "url-prefix" || !requestScopeIsNew(draft, rule)) return undefined;
   return neighbourSuggestion(`https://${rule.host}`, rule.pathPrefix);
 }
 

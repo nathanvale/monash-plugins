@@ -15,6 +15,7 @@ import {
   draftRuleEdit,
   linkChange,
   proposeRule,
+  type RuleChange,
   sourceRevision,
   suggestedRuleId,
   validateFixtureInventory,
@@ -555,6 +556,97 @@ describe("rule change from a captured link", () => {
     expect(written.revision).toBe(checked.revision);
     expect(sourceRevision(written.text)).toBe(checked.revision);
   });
+  // Wrong behaviour caught: a manual update that moves a url-prefix scope admitted on the CLI's
+  // suggestion for the new scope, or a same-scope manual edit re-judged on reviewed evidence.
+  test("a manual update is judged only when its host or pathPrefix changes", () => {
+    const rule = {
+      destinationRole: "work-profile",
+      host: "manual.example.invalid",
+      id: "SHARED-PATH-90",
+      kind: "url-prefix",
+      negativeFixtureId: "NEG-SHARED-90",
+      pathPrefix: "/team-manual",
+    };
+    // Independent oracle: hand-authored URLs for each scope; the copies mimic the CLI suggestion.
+    const withPair = (positive: string, negative: string) => ({
+      ...inventory,
+      positives: [...inventory.positives, { expectedRuleId: "SHARED-PATH-90", url: positive }],
+      negatives: [
+        ...inventory.negatives,
+        {
+          expectedRuleId: "FALLBACK-01",
+          fixtureId: "NEG-SHARED-90",
+          positiveRuleId: "SHARED-PATH-90",
+          url: negative,
+        },
+      ],
+    });
+    const added = applyRuleEdit(
+      source,
+      sourceRevision(source),
+      { action: "add", reviewedScope: true, rule },
+      withPair(
+        "https://manual.example.invalid/team-manual/1",
+        "https://manual.example.invalid/team-archive",
+      ),
+    );
+    const check = (next: object, evidence: ReturnType<typeof withPair>) =>
+      checkRuleEdit(added.text, added.revision, { action: "update", rule: next }, evidence);
+
+    const moved = { ...rule, pathPrefix: "/team-moved" };
+    const movedPositive = "https://manual.example.invalid/team-moved/1";
+    expect(() =>
+      check(
+        moved,
+        withPair(movedPositive, "https://manual.example.invalid/team-moved-personal-neighbour"),
+      ),
+    ).toThrow("negative-fixture-not-independent");
+    const rehosted = { ...rule, host: "rehosted.example.invalid" };
+    expect(() =>
+      check(
+        rehosted,
+        withPair(
+          "https://rehosted.example.invalid/team-manual/1",
+          "https://rehosted.example.invalid/team-manual-personal-neighbour",
+        ),
+      ),
+    ).toThrow("negative-fixture-not-independent");
+    const authored = withPair(movedPositive, "https://manual.example.invalid/team-moved-archive");
+    expect(check(moved, authored).revision).toBe(
+      draftRuleEdit(added.text, added.revision, { action: "update", rule: moved }).revision,
+    );
+
+    // Same scope, keys reordered: reviewed evidence shaped like the suggestion stays accepted.
+    const reordered = Object.fromEntries(Object.entries(rule).reverse());
+    const sameScope = withPair(
+      "https://manual.example.invalid/team-manual/1",
+      "https://manual.example.invalid/team-manual-personal-neighbour",
+    );
+    const kept = check(reordered, sameScope);
+    expect(kept.revision === added.revision).toBe(false);
+    expect(parseRuleText(kept.text).rules.find((item) => item.id === "SHARED-PATH-90")).toEqual(
+      parseRuleText(added.text).rules.find((item) => item.id === "SHARED-PATH-90"),
+    );
+
+    // Every approved url-prefix neighbour has the suggestion's shape, and none is re-judged by a
+    // same-scope manual update. In memory only; no rule value is printed.
+    const revision = sourceRevision(source);
+    const approved = (JSON.parse(source) as { rules: Record<string, unknown>[] }).rules.filter(
+      (item) => item.kind === "url-prefix",
+    );
+    expect(approved.length).toBe(6);
+    const passes = approved.map((item) => {
+      const update = { action: "update", rule: Object.fromEntries(Object.entries(item).reverse()) };
+      try {
+        checkRuleEdit(source, revision, update as RuleChange, inventory);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    expect(passes).toEqual([true, true, true, true, true, true]);
+  });
+
   // Wrong behaviour caught: a same-scope link update of an approved rule asks Nathan to re-author
   // approved evidence, or rewrites the approved bytes in the CLI's own key order.
   test("a same-scope link update of an approved rule is a no-op", () => {
