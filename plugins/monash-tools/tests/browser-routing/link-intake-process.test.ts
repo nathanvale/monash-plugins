@@ -18,6 +18,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { syntheticRules, workLink, workParts } from "./link-intake-fixtures.ts";
 
 const directory = fileURLToPath(new URL("../../browser-routing/", import.meta.url));
 const linkCli = resolve(directory, "link-intake.ts");
@@ -39,23 +40,7 @@ const privateParts = [
   "query-secret",
   "frag-secret",
 ] as const;
-const workLink = "https://app.work.example.invalid/board/9?view=work-secret";
-const workParts = ["work.example.invalid", "board", "work-secret"] as const;
 const longAgo = new Date("2000-01-01T00:00:00.000Z");
-// A hand-written rule source whose single work route is synthetic. It passes the matcher but
-// not the approved fixture inventory, so the checkout build refuses it.
-const syntheticRules = `${JSON.stringify({
-  schemaVersion: 1,
-  rules: [
-    {
-      id: "WORK-SUFFIX-01",
-      kind: "host-suffix",
-      hostSuffix: "work.example.invalid",
-      destinationRole: "work-profile",
-    },
-    { id: "FALLBACK-01", kind: "fallback", destinationRole: "personal-profile" },
-  ],
-})}\n`;
 
 const initialSourceHash = await optionalDigest(approvedSource);
 const initialLiveTargetHash = await optionalDigest(liveTarget);

@@ -31,9 +31,13 @@ inventory, mode-600 request files, and Nathan's own terminal.
 - A capture `handle` is an opaque ID that names the captured link; every later
   step uses the handle, so a changed clipboard cannot change the link. `link
   --help` owns its expiry and retention.
+- Hold every handle a journey captures, with its `expected` role, until
+  **Check a link** step 3: the original misdirected link and, for an update,
+  the new-scope example.
 - When a handle expires or is refused, Nathan copies the link again and
-  **Check a link** step 1 returns a new handle. The new handle replaces the
-  old one in every later step, including an update's new-scope proposal.
+  **Check a link** step 1 returns a new handle with the same `expected` role.
+  The new handle replaces the old one in every later step, including an
+  update's new-scope proposal.
 - Ask Nathan to copy an example URL to the clipboard. A URL pasted into chat is
   already exposed: use the clipboard route anyway and never repeat it.
 
@@ -128,10 +132,18 @@ rule does.
    and repair question reported. A fixture refusal returns to step 3. After
    `stale-source-revision`, re-list and restart at step 2 when the source
    changed.
-7. **Test.** Run `bun run check` and `bun run build:finicky` from `PKG`, then
-   `bun --silent run link -- diagnose HANDLE --json`. Done: every check green
-   and, for an add or update, the diagnosis `source.matchedRuleId` is the
-   edited rule ID; otherwise the failing output reported.
+7. **Test.** Run `bun run check` and `bun run build:finicky` from `PKG`. Then
+   run `bun --silent run link -- diagnose HANDLE --json` for every held
+   handle: after an update, both the original link and the new-scope example.
+   Each diagnosis passes when its `source.destinationRole` equals that
+   handle's own `expected`, and, after an add or update, a `work-profile`
+   handle's `source.matchedRuleId` is the edited rule ID. A removal's original
+   link passes on `personal-profile`. When a removal holds no handle, or its
+   handle expects `work-profile`, ask Nathan: "Which profile should this link
+   open in once RULE_ID is removed?" This proves source routing only;
+   installed bytes, Finicky reload, and visible Chrome routing belong to
+   **Install**. Done: every check green and every held handle passing, or
+   the failing output or unanswered question reported.
 8. **Draft PR.** Stage named paths only, commit, push the task branch, and open
    a draft PR with `ghh`. Done: the draft PR link reported to Nathan for
    private diff review. A draft is not merged or installed. Then go to

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { readdir, readFile } from "node:fs/promises";
+import { chmod, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   fixtureInventory,
@@ -8,6 +9,7 @@ import {
   rejectedRoutingFixtures,
   suffixBoundaryFixture,
 } from "./fixtures.ts";
+import { syntheticRules, workLink } from "./link-intake-fixtures.ts";
 
 const packageRoot = join(import.meta.dir, "../..");
 const skillRoot = join(packageRoot, "skills/finicky-rules");
@@ -89,6 +91,34 @@ function helpUsage(script: string): string {
     .filter((line) => /^\s+(?:pbpaste \| )?bun run /.test(line));
   expect(usage.length > 0).toBe(true);
   return usage.join("\n");
+}
+
+// One real synthetic capture in a restrictive temporary workspace; returns its diagnosis data.
+async function syntheticDiagnosis(): Promise<Record<string, unknown>> {
+  const root = await mkdtemp(join(tmpdir(), "finicky-rules-skill-"));
+  try {
+    await chmod(root, 0o700);
+    const rulesFile = join(root, "rules.v1.json");
+    await writeFile(rulesFile, syntheticRules, { mode: 0o600 });
+    const result = Bun.spawnSync(
+      [
+        ...["bun", "browser-routing/link-intake.ts", "capture", "--url", "-"],
+        ...["--expect", "work-profile", "--json", "--state-dir", join(root, "links")],
+        ...["--rules-file", rulesFile, "--target", join(root, ".finicky.js")],
+      ],
+      { cwd: packageRoot, stdin: Buffer.from(workLink) },
+    );
+    expect(result.exitCode).toBe(0);
+    return JSON.parse(result.stdout.toString()).result.data as Record<string, unknown>;
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+function fieldAt(value: unknown, path: string): unknown {
+  return path
+    .split(".")
+    .reduce<unknown>((item, key) => (item as Record<string, unknown> | undefined)?.[key], value);
 }
 
 describe("finicky-rules skill", () => {
@@ -229,6 +259,39 @@ describe("finicky-rules skill", () => {
     const clipboardReads = [...skill.matchAll(/`([^`]*pbpaste[^`]*)`/g)].map((match) => match[1]);
     expect(clipboardReads.length).toBe(1);
     expect(clipboardReads[0]?.includes("link -- capture --url -")).toBe(true);
+  });
+
+  // Wrong behaviour caught: after an add, update, or removal the skill finishes without rechecking
+  // every held link against its own expected role, or its pass condition names diagnose fields the
+  // real CLI does not return, so the recheck can never pass or fail honestly.
+  test("the Test step rechecks every held handle against fields diagnose really returns", async () => {
+    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+    const step = (skill.split("7. **Test.**")[1]?.split("8. **Draft PR.**")[0] ?? "").replace(
+      /\s+/g,
+      " ",
+    );
+    expect(step.includes("`bun --silent run link -- diagnose HANDLE --json` for every held")).toBe(
+      true,
+    );
+    // Independent oracle: the update and removal branches the recheck must cover.
+    for (const phrase of [
+      "both the original link and the new-scope example",
+      "passes on `personal-profile`",
+      "Which profile should this link open in once RULE_ID is removed?",
+      "This proves source routing only",
+    ]) {
+      expect(step.includes(phrase)).toBe(true);
+    }
+    // Independent oracle: the diagnosis fields the pass condition compares.
+    const fields = ["expected", "source.destinationRole", "source.matchedRuleId"];
+    const diagnosis = await syntheticDiagnosis();
+    for (const path of fields) {
+      expect(step.includes(`\`${path}\``)).toBe(true);
+      expect(typeof fieldAt(diagnosis, path)).toBe("string");
+    }
+    // The synthetic work link routes to its own expected role, so the comparison can pass.
+    expect(fieldAt(diagnosis, "source.destinationRole")).toBe(fieldAt(diagnosis, "expected"));
+    expect(fieldAt(diagnosis, "source.matchedRuleId")).toBe("WORK-SUFFIX-01");
   });
 
   // Wrong behaviour caught: fixture guidance omits an inventory list or binding field the validator
