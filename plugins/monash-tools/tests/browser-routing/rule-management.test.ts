@@ -246,6 +246,53 @@ describe("private rule document", () => {
     );
   });
 
+  // Wrong behaviour caught: a write from a handle that skips the approved candidate hash, or a
+  // check that also claims a scope review it cannot make.
+  test("handle edits need an ID, and a write needs the approved candidate hash", () => {
+    const revision = sourceRevision(source);
+    const handle = "00000000-0000-4000-8000-000000000000";
+    const link = ["--url-handle", handle, "--link-state-dir", "/tmp/rule-link-test"];
+    const guarded = ["add", ...link, "--if-revision", revision];
+    expect(parseRuleManageArgs([...guarded, "--id", "SHARED-PATH-90", "--check"])).toMatchObject({
+      kind: "add",
+      check: true,
+      link: { handle, id: "SHARED-PATH-90" },
+    });
+    expect(
+      parseRuleManageArgs([
+        ...guarded,
+        "--id",
+        "SHARED-PATH-90",
+        "--path-depth",
+        "2",
+        "--reviewed-scope",
+        "--if-result",
+        revision,
+      ]),
+    ).toMatchObject({ check: false, expectedResult: revision, link: { pathDepth: 2 } });
+    // Independent oracle: each refused combination and its code.
+    const rows = [
+      [[...guarded, "--check"], "id-required"],
+      [[...guarded, "--id", "SHARED-PATH-90", "--reviewed-scope"], "result-required"],
+      [
+        [...guarded, "--id", "SHARED-PATH-90", "--reviewed-scope", "--if-result", "x"],
+        "result-required",
+      ],
+      [[...guarded, "--id", "SHARED-PATH-90", "--check", "--reviewed-scope"], "invalid-usage"],
+      [[...guarded, "--id", "SHARED-PATH-90", "--check", "--if-result", revision], "invalid-usage"],
+      [[...guarded, "--id", "SHARED-PATH-90", "--check", "--path-depth", "two"], "invalid-usage"],
+      [
+        ["add", "--request", "-", "--if-revision", revision, "--check", "--id", "X-1"],
+        "invalid-usage",
+      ],
+      [["propose", "--url", "-", "--id", "SHARED-PATH-90"], "invalid-usage"],
+    ] as const;
+    for (const [args, code] of rows) expect(() => parseRuleManageArgs(args)).toThrow(code);
+    expect(
+      parseRuleManageArgs(["remove", "SHARED-PATH-08", "--if-revision", revision, "--check"]),
+    ).toMatchObject({ kind: "remove", check: true });
+  });
+
   test("proposal keeps an exact path and offers an adjacent boundary without source effects", () => {
     const before = sourceRevision(source);
     const proposal = proposeRule("https://shared.example.invalid/team/issues/123?token=secret");
