@@ -278,6 +278,54 @@ describe("finicky-rules skill", () => {
     expect(otherEdits.includes("`--request -`") && otherEdits.includes("mode-600")).toBe(true);
   });
 
+  // Wrong behaviour caught: the skill claims an independence refusal the CLI does not make, sends
+  // a personal handle to propose, or approves a request edit its write cannot bind to.
+  test("scopes independence, role and request binding as the real CLI does", async () => {
+    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+    const between = (start: string, end: string) =>
+      (skill.split(start)[1]?.split(end)[0] ?? "").replace(/\s+/g, " ");
+    const help = Bun.spawnSync(["bun", "browser-routing/rule-manage.ts", "--help"], {
+      cwd: packageRoot,
+    });
+    expect(help.exitCode).toBe(0);
+    const helpText = help.stdout.toString().replace(/\s+/g, " ");
+    const usage = helpUsage("browser-routing/rule-manage.ts").split("\n");
+
+    // Independent oracle: the two rule origins whose neighbour the CLI judges.
+    const fixtures = between("3. **Fixtures.**", "4. **Check.**");
+    expect(
+      fixtures.includes(
+        "For a rule generated from a handle, or a new `url-prefix` rule from a request, the CLI refuses a neighbour equal to its own boundary example",
+      ),
+    ).toBe(true);
+    expect(
+      helpText.includes(
+        "of a rule generated from a HANDLE, or of a new url-prefix rule added with --request -",
+      ),
+    ).toBe(true);
+
+    // The narrowing branch proposes from a work capture, never the personal handle.
+    const propose = between("1. **Propose.**", "2. **Exact-scope review.**");
+    for (const phrase of ["takes a `work-profile` handle", "`--expect work-profile`"]) {
+      expect(propose.includes(phrase)).toBe(true);
+    }
+    expect(helpText.includes("every HANDLE command needs a work-profile capture")).toBe(true);
+    const route = between("2. **Route.**", "3. **Discard.**");
+    expect(route.includes("Hold this handle for its step 7 only")).toBe(true);
+
+    // Request and removal writes carry the approved candidate, as their usage lines allow.
+    const otherEdits = between("**Other edits.**", "1. **Propose.**");
+    for (const phrase of [
+      "`--if-result CANDIDATE --reviewed-scope` in place of `--check` for an add or update",
+      "`--if-result CANDIDATE` in place of `--check` for a removal",
+    ]) {
+      expect(otherEdits.includes(phrase)).toBe(true);
+    }
+    for (const form of ["--request - --if-revision SHA256 [--if-result", "remove RULE_ID"]) {
+      expect(usage.some((line) => line.includes(form) && line.includes("--if-result"))).toBe(true);
+    }
+  });
+
   // Wrong behaviour caught: a branch that leaves Check a link ends without discarding its handle,
   // so the captured private link lingers until a later sweep.
   test("every handle-holding journey ends at the discard step", async () => {
