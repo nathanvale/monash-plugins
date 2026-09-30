@@ -1,4 +1,9 @@
 // Test-owned private literals. Do not derive expected results from production rules.
+import { readFileSync } from "node:fs";
+import {
+  combinedInventory,
+  parseFixtureAdditions,
+} from "../../browser-routing/fixture-additions.ts";
 import type { FallbackRule, RuleId } from "../../browser-routing/matcher.ts";
 
 export const fallbackRuleFixture = {
@@ -77,12 +82,20 @@ export const suffixBoundaryFixture = {
   url: "https://notstaff.monash/personal-neighbour",
 } as const;
 
-// Independent expected-result inventory consumed by tests and rule editing.
-export const fixtureInventory = {
+// Independent expected-result inventory, written by hand. Rule editing reads it with the link
+// additions file at run time.
+export const handAuthoredInventory = {
   positives: positiveRoutingFixtures,
   negatives: negativeSharedFixtures,
   workNegatives: [suffixBoundaryFixture],
 } as const;
+
+// Hand-authored entries plus fixtures.added.v1.json, which only the rules CLI writes, from a
+// captured work link and a personal neighbour Nathan chose. Consumed by tests and the build.
+export const fixtureInventory = combinedInventory(
+  handAuthoredInventory,
+  parseFixtureAdditions(readFileSync(new URL("./fixtures.added.v1.json", import.meta.url), "utf8")),
+);
 
 export const expectedProfileDisplayNames = {
   personal: "nathanvale.com",

@@ -1,11 +1,18 @@
-import { randomUUID } from "node:crypto";
-import { open, readFile, rename, unlink } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { basename, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { fixtureInventory } from "../tests/browser-routing/fixtures.ts";
+import { handAuthoredInventory } from "../tests/browser-routing/fixtures.ts";
+import { combinedInventory, parseFixtureAdditions } from "./fixture-additions.ts";
 import { LinkError, linkStateDir, readLink } from "./link-handle.ts";
+import {
+  type LinkedCandidate,
+  type LinkedRequest,
+  linkedCandidate,
+  writeLinkedCandidate,
+} from "./linked-add.ts";
 import type { RouteRule } from "./matcher.ts";
+import { assertNoPendingWrite, recoverPair, replaceFile, withSourceLock } from "./paired-write.ts";
 import { PROFILE_DESTINATIONS } from "./routing-settings.ts";
 import { parseRuleText, type RuleDocument, RuleDocumentError } from "./rule-document.ts";
 import {
@@ -14,6 +21,7 @@ import {
   draftRuleEdit,
   type Edit,
   type FixtureBinding,
+  type FixtureInventory,
   type LinkChange,
   type LinkProposal,
   linkChange,
@@ -25,18 +33,24 @@ import {
 import { type DefaultsSource, toolsHome } from "./tools-home.ts";
 
 const defaultSourcePath = fileURLToPath(new URL("./rules.v1.json", import.meta.url));
-const inventory = fixtureInventory;
+const defaultFixturesPath = fileURLToPath(
+  new URL("../tests/browser-routing/fixtures.added.v1.json", import.meta.url),
+);
 
 const help = `Usage:
   bun run rules -- list [--json] [--rules-file ABSOLUTE_PATH]
   bun run rules -- inspect RULE_ID [--json] [--rules-file ABSOLUTE_PATH]
   bun run rules -- propose --url - [--json] [--rules-file ABSOLUTE_PATH]
-  bun run rules -- propose --url-handle HANDLE [--id RULE_ID] [--path-depth N] [--json] [--link-state-dir ABSOLUTE_DIR] [--rules-file ABSOLUTE_PATH]
+  bun run rules -- propose --url-handle HANDLE [--id RULE_ID] [--path-depth N] [--reveal-scope] [--json] [--link-state-dir ABSOLUTE_DIR] [--rules-file ABSOLUTE_PATH]
   bun run rules -- add|update --url-handle HANDLE --id RULE_ID [--path-depth N] --if-revision SHA256 --check [--json] [--link-state-dir ABSOLUTE_DIR] [--rules-file ABSOLUTE_PATH]
   bun run rules -- add|update --url-handle HANDLE --id RULE_ID [--path-depth N] --if-revision SHA256 --if-result SHA256 --reviewed-scope [--json] [--link-state-dir ABSOLUTE_DIR] [--rules-file ABSOLUTE_PATH]
   bun run rules -- add|update --request - --if-revision SHA256 --check [--json] [--rules-file ABSOLUTE_PATH]
   bun run rules -- add|update --request - --if-revision SHA256 [--if-result SHA256] --reviewed-scope [--json] [--rules-file ABSOLUTE_PATH]
   bun run rules -- remove RULE_ID --if-revision SHA256 [--check|--if-result SHA256] [--json] [--rules-file ABSOLUTE_PATH]
+  bun run rules -- propose --url-handle HANDLE --negative-handle HANDLE --id RULE_ID [--path-depth N] [--reveal-scope] [--json] [--link-state-dir ABSOLUTE_DIR] [--rules-file ABSOLUTE_PATH --fixtures-file ABSOLUTE_PATH]
+  bun run rules -- add --url-handle HANDLE --negative-handle HANDLE --id RULE_ID [--path-depth N] --if-revision SHA256 --check [--json] [--link-state-dir ABSOLUTE_DIR] [--rules-file ABSOLUTE_PATH --fixtures-file ABSOLUTE_PATH]
+  bun run rules -- add --url-handle HANDLE --negative-handle HANDLE --id RULE_ID [--path-depth N] --if-revision SHA256 --if-result SHA256 --reviewed-scope [--json] [--link-state-dir ABSOLUTE_DIR] [--rules-file ABSOLUTE_PATH --fixtures-file ABSOLUTE_PATH]
+  bun run rules -- recover [--json] [--rules-file ABSOLUTE_PATH --fixtures-file ABSOLUTE_PATH]
 
 The private rule file is browser-routing/rules.v1.json. Read a revision with list.
 A HANDLE from bun run link -- capture generates one work-profile url-prefix rule in memory, so
@@ -52,6 +66,17 @@ url-prefix scope that --request - adds or changes.
 Human-mode propose and inspect print exact private scope: agents always add --json, and
 Nathan runs the human form in his own terminal. --url-handle also deletes expired links.
 Rule edits do not build, install, or dispatch Finicky.
+
+Captured-link add: --negative-handle names a personal-profile capture of a neighbour Nathan chose
+on the rule's host, outside its scope. The CLI then writes the rule and two fixtures (the work
+link and that neighbour) to tests/browser-routing/fixtures.added.v1.json; hand-authored fixtures
+stay untouched. candidateRevision then covers both files. Both must sit in one linked git
+worktree on a named branch other than main or master; propose reports the worktree folder,
+branch and uncommitted file count. The CLI never commits. --reveal-scope adds the exact scope,
+destination profile and example links to JSON for Nathan's own Raycast view; agents never pass
+it. An interrupted paired write leaves a journal, and every command that reads fixtures refuses
+until recover restores or confirms a known state. --fixtures-file requires --rules-file, and a
+--negative-handle command with --rules-file requires --fixtures-file.
 `;
 
 // defaultsSource labels the root of the default link state, whether or not a flag overrides it.
@@ -61,6 +86,8 @@ type LinkSource = Readonly<{
   defaultsSource: DefaultsSource;
   id?: string;
   pathDepth?: number;
+  neighbour?: string;
+  revealScope?: boolean;
 }>;
 
 type LinkEditSource = LinkSource & Readonly<{ id: string }>;
@@ -69,6 +96,7 @@ type LinkEditSource = LinkSource & Readonly<{ id: string }>;
 type EditBase = Readonly<{
   json: boolean;
   sourcePath: string;
+  fixturesPath: string;
   expectedRevision: string;
   check: boolean;
   expectedResult?: string;
@@ -77,7 +105,14 @@ type EditBase = Readonly<{
 type ParsedCommand =
   | Readonly<{ kind: "help" }>
   | Readonly<{ kind: "list"; json: boolean; sourcePath: string }>
-  | Readonly<{ kind: "propose"; json: boolean; sourcePath: string; link?: LinkSource }>
+  | Readonly<{
+      kind: "propose";
+      json: boolean;
+      sourcePath: string;
+      fixturesPath: string;
+      link?: LinkSource;
+    }>
+  | Readonly<{ kind: "recover"; json: boolean; sourcePath: string; fixturesPath: string }>
   | Readonly<{ kind: "inspect"; json: boolean; sourcePath: string; id: string }>
   | (EditBase & Readonly<{ kind: "add" | "update"; link?: LinkEditSource }>)
   | (EditBase & Readonly<{ kind: "remove"; id: string }>);
@@ -99,6 +134,9 @@ const optionTypes = {
   "if-result": { type: "string" },
   "reviewed-scope": { type: "boolean" },
   check: { type: "boolean" },
+  "negative-handle": { type: "string" },
+  "fixtures-file": { type: "string" },
+  "reveal-scope": { type: "boolean" },
 } as const;
 
 type OptionName = keyof typeof optionTypes;
@@ -109,18 +147,22 @@ type Invocation = Readonly<{
   names: readonly string[];
   json: boolean;
   sourcePath: string;
+  fixturesPath: string;
 }>;
 
 const readOptions: readonly OptionName[] = ["json", "rules-file"];
+const pairedOptions: readonly OptionName[] = [...readOptions, "fixtures-file"];
 const linkOptions: readonly OptionName[] = [
-  ...readOptions,
+  ...pairedOptions,
   "url-handle",
+  "negative-handle",
   "link-state-dir",
   "id",
   "path-depth",
 ];
+const proposeLinkOptions: readonly OptionName[] = [...linkOptions, "reveal-scope"];
 const requestEditOptions: readonly OptionName[] = [
-  ...readOptions,
+  ...pairedOptions,
   "request",
   "if-revision",
   "if-result",
@@ -134,7 +176,12 @@ const linkEditOptions: readonly OptionName[] = [
   "reviewed-scope",
   "check",
 ];
-const removeOptions: readonly OptionName[] = [...readOptions, "if-revision", "if-result", "check"];
+const removeOptions: readonly OptionName[] = [
+  ...pairedOptions,
+  "if-revision",
+  "if-result",
+  "check",
+];
 
 function parseOptions(args: readonly string[]) {
   return parseArgs({
@@ -166,6 +213,24 @@ function rulesFile(path: string | undefined): string {
   return sourcePath;
 }
 
+// The fixture additions belong to the checkout's own rule file. A moved rule file therefore needs
+// its own fixture file before a captured-link add, and a moved fixture file needs its rule file.
+function fixturesFile(values: Invocation["values"]): string {
+  const path = values["fixtures-file"];
+  const pairedAdd = values["negative-handle"] !== undefined;
+  if (path === undefined) {
+    if (pairedAdd && values["rules-file"] !== undefined) {
+      throw new RuleDocumentError("paired-files-required");
+    }
+    return defaultFixturesPath;
+  }
+  if (values["rules-file"] === undefined) throw new RuleDocumentError("paired-files-required");
+  if (!isAbsolute(path) || basename(path) !== "fixtures.added.v1.json") {
+    throw new RuleDocumentError("invalid-fixtures-file");
+  }
+  return path;
+}
+
 function accepts(
   invocation: Invocation,
   positionalCount: number,
@@ -185,8 +250,11 @@ function sha256Option(value: string | boolean | undefined, missing: string): str
 }
 
 function readCommand(invocation: Invocation): ParsedCommand | undefined {
-  const { json, positionals, sourcePath } = invocation;
+  const { json, positionals, sourcePath, fixturesPath } = invocation;
   const [command, id] = positionals;
+  if (command === "recover" && accepts(invocation, 1, pairedOptions)) {
+    return { kind: "recover", json, sourcePath, fixturesPath };
+  }
   if (command === "list" && accepts(invocation, 1, readOptions)) {
     return { kind: "list", json, sourcePath };
   }
@@ -209,17 +277,22 @@ function linkSource(values: Invocation["values"]): LinkSource | undefined {
     defaultsSource,
     ...(values.id === undefined ? {} : { id: values.id }),
     ...(depth === undefined ? {} : { pathDepth: Number(depth) }),
+    ...(values["negative-handle"] === undefined ? {} : { neighbour: values["negative-handle"] }),
+    ...(values["reveal-scope"] === true ? { revealScope: true } : {}),
   };
 }
 
 function proposeCommand(invocation: Invocation): ParsedCommand | undefined {
-  const { json, sourcePath, values } = invocation;
+  const { json, sourcePath, fixturesPath, values } = invocation;
   if (values.url === "-" && accepts(invocation, 1, [...readOptions, "url"])) {
-    return { kind: "propose", json, sourcePath };
+    return { kind: "propose", json, sourcePath, fixturesPath };
   }
   const link = linkSource(values);
-  if (link && accepts(invocation, 1, linkOptions)) {
-    return { kind: "propose", json, sourcePath, link };
+  if (link && accepts(invocation, 1, proposeLinkOptions)) {
+    if (link.neighbour !== undefined && link.id === undefined) {
+      throw new RuleDocumentError("id-required");
+    }
+    return { kind: "propose", json, sourcePath, fixturesPath, link };
   }
   return undefined;
 }
@@ -234,6 +307,8 @@ function linkEditCommand(
     throw new RuleDocumentError("invalid-usage");
   const { id } = link;
   if (id === undefined) throw new RuleDocumentError("id-required");
+  // A neighbour proves a new route's boundary; an update would retarget existing evidence.
+  if (link.neighbour !== undefined && kind !== "add") throw new RuleDocumentError("invalid-usage");
   if (!base.check && base.expectedResult === undefined) {
     throw new RuleDocumentError("result-required");
   }
@@ -245,7 +320,7 @@ function expectedResultOption(value: string | undefined): Pick<EditBase, "expect
 }
 
 function editCommand(invocation: Invocation): ParsedCommand {
-  const { json, positionals, sourcePath, values } = invocation;
+  const { json, positionals, sourcePath, fixturesPath, values } = invocation;
   const [command, id] = positionals;
   if (command !== "add" && command !== "update" && command !== "remove") {
     throw new RuleDocumentError("invalid-usage");
@@ -259,6 +334,7 @@ function editCommand(invocation: Invocation): ParsedCommand {
   const base: EditBase = {
     json,
     sourcePath,
+    fixturesPath,
     expectedRevision,
     check,
     ...expectedResultOption(values["if-result"]),
@@ -287,6 +363,7 @@ export function parseRuleManageArgs(args: readonly string[]): ParsedCommand {
     names,
     json: values.json === true,
     sourcePath: rulesFile(values["rules-file"]),
+    fixturesPath: fixturesFile(values),
   };
   return readCommand(invocation) ?? editCommand(invocation);
 }
@@ -337,6 +414,46 @@ const repairQuestions = new Map([
     "negative-fixture-not-independent",
     "Which negative neighbour did Nathan choose himself, rather than the CLI's boundary example?",
   ],
+  [
+    "negative-expectation-mismatch",
+    "Can Nathan copy a personal example, captured with --expect personal-profile?",
+  ],
+  [
+    "negative-not-neighbour",
+    "Which page on the rule's own host should stay personal? Capture that as the neighbour.",
+  ],
+  [
+    "negative-same-as-work-link",
+    "Which other page on this host should stay personal? The neighbour must differ from the link.",
+  ],
+  [
+    "paired-files-required",
+    "Pass --rules-file and --fixtures-file together, both from the same checkout.",
+  ],
+  [
+    "fixture-write-interrupted",
+    "Run bun --silent run rules -- recover --json with the same file options, then start again.",
+  ],
+  [
+    "fixture-write-unrecognized",
+    "Compare both files with git diff in Nathan's own terminal; restore them before removing the journal.",
+  ],
+  [
+    "invalid-fixture-additions",
+    "Restore tests/browser-routing/fixtures.added.v1.json from git before any rule edit.",
+  ],
+  ["checkout-not-git", "Point the package folder at a linked git worktree of monash-plugins."],
+  [
+    "checkout-not-worktree",
+    "Create a linked worktree on a task branch and point the package folder at it.",
+  ],
+  ["checkout-detached", "Switch this worktree to a named task branch before adding a rule."],
+  [
+    "checkout-default-branch",
+    "Switch this worktree to a task branch; rule edits never land on main or master directly.",
+  ],
+  ["checkout-busy", "Finish or abort the merge, rebase or cherry-pick in this worktree first."],
+  ["checkout-split", "Keep the rule file and fixture file in the same worktree."],
 ]);
 const linkRepairQuestion = "Can Nathan copy the link again so a fresh handle can be captured?";
 const linkFailureCodes = new Set([
@@ -401,48 +518,30 @@ async function stdin(): Promise<string> {
 async function editSource(
   sourcePath: string,
   edit: Edit,
+  inventory: FixtureInventory,
   expectedRevision: string,
   expectedResult?: string,
 ): Promise<string> {
-  const lockPath = `${sourcePath}.lock`;
-  let lock: Awaited<ReturnType<typeof open>>;
-  try {
-    lock = await open(lockPath, "wx", 0o600);
-  } catch (error) {
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "EEXIST") {
-      throw new RuleDocumentError("source-locked");
-    }
-    throw error;
-  }
-  let temporaryPath: string | undefined;
-  try {
-    await lock.writeFile(`${JSON.stringify({ pid: process.pid, revision: expectedRevision })}\n`);
-    await lock.sync();
+  return withSourceLock(sourcePath, expectedRevision, async () => {
     const currentText = await readFile(sourcePath, "utf8");
     const result = applyRuleEdit(currentText, expectedRevision, edit, inventory);
     if (expectedResult !== undefined && result.revision !== expectedResult) {
       throw new RuleDocumentError("candidate-changed");
     }
     if (result.revision === expectedRevision) return result.revision;
-    temporaryPath = `${sourcePath}.${process.pid}.${randomUUID()}.tmp`;
-    const temporary = await open(temporaryPath, "wx", 0o600);
-    try {
-      await temporary.writeFile(result.text);
-      await temporary.sync();
-    } finally {
-      await temporary.close();
-    }
     if (sourceRevision(await readFile(sourcePath, "utf8")) !== expectedRevision) {
       throw new RuleDocumentError("stale-source-revision");
     }
-    await rename(temporaryPath, sourcePath);
-    temporaryPath = undefined;
+    await replaceFile(sourcePath, result.text);
     return result.revision;
-  } finally {
-    if (temporaryPath) await unlink(temporaryPath).catch(() => {});
-    await lock.close();
-    await unlink(lockPath).catch(() => {});
-  }
+  });
+}
+
+// Hand-authored fixtures plus the link additions, refused while a paired write is unsettled.
+async function loadInventory(fixturesPath: string): Promise<FixtureInventory> {
+  await assertNoPendingWrite(fixturesPath);
+  const additions = parseFixtureAdditions(await readFile(fixturesPath, "utf8"));
+  return combinedInventory(handAuthoredInventory, additions);
 }
 
 // A proposal from a HANDLE carries the label of its link state's default root.
@@ -486,6 +585,7 @@ function showLinkProposal(
   proposal: HandleProposal,
   revision: string,
   suggestedId: string,
+  link: LinkSource,
   json: boolean,
 ): void {
   const { pathDepth, maxPathDepth } = proposal;
@@ -498,6 +598,12 @@ function showLinkProposal(
       maxPathDepth,
       revision,
       suggestedId,
+      ...(link.revealScope === true
+        ? {
+            destinationProfile: PROFILE_DESTINATIONS["work-profile"].profile,
+            ...revealed(proposal, {}),
+          }
+        : {}),
     },
     [
       ...scopeLines(proposal, "Suggested"),
@@ -592,24 +698,112 @@ function showRule(document: RuleDocument, id: string, json: boolean): void {
 // The captured link read once through its handle. A generated rule is a work route, so every
 // proposal needs a work-profile capture.
 async function linkProposal(link: LinkSource): Promise<HandleProposal> {
+  return (await capturedWork(link)).proposal;
+}
+
+async function capturedWork(link: LinkSource) {
   const { record } = await readLink(link.stateDir, link.handle);
   if (record.expected !== "work-profile") {
     throw new RuleDocumentError("expectation-mismatch");
   }
   const proposal = proposeRule(record.url, link.pathDepth);
   const queryIgnored = proposal.queryIgnored || record.queryOrFragmentDropped;
-  return { ...proposal, queryIgnored, defaultsSource: link.defaultsSource };
+  const handleProposal: HandleProposal = {
+    ...proposal,
+    queryIgnored,
+    defaultsSource: link.defaultsSource,
+  };
+  return { proposal: handleProposal, url: record.url };
+}
+
+type NeighbourLink = LinkEditSource & Readonly<{ neighbour: string }>;
+
+// Both captured links, read once through their handles. The neighbour must be a personal capture.
+async function linkedRequest(link: NeighbourLink) {
+  const work = await capturedWork(link);
+  const { record } = await readLink(link.stateDir, link.neighbour);
+  if (record.expected !== "personal-profile") {
+    throw new RuleDocumentError("negative-expectation-mismatch");
+  }
+  const request: LinkedRequest = {
+    id: link.id,
+    proposal: work.proposal,
+    evidence: { workUrl: work.url, neighbourUrl: record.url },
+    handAuthored: handAuthoredInventory,
+  };
+  return { request, proposal: work.proposal };
+}
+
+// Exact scope and examples, only behind --reveal-scope, for Nathan's own Raycast view.
+function revealed(proposal: LinkProposal, examples: Readonly<Record<string, string>>) {
+  return {
+    scope: { host: proposal.match.host, pathPrefix: proposal.match.pathPrefix },
+    examples: { ...examples, boundary: proposal.boundaryExample },
+  };
+}
+
+function showLinkedCandidate(
+  candidate: LinkedCandidate,
+  proposal: HandleProposal,
+  request: LinkedRequest,
+  reveal: boolean,
+  json: boolean,
+): void {
+  const { plan, checkout } = candidate;
+  const { rule } = plan.edit;
+  const profile = PROFILE_DESTINATIONS[rule.destinationRole].profile;
+  const { workUrl, neighbourUrl } = request.evidence;
+  output(
+    json,
+    {
+      ...proposalLabels(proposal),
+      id: rule.id,
+      destinationRole: rule.destinationRole,
+      pathDepth: proposal.pathDepth,
+      maxPathDepth: proposal.maxPathDepth,
+      change: plan.change,
+      revision: candidate.revision,
+      fixtureRevision: candidate.fixtureRevision,
+      candidateRevision: candidate.candidateRevision,
+      fixtureBinding: plan.fixtureBinding,
+      checkout,
+      ...(reveal
+        ? {
+            destinationProfile: profile,
+            ...revealed(proposal, { included: workUrl, excluded: neighbourUrl }),
+          }
+        : {}),
+    },
+    [
+      `Rule ${rule.id} (add, change ${plan.change}); fixtures generated from both captures`,
+      ...scopeLines(proposal, "Proposed"),
+      `Destination: ${rule.destinationRole} (profile ${profile})`,
+      `Included example: ${workUrl}`,
+      `Excluded example (your neighbour): ${neighbourUrl}`,
+      `Worktree: ${checkout.folder} on branch ${checkout.branch}; ${checkout.uncommittedFiles} uncommitted files`,
+      `Revision: ${candidate.revision}`,
+      `Candidate revision (rules and fixtures): ${candidate.candidateRevision}`,
+    ].join("\n"),
+  );
 }
 
 async function runPropose(command: ProposeCommand, json: boolean): Promise<void> {
   const { link } = command;
   if (!link) return showProposal(proposeRule(await stdin()), json);
+  if (link.neighbour !== undefined && link.id !== undefined) {
+    const neighbourLink = { ...link, id: link.id, neighbour: link.neighbour };
+    await assertNoPendingWrite(command.fixturesPath);
+    const { request, proposal } = await linkedRequest(neighbourLink);
+    const paths = { rulesPath: command.sourcePath, fixturesPath: command.fixturesPath };
+    const candidate = await linkedCandidate(paths, request);
+    return showLinkedCandidate(candidate, proposal, request, link.revealScope === true, json);
+  }
   const proposal = await linkProposal(link);
   const currentText = await readFile(command.sourcePath, "utf8");
   const document = parseRuleText(currentText);
   const revision = sourceRevision(currentText);
   if (link.id === undefined) {
-    return showLinkProposal(proposal, revision, suggestedRuleId(document), json);
+    return showLinkProposal(proposal, revision, suggestedRuleId(document), link, json);
   }
   const plan = linkChange(document, link.id, proposal);
   const draft = draftRuleEdit(currentText, revision, plan.edit);
@@ -646,6 +840,41 @@ function reviewed(change: RuleChange): Edit {
   return change.action === "remove" ? change : { ...change, reviewedScope: true };
 }
 
+async function runLinkedEdit(command: EditCommand, link: NeighbourLink, json: boolean) {
+  await assertNoPendingWrite(command.fixturesPath);
+  const { request } = await linkedRequest(link);
+  const paths = { rulesPath: command.sourcePath, fixturesPath: command.fixturesPath };
+  const summary = { id: link.id, defaultsSource: link.defaultsSource };
+  if (command.check) {
+    const candidate = await linkedCandidate(paths, request);
+    if (candidate.revision !== command.expectedRevision) {
+      throw new RuleDocumentError("stale-source-revision");
+    }
+    const { candidateRevision, plan } = candidate;
+    output(
+      json,
+      { ...summary, change: plan.change, revision: candidate.revision, candidateRevision },
+      `Check passed; nothing was written.\nCandidate revision (rules and fixtures): ${candidateRevision}`,
+    );
+    return;
+  }
+  const expected = command.expectedResult;
+  if (expected === undefined) throw new RuleDocumentError("result-required");
+  const written = await writeLinkedCandidate(paths, request, command.expectedRevision, expected);
+  const revision = sourceRevision(written.texts.rulesAfter);
+  output(
+    json,
+    {
+      ...summary,
+      change: written.plan.change,
+      revision,
+      fixtureRevision: sourceRevision(written.texts.fixturesAfter),
+      candidateRevision: written.candidateRevision,
+    },
+    `Rule file and fixture additions updated; nothing was committed.\nRevision: ${revision}`,
+  );
+}
+
 async function runEdit(
   command: EditCommand,
   currentText: string,
@@ -655,6 +884,11 @@ async function runEdit(
   if (sourceRevision(currentText) !== command.expectedRevision) {
     throw new RuleDocumentError("stale-source-revision");
   }
+  if (command.kind !== "remove" && command.link?.neighbour !== undefined) {
+    const { neighbour } = command.link;
+    return runLinkedEdit(command, { ...command.link, neighbour }, json);
+  }
+  const inventory = await loadInventory(command.fixturesPath);
   const { change, summary } = await requestedChange(command, document);
   if (command.check) {
     const { revision: candidateRevision } = checkRuleEdit(
@@ -673,6 +907,7 @@ async function runEdit(
   const revision = await editSource(
     command.sourcePath,
     reviewed(change),
+    inventory,
     command.expectedRevision,
     command.expectedResult,
   );
@@ -686,6 +921,11 @@ async function runCommand(command: ParsedCommand, json: boolean): Promise<void> 
     return;
   }
   if (command.kind === "propose") return runPropose(command, json);
+  if (command.kind === "recover") {
+    const state = await recoverPair(command.sourcePath, command.fixturesPath);
+    output(json, { state }, `Paired rule write: ${state}`);
+    return;
+  }
   const currentText = await readFile(command.sourcePath, "utf8");
   const document = parseRuleText(currentText);
   if (command.kind === "list") {

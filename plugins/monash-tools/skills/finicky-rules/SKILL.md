@@ -13,20 +13,23 @@ gates, and privacy.
 
 Private values are hosts, paths, URLs, bundle IDs, rule JSON, and fixture
 literals. They live only in the private rule file, the test-owned fixture
-inventory, mode-600 request files, and Nathan's own terminal.
+inventory, mode-600 request files, and Nathan's own Raycast or terminal.
 
-- Run every CLI with `bun --silent run ... --json` and read only the redacted
-  envelope.
-- Nathan writes fixture and request text in his own editor. The agent never
-  reads or writes the text of the rule file, `tests/browser-routing/fixtures.ts`,
-  or a request file; it works from `--json` envelopes, `git diff --stat`, and
-  rule IDs, and changes the rule file only through the CLI.
+- Agent-run CLIs use `bun --silent run ... --json` and read only the redacted
+  envelope. Raycast's Add Work Link uses `--reveal-scope` only for Nathan's
+  local review view; keep that envelope out of agent transcripts.
+- For terminal edits, Nathan writes hand-authored fixture and request text in
+  his own editor. For a captured-link add in Raycast, the CLI writes
+  `tests/browser-routing/fixtures.added.v1.json` from two captured links. The
+  agent never reads or writes private rule, fixture, or request text; it works
+  from redacted `--json` envelopes, `git diff --stat`, and rule IDs.
 - Human-mode `propose` and `inspect` and the full `git diff` print private
   values. Nathan views them in a separate plain terminal window. Agent tools
   and Claude Code `!` both write output into the transcript.
-- A link enters once, from the clipboard, through `link capture` (**Check a
-  link** step 1), and its handle generates an add or update in memory. Any
-  other rule request enters through a mode-600 file outside the repository.
+- A link enters through `link capture` and its handle generates an add or
+  update in memory. Add Work Link captures the work link from the clipboard
+  and a separately chosen personal example from its form. Any other rule
+  request enters through a mode-600 file outside the repository.
   Command text, chat, commit messages, PR text, and vault notes carry rule
   IDs, kinds, capture handles, and revision hashes only.
 - A capture `handle` is an opaque ID that names the captured link; every later
@@ -50,6 +53,34 @@ inventory, mode-600 request files, and Nathan's own terminal.
    installation, `bun run install:finicky -- --help`.
 3. Run `rules -- list --json`. Done: you hold the current revision and the
    opaque rule IDs.
+
+## Add Work Link in Raycast
+
+1. Set the extension's Package Folder preference to `plugins/monash-tools` in
+   a linked task-branch worktree. The CLI refuses the main checkout, detached
+   HEAD, an in-progress merge, and rule and fixture files in different
+   worktrees. Done: the chosen folder is a linked worktree on a task branch.
+2. Copy one work link and run **Add Work Link**. Choose a path scope and enter a
+   different page on the same host that should stay personal. Choose the
+   personal page yourself; the CLI's suggested boundary is not independent
+   evidence. Done: Raycast shows the host, path prefix, work destination,
+   included work page, excluded personal page, and boundary example.
+3. Review the worktree folder, branch, uncommitted file count, rule ID, and
+   candidate revision before confirming. Confirmation asks the CLI to add the
+   source rule and both generated fixtures under one guarded candidate. The
+   CLI leaves an interruption journal when the paired write cannot finish;
+   use Raycast's **Recover Interrupted Add** action before another edit. Done:
+   Raycast reports whether source routing now matches the work link. A source
+   write does not commit, build, install, reload Finicky, or open a browser.
+4. Have Nathan review the private source diff in his own terminal. Commit the
+   approved source on its task branch, run the package checks, and use
+   **Install** only after its separate approval. Done: source, commit, and
+   installed states are reported separately.
+
+The generated fixture file supplements `fixtures.ts`; it does not replace or
+change hand-authored entries. The rule and both fixtures are validated together,
+and the candidate revision binds both files. The CLI keeps query and fragment
+out of its captured examples.
 
 ## Check a link
 

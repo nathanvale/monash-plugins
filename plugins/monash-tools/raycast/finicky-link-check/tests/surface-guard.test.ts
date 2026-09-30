@@ -1,4 +1,4 @@
-// Pins the extension's reachable surface: one view command, two path preferences, no publish or
+// Pins the extension's reachable surface: two view commands, two path preferences, no publish or
 // dev script, and no source path to a browser, a shell, storage, logs, deeplinks or AI tools.
 // Raycast has no headless command runner, so the rendered component itself is covered by this
 // guard plus typecheck, lint and build rather than by a UI test.
@@ -19,16 +19,23 @@ function count(pattern: RegExp): number {
 }
 
 describe("manifest surface", () => {
-  test("declares exactly one view command and two path preferences", () => {
-    expect(sourceFiles).toEqual(["check-copied-link.tsx", "cli-runner.ts", "link-check.ts"]);
+  test("declares exactly two view commands and two path preferences", () => {
+    expect(sourceFiles).toEqual([
+      "add-work-link.tsx",
+      "check-copied-link.tsx",
+      "cli-runner.ts",
+      "link-check.ts",
+      "work-link-add.ts",
+    ]);
     expect(manifest.commands.map((c: { name: string; mode: string }) => [c.name, c.mode])).toEqual([
       ["check-copied-link", "view"],
+      ["add-work-link", "view"],
     ]);
     expect(manifest.preferences.map((p: { name: string; type: string }) => [p.name, p.type])).toEqual([
       ["bunPath", "file"],
       ["packageDir", "directory"],
     ]);
-    expect(manifest.commands[0].arguments).toBeUndefined();
+    for (const command of manifest.commands) expect(command.arguments).toBeUndefined();
   });
 
   test("stays private and cannot be published, developed or given AI tools from npm scripts", () => {
@@ -82,8 +89,24 @@ describe("source surface", () => {
     });
   }
 
-  test("reads the clipboard in exactly one place", () => {
-    expect(count(/Clipboard\.readText\(/g)).toBe(1);
+  test("reads the clipboard in exactly one place per command", () => {
+    const reads = sources.map((file) => [file.name, file.text.match(/Clipboard\.readText\(/g)?.length ?? 0]);
+    expect(reads.filter(([, n]) => n !== 0)).toEqual([
+      ["add-work-link.tsx", 1],
+      ["check-copied-link.tsx", 1],
+    ]);
+  });
+
+  test("only the rules call builder reads stderr", () => {
+    expect(count(/captureStderr: true/g)).toBe(1);
+    const builder = sources.find((file) => file.name === "work-link-add.ts")?.text ?? "";
+    expect(builder).toMatch(/function rulesCall[\s\S]*?captureStderr: true/);
+  });
+
+  test("the review states the URL-prefix path segment boundary", () => {
+    const view = sources.find((file) => file.name === "add-work-link.tsx")?.text ?? "";
+    expect(view).toContain("matches when its path equals the shown prefix or continues with a slash after it");
+    expect(view).not.toContain("starts with the prefix");
   });
 
   test("conceals every copy from Raycast clipboard history", () => {
@@ -97,6 +120,6 @@ describe("source surface", () => {
     const runner = sources.find((file) => file.name === "cli-runner.ts")?.text ?? "";
     expect(runner).toContain("spawn(settings.bunPath, [...call.args]");
     expect(runner).toContain("shell: false");
-    expect(runner).toContain('stdio: ["pipe", "pipe", "ignore"]');
+    expect(runner).toContain('stdio: ["pipe", "pipe", call.captureStderr ? "pipe" : "ignore"]');
   });
 });
