@@ -24,6 +24,7 @@ const directory = fileURLToPath(new URL("../../browser-routing/", import.meta.ur
 const testDirectory = fileURLToPath(new URL("./", import.meta.url));
 export const approvedSource = resolve(directory, "rules.v1.json");
 export const approvedFixtureOwner = resolve(testDirectory, "fixtures.ts");
+export const approvedFixtureAdditions = resolve(testDirectory, "fixtures.added.v1.json");
 const authoredFixtures = resolve(testDirectory, "rule-manage-process-fixtures.ts");
 const packageModules = resolve(directory, "../node_modules");
 const temporaryDirectories: string[] = [];
@@ -66,15 +67,21 @@ export type FixtureSelection = Readonly<{
 }>;
 
 function fixtureShim(selection: FixtureSelection): string {
-  const list = (key: keyof FixtureSelection) =>
-    `  ${key}: [...approved.${key}${(selection[key] ?? []).map((name) => `, authored.${name}`).join("")}],`;
-  return `import { fixtureInventory as approved } from "./approved-fixtures.ts";
+  const list = (owner: string, key: keyof FixtureSelection) =>
+    `  ${key}: [...${owner}.${key}${(selection[key] ?? []).map((name) => `, authored.${name}`).join("")}],`;
+  const inventory = (owner: string) =>
+    ["positives", "negatives", "workNegatives"]
+      .map((key) => list(owner, key as keyof FixtureSelection))
+      .join("\n");
+  return `import { fixtureInventory as approved, handAuthoredInventory as approvedHand } from "./approved-fixtures.ts";
 import * as authored from "./rule-manage-process-fixtures.ts";
 
+export const handAuthoredInventory = {
+${inventory("approvedHand")}
+};
+
 export const fixtureInventory = {
-${list("positives")}
-${list("negatives")}
-${list("workNegatives")}
+${inventory("approved")}
 };
 `;
 }
@@ -99,6 +106,8 @@ export async function stagedPackage(selection: FixtureSelection = {}): Promise<S
     await copyFile(resolve(directory, name), resolve(sourceFolder, name));
   }
   await copyFile(approvedFixtureOwner, resolve(testFolder, "approved-fixtures.ts"));
+  // The approved owner reads its link additions from beside itself.
+  await copyFile(approvedFixtureAdditions, resolve(testFolder, "fixtures.added.v1.json"));
   await copyFile(authoredFixtures, resolve(testFolder, "rule-manage-process-fixtures.ts"));
   const owner = resolve(testFolder, "fixtures.ts");
   await writeFile(owner, fixtureShim(selection));

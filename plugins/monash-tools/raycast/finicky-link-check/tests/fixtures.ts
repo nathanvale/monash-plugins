@@ -98,3 +98,71 @@ export function refusalEnvelope(
     nextAction: "cli-free-text-canary",
   });
 }
+
+// --- Add Work Link ------------------------------------------------------------------------------
+// The add view shows the reviewed host, path and examples by design, so these use their own
+// `.invalid` host. The query, fragment and CLI free-text canaries above must still never render.
+
+export const NEIGHBOUR_HANDLE = "1c6e8d2f-3e4b-4c7d-9e0f-1a2b3c4d5e6f";
+export const CANDIDATE = "cd".repeat(32);
+export const ADD_WORK_LINK = "https://add-canary.invalid/team-add/board-add/5?token=query-canary#frag-canary";
+export const ADD_PERSONAL_LINK = "https://add-canary.invalid/team-add/personal-add";
+export const ADD_INCLUDED = "https://add-canary.invalid/team-add/board-add/5";
+export const ADD_BOUNDARY = "https://add-canary.invalid/team-add/board-add-personal-neighbour";
+
+export function rulesOk(data: Data): string {
+  return JSON.stringify({ schemaVersion: 1, status: "ok", data });
+}
+
+export function rulesError(code: string): string {
+  return JSON.stringify({
+    schemaVersion: 1,
+    status: "error",
+    code,
+    path: "$.cli-free-text-canary",
+    repairQuestion: "cli-free-text-canary https://work-canary.invalid/",
+  });
+}
+
+export function suggestionData(overrides: Data = {}): Data {
+  return {
+    kind: "url-prefix",
+    queryIgnored: true,
+    destinationRole: "work-profile",
+    pathDepth: 3,
+    maxPathDepth: 3,
+    revision: REVISION,
+    suggestedId: "SHARED-PATH-12",
+    destinationProfile: "Monash",
+    scope: { host: "add-canary.invalid", pathPrefix: "/team-add/board-add/5" },
+    examples: { boundary: "https://add-canary.invalid/team-add/board-add/5-personal-neighbour" },
+    ...overrides,
+  };
+}
+
+export function candidateData(overrides: Data = {}, examples: Data = {}): Data {
+  return {
+    kind: "url-prefix",
+    queryIgnored: true,
+    id: "SHARED-PATH-12",
+    destinationRole: "work-profile",
+    pathDepth: 2,
+    maxPathDepth: 3,
+    change: "new",
+    revision: REVISION,
+    fixtureRevision: "ef".repeat(32),
+    candidateRevision: CANDIDATE,
+    fixtureBinding: { positive: { list: "positives", expectedRuleId: "SHARED-PATH-12" } },
+    checkout: {
+      kind: "linked-worktree",
+      folder: "rules-task",
+      branch: "task/add-work-link",
+      uncommittedFiles: 1,
+      sourceFilesUncommitted: false,
+    },
+    destinationProfile: "Monash",
+    scope: { host: "add-canary.invalid", pathPrefix: "/team-add/board-add" },
+    examples: { included: ADD_INCLUDED, excluded: ADD_PERSONAL_LINK, boundary: ADD_BOUNDARY, ...examples },
+    ...overrides,
+  };
+}

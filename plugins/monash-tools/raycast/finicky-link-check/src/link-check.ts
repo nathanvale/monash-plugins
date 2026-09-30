@@ -53,15 +53,21 @@ export function checkClipboardText(text: string | undefined): ClipboardCheck {
 
 export type LinkCommand = "capture" | "diagnose" | "discard";
 
-export type CliCall = Readonly<{ command: LinkCommand; args: readonly string[]; stdin: string | null }>;
+// What the runner needs. Only a call that asks for it gets its stderr read; the link CLI's never is.
+export type ProcessCall = Readonly<{ args: readonly string[]; stdin: string | null; captureStderr?: true }>;
+
+export type CliCall = ProcessCall & Readonly<{ command: LinkCommand }>;
 
 const scriptPrefix = ["--silent", "run", "link", "--"] as const;
 
-// The only three process shapes this extension can start. The link travels on stdin only.
-export function captureCall(link: string): CliCall {
+export type LinkRole = (typeof roles)[number];
+
+// The only three link process shapes this extension can start. The link travels on stdin only.
+// Add Work Link also captures the personal neighbour, with the personal-profile expectation.
+export function captureCall(link: string, expected: LinkRole = EXPECTED_ROLE): CliCall {
   return {
     command: "capture",
-    args: [...scriptPrefix, "capture", "--url", "-", "--expect", EXPECTED_ROLE, "--json"],
+    args: [...scriptPrefix, "capture", "--url", "-", "--expect", expected, "--json"],
     stdin: link,
   };
 }
@@ -73,12 +79,14 @@ export function handleCall(command: "diagnose" | "discard", handle: Handle): Cli
 // --- Runner seam -------------------------------------------------------------------------------
 
 export type RunOutcome = Readonly<
-  | { kind: "exited"; exitCode: number; stdout: string }
+  | { kind: "exited"; exitCode: number; stdout: string; stderr?: string }
   | { kind: "timed-out" }
   | { kind: "spawn-failed" }
   | { kind: "output-too-large" }
   | { kind: "settings-invalid" }
 >;
+
+export type ProcessRunner = (call: ProcessCall) => Promise<RunOutcome>;
 
 export type LinkCliRunner = (call: CliCall) => Promise<RunOutcome>;
 

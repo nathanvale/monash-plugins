@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createCliRunner } from "../src/cli-runner";
-import { checkCopiedLink, discardLink, type Handle } from "../src/link-check";
+import { checkCopiedLink, discardLink, type Handle, handleCall } from "../src/link-check";
 import { CANARIES, HANDLE } from "./fixtures";
 
 const root = mkdtempSync(join(tmpdir(), "finicky-link-check-"));
@@ -73,15 +73,20 @@ describe("createCliRunner with a real process", () => {
   test("stderr is discarded unread and a refusal exit code is kept", async () => {
     process.env.FAKE_LINK_MODE = "refuse";
     const run = createCliRunner({ bunPath, packageDir });
-    const outcome = await run({
-      command: "diagnose",
-      args: ["--silent", "run", "link", "--", "diagnose", HANDLE, "--json"],
-      stdin: null,
-    });
+    const outcome = await run(handleCall("diagnose", HANDLE as Handle));
 
     expect(outcome.kind).toBe("exited");
     if (outcome.kind === "exited") expect(outcome.exitCode).toBe(3);
     expect(JSON.stringify(outcome)).not.toContain("stderr-canary");
+  });
+
+  test("only a call that opts in gets its stderr, for the rules CLI's refusal envelope", async () => {
+    process.env.FAKE_LINK_MODE = "refuse";
+    const run = createCliRunner({ bunPath, packageDir });
+    const outcome = await run({ ...handleCall("diagnose", HANDLE as Handle), captureStderr: true });
+
+    expect(outcome.kind).toBe("exited");
+    if (outcome.kind === "exited") expect(outcome.stderr).toContain("stderr-canary");
   });
 
   test("a hung CLI is stopped at the timeout", async () => {
