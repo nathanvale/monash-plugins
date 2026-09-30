@@ -404,6 +404,21 @@ function errorNotice(code: keyof typeof errorText, handles: readonly Handle[]): 
   );
 }
 
+// Once confirmation starts, losing the CLI response cannot establish whether either file changed.
+function uncertainWriteNotice(
+  code: RulesCode | "unrecognized" | ErrorCode | "extension-failed",
+  handles: readonly Handle[],
+): AddView {
+  return notice(
+    "Source write outcome uncertain",
+    "The source write may have completed, stopped part way, or left a recovery journal. This action did not install or reload Finicky.",
+    "Choose Recover Interrupted Add, then inspect the rule and fixture files in the configured task worktree before retrying.",
+    [{ label: "Error", value: code }],
+    handles,
+    "recover",
+  );
+}
+
 function refusedNotice(result: Extract<RulesResult, { kind: "refused" }>, handles: readonly Handle[]): AddView {
   const repair = repairOf(result.code);
   const written = result.exitCode === 2 ? "Nothing was written." : "The write may not have finished.";
@@ -670,8 +685,11 @@ async function confirmJourney(run: ProcessRunner, review: Review): Promise<AddVi
   const { request } = review;
   const handles = [request.work, request.neighbour];
   const written = await runRules(run, writeCall(request, review.revision, review.candidateRevision));
-  if (written.kind !== "ok") return failed(written, handles);
-  if (written.data.candidateRevision !== review.candidateRevision) return errorNotice("cli-unreadable", handles);
+  if (written.kind === "refused" && written.exitCode === 2) return refusedNotice(written, handles);
+  if (written.kind !== "ok") return uncertainWriteNotice(written.code, handles);
+  if (written.data.candidateRevision !== review.candidateRevision) {
+    return uncertainWriteNotice("cli-unreadable", handles);
+  }
   const routes = await sourceNowRoutes(run, review);
   await discardAll(run, handles);
   const verified = routes === "yes";
@@ -696,11 +714,11 @@ async function confirmJourney(run: ProcessRunner, review: Review): Promise<AddVi
 // Writes exactly the reviewed candidate. Call only after Nathan confirms it.
 export function confirmAdd(run: ProcessRunner, review: Review): Promise<AddView> {
   const { work, neighbour } = review.request;
-  return settled(() => confirmJourney(run, review), [work, neighbour]);
+  return confirmJourney(run, review).catch(() => uncertainWriteNotice("extension-failed", [work, neighbour]));
 }
 
 const recoveryText = {
-  clean: "No interrupted add was found. Nothing changed.",
+  clean: "No pending journal was found. The earlier source write may still have completed.",
   "not-applied": "The interrupted add had not changed either file. Its journal was cleared.",
   "rolled-back": "Only the fixture file had changed, so it was restored. The rule file was never changed.",
   completed: "Both files had been written in full. The journal was cleared; the rule is in source.",
@@ -708,21 +726,21 @@ const recoveryText = {
 
 async function recoverJourney(run: ProcessRunner, handles: readonly Handle[]): Promise<AddView> {
   const result = await runRules(run, recoverCall);
-  if (result.kind !== "ok") return failed(result, handles);
+  if (result.kind !== "ok") return uncertainWriteNotice(result.code, handles);
   const state = Object.keys(recoveryText).find((key) => key === result.data.state) as
     keyof typeof recoveryText | undefined;
-  if (state === undefined) return errorNotice("cli-unreadable", handles);
+  if (state === undefined) return uncertainWriteNotice("cli-unreadable", handles);
   return notice(
     "Recovery finished",
     recoveryText[state],
-    "Run Add Work Link again when you are ready.",
+    "Inspect the rule and fixture files in the configured task worktree before retrying.",
     [{ label: "Recovery", value: state }],
     handles,
   );
 }
 
 export function recoverAdd(run: ProcessRunner, handles: readonly Handle[]): Promise<AddView> {
-  return settled(() => recoverJourney(run, handles), handles);
+  return recoverJourney(run, handles).catch(() => uncertainWriteNotice("extension-failed", handles));
 }
 
 export function discardLinks(run: ProcessRunner, handles: readonly Handle[]): Promise<AddView> {

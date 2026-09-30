@@ -103,6 +103,12 @@ describe("source surface", () => {
     expect(builder).toMatch(/function rulesCall[\s\S]*?captureStderr: true/);
   });
 
+  test("the review states the URL-prefix path segment boundary", () => {
+    const view = sources.find((file) => file.name === "add-work-link.tsx")?.text ?? "";
+    expect(view).toContain("matches when its path equals the shown prefix or continues with a slash after it");
+    expect(view).not.toContain("starts with the prefix");
+  });
+
   test("conceals every copy from Raycast clipboard history", () => {
     const copies = count(/<Action\.CopyToClipboard\b/g);
     expect(copies).toBe(1);

@@ -114,7 +114,7 @@ function ReviewDetail(props: { review: Review; draft: Draft; onStep: Step }) {
   const handles = [review.request.work, review.request.neighbour];
   const markdown = [
     `## Add ${review.request.id} to work routing`,
-    "Links on this host whose path starts with the prefix will open in the work profile. Check the scope and both excluded examples in the panel.",
+    "The proposed rule matches when its path equals the shown prefix or continues with a slash after it on this host. Check the scope and both excluded examples in the panel.",
     `**This will:** ${writeSummary(review)}`,
   ].join("\n\n");
   return (

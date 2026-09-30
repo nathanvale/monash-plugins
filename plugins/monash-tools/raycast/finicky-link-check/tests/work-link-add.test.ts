@@ -291,12 +291,43 @@ describe("fails closed", () => {
   test("a failed write offers recovery, and recovery reports what it found", async () => {
     const { runner, next } = await toReview({ "rules:add+neighbour": refusedRules("filesystem-error", 5) });
     const view = await confirmAdd(runner.run, reviewOf(next));
-    expect(view.step === "notice" && [view.notice.message, view.offer]).toEqual([
-      "The write may not have finished.",
+    expect(view.step === "notice" && [view.notice.title, view.offer]).toEqual([
+      "Source write outcome uncertain",
       "recover",
     ]);
+    expect(view.step === "notice" && view.notice.nextAction).toContain("inspect the rule and fixture files");
     const recovered = await recoverAdd(runner.run, []);
     expect(row(recovered, "Recovery")).toBe("rolled-back");
+  });
+
+  test.each([
+    ["timed-out", { kind: "timed-out" } as RunOutcome, "cli-timed-out"],
+    ["unreadable", exited("not-json"), "cli-unreadable"],
+    ["unavailable", { kind: "spawn-failed" } as RunOutcome, "cli-unavailable"],
+    ["mismatched", exited(rulesOk({ candidateRevision: "ef".repeat(32) })), "cli-unreadable"],
+  ])("a %s write result keeps both handles and requires recovery or inspection", async (_name, result, code) => {
+    const { runner, next } = await toReview({ "rules:add+neighbour": result });
+    const view = await confirmAdd(runner.run, reviewOf(next));
+    expect(view.step).toBe("notice");
+    if (view.step !== "notice") return;
+    expect([view.notice.title, view.offer, row(view, "Error")]).toEqual([
+      "Source write outcome uncertain",
+      "recover",
+      code,
+    ]);
+    expect(view.notice.message).toContain("may have completed");
+    expect(view.notice.message).not.toContain("Nothing was written");
+    expect(view.notice.nextAction).toContain("inspect the rule and fixture files");
+    expect(view.handles).toEqual([HANDLE, NEIGHBOUR_HANDLE] as Handle[]);
+    expect(runner.keys()).not.toContain("link:discard");
+  });
+
+  test("a clean recovery receipt still requires source inspection before retry", async () => {
+    const { run } = scripted({ "rules:recover": exited(rulesOk({ state: "clean" })) });
+    const view = await recoverAdd(run, [HANDLE, NEIGHBOUR_HANDLE] as Handle[]);
+    expect(view.step === "notice" && view.notice.message).not.toContain("Nothing changed");
+    expect(view.step === "notice" && view.notice.nextAction).toContain("Inspect the rule and fixture files");
+    expect(view.step === "notice" && view.handles).toEqual([HANDLE, NEIGHBOUR_HANDLE] as Handle[]);
   });
 
   test("an earlier interrupted add blocks review until recovered", async () => {
