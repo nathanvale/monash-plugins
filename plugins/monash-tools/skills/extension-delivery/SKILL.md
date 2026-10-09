@@ -1,6 +1,6 @@
 ---
 name: extension-delivery
-description: Prepare or continue a Monash extension frontend handover from Figma through its project packet, implementation, Storybook, verification and delivery.
+description: Start or continue a Monash extension delivery. Collect missing inputs, complete its Figma-based packet and roadmap, then route implementation, Storybook, verification and delivery.
 ---
 
 # Extension delivery
@@ -8,6 +8,25 @@ description: Prepare or continue a Monash extension frontend handover from Figma
 Resolve the extension's current owner and requested phase before acting. Use
 the existing packet and actors when continuing; EN01's family count, model
 choices and release approvals are historical examples, not defaults.
+
+## Start with the inputs
+
+For a bare invocation, ask in one short message: "Which extension are we
+starting (name or ID), and what is its Figma link? Meeting notes, a recording
+or transcript, and a handover deadline are optional."
+
+Reuse answers explicitly supplied for this request. Ask only for missing
+required inputs; optional meeting material can be supplied later. For a
+continuation, resolve the named existing packet and its retained sources
+instead of repeating intake. Confirm the target when unrelated session or
+repository context leaves it ambiguous.
+
+For a new delivery, invoke `extension-packet` first and retain its
+[preparation readiness](../extension-packet/SKILL.md#preparation-readiness)
+result before implementation. Honour a preparation-only request by ending
+at that handback. With implementation authorised, use
+[frontend admission](../extension-frontend/SKILL.md#admit-the-unit) for the
+Herdr project handoff before dispatch.
 
 ## Route the work
 
@@ -21,7 +40,7 @@ boundaries. Select the applicable skill rather than loading every phase.
 | Create the extension's Storybook home | [extension-storybook](../extension-storybook/SKILL.md) | Working screens, journeys and copyable developer guidance |
 | Check, package, deploy or hand over | [extension-verify-deliver](../extension-verify-deliver/SKILL.md) | Scoped proof and exact-candidate delivery receipts |
 | Discover a shared MRDS gap | [mrds-feedback](../mrds-feedback/SKILL.md) | Versioned reproduction routed to the existing shared owner |
-| Mine a completed run for improvements | [extension-retro](../extension-retro/SKILL.md) | Evidence-ranked retrospective using Matt Pocock's installed retro |
+| Explicit user request to mine a completed run | [extension-retro](../extension-retro/SKILL.md) | Evidence-ranked retrospective using Matt Pocock's installed retro |
 
 ## Continue across phases
 

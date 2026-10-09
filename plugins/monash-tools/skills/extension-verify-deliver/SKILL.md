@@ -58,6 +58,11 @@ when qualifying or packaging a candidate.
 
 ## Publish and read back
 
+Enter this branch when publication or deployment is in the requested scope.
+Verification-only requests end with the evidence verdict; packaging requests
+end with the prepared archives and proof gaps. Ask for publication approval
+only when that requested effect has no existing scoped authority.
+
 13. Complete reversible preparation before any remaining approval decision.
      Apply existing explicit approval to the named publication; otherwise present
      exact bytes, destination and governing approval boundary to the user.

@@ -50,8 +50,21 @@ in the configured vault and executable implementation in its code repository.
    clean consumer handback and recipient acceptance. Derive slice counts from
    this extension; EN01's inventory is historical reference.
 10. Retain unadmitted rows and open decisions with their responsible owner.
-    Allow independently admitted surfaces to advance without declaring held
-    rows complete. Keep preparation, implementation and acceptance distinct.
+    Keep preparation, implementation and acceptance distinct.
+
+## Preparation readiness
+
+Pass preparation only when the complete required coverage is accounted for,
+every roadmap slice has its scope, source disposition, acceptance criteria,
+dependencies and ownership, and required preparation checks/reviews pass.
+Record the result against the exact packet revision and name the first
+implementation unit whose prerequisites are satisfied.
+
+A later dependency hold may be fully specified in the roadmap; missing slice
+definitions, source uncertainty that prevents specifying a required slice,
+or unmet prerequisites for the first unit leave preparation incomplete.
+Return the exact held row and owner before dispatch. This checkpoint proves
+the plan is ready, not that implementation or final acceptance is complete.
 
 ## Save and hand back
 
@@ -62,4 +75,6 @@ in the configured vault and executable implementation in its code repository.
 12. Return packet revision, exact source/release identities, coverage and slice
     inventory, checks, unresolved prerequisites and next admitted unit. Stop at
     the preparation boundary unless implementation is already authorised; pass
-    the accepted packet to `monash-tools:extension-frontend` when it is.
+    the accepted packet and passing preparation result to
+    `monash-tools:extension-frontend` when it is. An incomplete packet returns
+    its preparation gaps without starting implementation.
