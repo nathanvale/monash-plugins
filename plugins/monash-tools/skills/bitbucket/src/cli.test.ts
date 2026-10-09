@@ -3,7 +3,6 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
 import { assessBaselineProvenance, runCli } from "./cli";
 import { COMMANDS } from "./command-contract";
 import { writeBaselineAtomically } from "./generate-openapi-baseline";
@@ -119,9 +118,9 @@ describe("bb command surface", () => {
 
 	test("publishes bb as the package and setup command", () => {
 		const packageJson = JSON.parse(readFileSync(join(import.meta.dir, "..", "package.json"), "utf8"));
-		expect(packageJson.bin).toEqual({ bb: "./src/cli.ts" });
-		expect(packageJson.setup?.pathBin).toEqual({ bb: "./src/cli.ts" });
-		expect(packageJson.scripts?.bb).toBe("bun run src/cli.ts");
+		expect(packageJson.bin).toEqual({ bb: "./dist/cli.js" });
+		expect(packageJson.setup?.pathBin).toEqual({ bb: "./dist/cli.js" });
+		expect(packageJson.scripts?.bb).toBe("bun --no-install dist/cli.js");
 	});
 
 	test("renders command help in prose", async () => {
@@ -297,7 +296,7 @@ describe("bb command surface", () => {
 		expect(result.data.baseline_trust).toBe("bundled_verified");
 		expect(result.data.continuation).toEqual({
 			action: "review_and_prepare_owner_issue",
-			owner_repository: "nathanvale/claude-code-config",
+			owner_repository: "nathanvale/monash-plugins",
 			dedupe_key: result.data.issue_draft.dedupe_key,
 			approval_required: true,
 			notification_status: "not_sent",

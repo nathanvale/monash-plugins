@@ -11,7 +11,7 @@ routes, output fields, and repair hints out of this skill.
 ## Start
 
 - Set `SKILL_DIR` to this skill directory.
-- Run `bun run --cwd "$SKILL_DIR" --silent bb --help`.
+- Run `bun --no-install "$SKILL_DIR/dist/cli.js" --help`.
 - Use `help <command>` for human guidance or `commands --json` for discovery.
 - Use `operations` to discover current endpoints from Atlassian's canonical
   OpenAPI contract; use `api` when no convenience command owns the operation.
@@ -39,9 +39,10 @@ routes, output fields, and repair hints out of this skill.
 
 ## Verification
 
+- `bun run --cwd "$SKILL_DIR" build:bundle`
+
 - `bun run --cwd "$SKILL_DIR" test`
 - `bun run --cwd "$SKILL_DIR" typecheck`
-- `bun run --cwd "$SKILL_DIR" lint`
 
 Next safe action: run help, then choose one read command or preview one approved
 write.

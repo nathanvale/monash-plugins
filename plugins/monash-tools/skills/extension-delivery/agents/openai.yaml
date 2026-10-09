@@ -1,0 +1,4 @@
+interface:
+  display_name: "Extension Delivery"
+  short_description: "Prepare and deliver Monash extension handovers"
+  default_prompt: "Use the Extension Delivery skill to start or continue a Monash extension. Ask for missing extension and Figma details, complete the packet and roadmap before implementation, and reuse an existing packet when continuing."

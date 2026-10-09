@@ -2,3 +2,6 @@ dist/
 node_modules/
 browser-routing/rules.v1.json.lock
 browser-routing/rules.v1.json.*.tmp
+
+# Bitbucket runs from its committed bundle in installed plugin copies.
+!skills/bitbucket/dist/
