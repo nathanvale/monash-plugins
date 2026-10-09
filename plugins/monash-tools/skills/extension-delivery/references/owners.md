@@ -11,12 +11,14 @@ routes work; each owner retains its procedure and executable contracts.
 | Figma read or design context | `connectors:figma` or the owning `figma` skill | Discover current connector tools; inspect exact frames and native assets |
 | Figma Plugin API | `figma-use` | Read before `use_figma`; tool-specific contract |
 | Optional Zoom or meeting transcript | `personal:summarize`, `summarize`, or `connectors:notion` | Use the supplied recording/transcript owner and its actual access route |
-| Page visual comparison | `design-parity-session` | Canonical reference, one observed delta, current proof |
-| Shared MRDS component | `path-component-parity` and the existing design-system feedback project | Public package compatibility and shared repair |
-| Storybook authoring and runtime | `storybook-use` | Current taxonomy, live component docs, doctor and affected story checks |
+| Page visual comparison | [extension-design-parity](../../extension-design-parity/SKILL.md) | Canonical reference, measured delta, current proof |
+| Shared MRDS component | [mrds-component-parity](../../mrds-component-parity/SKILL.md), [mrds-feedback](../../mrds-feedback/SKILL.md) and the existing design-system feedback project | Public package compatibility, component proof and shared repair |
+| Storybook authoring and runtime | [extension-storybook](../../extension-storybook/SKILL.md) | Current taxonomy, optional matrix, live docs and affected story checks |
+| Form behaviour | [extension-forms](../../extension-forms/SKILL.md) | Accepted validation, caller actions and public presentation composition |
+| Live data integration | [extension-data](../../extension-data/SKILL.md) | Admitted request contracts, query state and live integration proof |
 | Herdr coordination | `herdr` and the caller's Herdr routing owner | Revalidate existing actor identity, send only within authority, verify acknowledgement |
 | Monash provider/model launch | `monash:monash-foundry` | Launcher capability only; retains its separately versioned source owner |
-| Browser proof | Codex's current native browser harness | Existing signed-in Monash Chrome; documented Playwright locators and DOM-backed observations |
+| Browser proof | [Native browser work](browser.md) and Codex's current harness | Existing signed-in Monash Chrome for persistence; documented Playwright and DOM-backed observations |
 | Coding environment retrospective | Matt Pocock `retro` | Global `npx skills` installation; preserve upstream ownership |
 | Skill prose and review | `writing-for-agents` | Lean steps, checkable completion and conditional references |
 
@@ -41,13 +43,16 @@ an old recipe is not proof that its runtime is available.
   `projects/design-system-feedback-uplift/README.md`; follow its current
   coordination and source routes before contacting a shared repair owner.
 - Edit these workflow skills in the Monash Plugins source repository. Installed
-  cache directories are runtime copies. Matt's retro and shared personal skills
-  remain dependencies, not vendored copies.
+  cache directories are runtime copies. Matt's retro and generic personal skills
+  remain dependencies. Extension parity, Storybook, forms and data procedures
+  have their rebuilt source owner in this plugin; SDK executable tools remain
+  in the SDK.
 
 ## Legacy references
 
 The old `extension-qa-session` and Okta recipes are migration evidence. Their
 cookie injection, profile copies, fixed ports or obsolete browser transports
 do not establish today's supported route. Inspect current capability and use
-the existing signed-in browser owner. Terminal Playwright may supply isolated
-local proof where authorised; it does not establish native Monash host proof.
+the existing signed-in browser owner. Repository Playwright test suites may supply isolated local automated proof
+where authorised. Interactive browser work follows [native browser work](browser.md);
+local automated checks do not establish native Monash host proof.

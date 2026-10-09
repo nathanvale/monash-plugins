@@ -53,12 +53,19 @@ implementation, review and handback. Use the code repository's execution gates.
    Keep consumer composition with the extension owner. Continue independent
    admitted units while the shared owner qualifies repair and release bytes.
 
+Use [extension-forms](../extension-forms/SKILL.md) when the accepted unit
+includes form behaviour, and [extension-data](../extension-data/SKILL.md) when
+it includes live data binding. Keep those branches tied to their admitted
+contracts; they do not hold independent presentation or fixture work.
+
 ## Prove the candidate
 
 10. Bind focused checks and required independent review to the actual candidate,
     source identities and dependency hashes. Record failures and limitations.
     Compare exact authored copy, links, assets, geometry, states and keyboard
-    behaviour; use `monash-tools:extension-verify-deliver` for browser proof.
+    behaviour; use [extension-design-parity](../extension-design-parity/SKILL.md) for
+    measured Figma comparison and `monash-tools:extension-verify-deliver` for
+    complete candidate qualification.
 11. Prove connected save/edit/back/return/resume and outcome transitions with
     fixtures. Keep live backend acceptance separate from sample behavior.
 12. Reuse the existing repository packager and deterministic archive owner.

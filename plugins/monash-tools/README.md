@@ -18,13 +18,61 @@ input already exists.
 | [extension-frontend](skills/extension-frontend/SKILL.md) | Accepted presentation slices and removable fixtures |
 | [extension-storybook](skills/extension-storybook/SKILL.md) | Working examples and copyable developer guidance |
 | [extension-verify-deliver](skills/extension-verify-deliver/SKILL.md) | Scoped proof, exact archives and verified publication |
+| [extension-design-parity](skills/extension-design-parity/SKILL.md) | Admitted Figma versus rendered screen comparison |
+| [extension-forms](skills/extension-forms/SKILL.md) | Accepted validation and form action bindings |
+| [extension-data](skills/extension-data/SKILL.md) | Validated live data and query integration |
+| [mrds-component-parity](skills/mrds-component-parity/SKILL.md) | Shared component compatibility and appearance proof |
 | [mrds-feedback](skills/mrds-feedback/SKILL.md) | Shared package findings to the existing repair owner |
 | [extension-retro](skills/extension-retro/SKILL.md) | User-requested session mining through Matt Pocock's retro |
 
 The [owner map](skills/extension-delivery/references/owners.md) names installed
-dependencies and source boundaries. Figma, Storybook, parity, Vault Steward,
-Herdr and Matt's retro retain their own owners. These workflow skills do not
-package those tools or replace their contracts.
+dependencies and source boundaries. `extension-*` names extension outcomes;
+`mrds-*` names shared package outcomes. Storybook runtime use and variant matrices
+compose within `extension-storybook`. Form and data skills run only for admitted
+integration work. Figma, Vault Steward, Herdr, Matt's retro and SDK executable
+tools retain their own contracts.
+
+[Native browser work](skills/extension-delivery/references/browser.md) keeps
+Playwright observations with the equipped Codex owner. Reuse signed-in Monash
+Chrome for persistent work; select the appropriate native surface for local
+proof. Installation and fresh-session discovery are separate from these source
+changes.
+
+```mermaid
+flowchart LR
+  A[extension-delivery] --> B[extension-packet]
+  B -->|Preparation ready| C[extension-frontend]
+  C --> D[extension-storybook]
+  C -->|Form behaviour| E[extension-forms]
+  C -->|Live contracts| F[extension-data]
+  C --> G[extension-design-parity]
+  D --> G
+  G --> H[extension-verify-deliver]
+  D --> H
+  C -->|Component comparison| I[mrds-component-parity]
+  C -->|Shared component gap| J[mrds-feedback]
+  I --> J
+  J -->|Exact released repair| C
+```
+
+Invoke `extension-retro` when the user requests session mining. Delivery and
+acceptance retain their candidate-specific approval and evidence boundaries.
+
+## Rebuilt integration skills
+
+| Earlier procedure | Monash procedure owner |
+| --- | --- |
+| `design-parity-session` | `extension-design-parity` |
+| `storybook-use`, `storybook-matrix` | `extension-storybook` |
+| `path-component-parity` | `mrds-component-parity` |
+| `experience-sdk-forms` | `extension-forms` |
+| `ethos-data-fetch` | `extension-data` |
+
+These are rewritten workflows, not forwarding skills. Older installed copies
+are not retired or activated by a source rewrite. Keep that cutover separate
+from source qualification and preserve unrelated plugin state. Legacy QA and
+MATest transport recipes supply migration history only; current browser steps
+use the native browser contract.
 
 ## Existing workflows
 

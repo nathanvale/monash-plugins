@@ -40,7 +40,20 @@ boundaries. Select the applicable skill rather than loading every phase.
 | Create the extension's Storybook home | [extension-storybook](../extension-storybook/SKILL.md) | Working screens, journeys and copyable developer guidance |
 | Check, package, deploy or hand over | [extension-verify-deliver](../extension-verify-deliver/SKILL.md) | Scoped proof and exact-candidate delivery receipts |
 | Discover a shared MRDS gap | [mrds-feedback](../mrds-feedback/SKILL.md) | Versioned reproduction routed to the existing shared owner |
+| Compare an implemented screen with admitted Figma | [extension-design-parity](../extension-design-parity/SKILL.md) | Measured visual differences and affected proof rows |
+| Implement accepted form behaviour | [extension-forms](../extension-forms/SKILL.md) | Controlled form state, validation and caller action bindings |
+| Connect admitted live data contracts | [extension-data](../extension-data/SKILL.md) | Validated requests, query state and explicit live integration proof |
+| Qualify a shared component against supported Path | [mrds-component-parity](../mrds-component-parity/SKILL.md) | Exact component compatibility and visual evidence |
 | Explicit user request to mine a completed run | [extension-retro](../extension-retro/SKILL.md) | Evidence-ranked retrospective using Matt Pocock's installed retro |
+
+Use `extension-*` for extension outcomes and `mrds-*` for shared package
+outcomes. Forms and live data are conditional branches of implementation;
+frontend fixtures can proceed within their admitted scope. The four Storybook
+entry points and optional variant matrix are one `extension-storybook` outcome.
+
+For browser steps, read [native browser work](references/browser.md). Pass a
+bounded proof request to the equipped Codex owner when the current actor lacks
+that capability; record returned observations against the exact candidate.
 
 ## Continue across phases
 

@@ -16,7 +16,9 @@ with the existing Design System Feedback Uplift project, abbreviated DSFU.
 2. Record exact extension candidate, installed archive version/hash, component,
    public props/slots and canonical Figma frame/state. Retain source context,
    native image and minimal consumer reproduction through their existing owners.
-3. Check public caller composition and overrides against the real archive.
+3. Use [mrds-component-parity](../mrds-component-parity/SKILL.md) for bounded
+   component qualification when comparison evidence is required. Check public
+   caller composition and overrides against the real archive.
    Distinguish unavailable capability, incorrect shared behavior, consumer
    composition error, source contradiction and unproved fit. Export presence
    proves neither rendering readiness nor compatibility with a specific state.

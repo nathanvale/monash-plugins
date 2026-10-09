@@ -25,11 +25,10 @@ when qualifying or packaging a candidate.
 
 4. Run focused source, contract, build and bundle checks. Retain complete failures
    and identify their cause before repair or retry.
-5. Assign one browser owner. In Codex, use the supported native harness for the
-   actual signed-in Monash Chrome surface. Read its current documentation first;
-   use documented Playwright locator/DOM reads and UI actions against observed
-   state. Keep cookie injection, CDP attachment and profile copies out of this
-   workflow. If unavailable, report the proof gap and use the supported auth owner.
+5. Read [native browser work](../extension-delivery/references/browser.md).
+   Assign the affected proof to one equipped Codex owner. Use the existing
+   signed-in Monash Chrome surface for persistent hosted work, and the selected
+   native surface for local proof. Return missing capability as an explicit gap.
 6. Exercise callbacks through visible outcomes, connected journeys and real
    navigation. Record source frame, fixture, selected tier, actual viewport,
    browser zoom and capture scale beside screenshots and visual measurements.
