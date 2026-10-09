@@ -1,0 +1,67 @@
+---
+name: extension-frontend
+description: Implement an accepted extension frontend packet with controlled presentation, removable fixtures, stable review routes and exact-candidate evidence; route shared MRDS gaps to their owner.
+---
+
+# Extension frontend
+
+Build the accepted extension contract and preserve every required slice through
+implementation, review and handback. Use the code repository's execution gates.
+
+## Admit the unit
+
+1. Read the [owner map](../extension-delivery/references/owners.md) and the
+   accepted packet, current goal, coverage and applicable repository instructions.
+   Refresh live code and execution state before relying on a prior handoff.
+2. Resolve the accepted packet revision, base authority, immutable MRDS archive
+   identity and host peer contract. Prove installed bytes against the admitted
+   archive; matching version labels alone do not establish dependency custody.
+3. Reuse the existing Herdr project and coordinator through installed `herdr`
+   and its control owner when execution uses Herdr. Preserve its workers and
+   queue. A packet without an adopted task store needs no invented Task identity.
+4. For each admitted unit record outcome, owned paths, verified base, source
+   rows, open decisions and stop boundary. Give authorised parallel workers
+   compatible scopes and one owner for shared modules and integration.
+
+## Implement the frontend
+
+5. Use controlled view data and action callbacks for copyable presentation.
+   Keep synthetic fixtures, scenario controllers and preview host separately
+   removable. Preserve production requests, mutations, identity and routing
+   bindings; Ellucian reconnects presentation to its existing backend work.
+6. Keep route binding replaceable and separate from presentation. Mount it
+   under the host's supported router. Prove copied views with supplied values
+   and callback stubs without preview controllers or backend imports.
+7. Reuse public MRDS components and repeated composition where admitted designs
+   match. Preserve raw props, semantics, events, refs and caller overrides.
+   Keep source-specific differences explicit rather than inventing business rules.
+8. Implement every admitted responsive/state variant and applicable connected
+   journey. Compose `monash-tools:extension-storybook` for developer documentation,
+   stable per-screen/scenario review routes and a simple index.
+   Unknown source or business rules stay visibly provisional with acceptance held.
+9. Send reproducible shared capability failures to `monash-tools:mrds-feedback`.
+   Keep consumer composition with the extension owner. Continue independent
+   admitted units while the shared owner qualifies repair and release bytes.
+
+## Prove the candidate
+
+10. Bind focused checks and required independent review to the actual candidate,
+    source identities and dependency hashes. Record failures and limitations.
+    Compare exact authored copy, links, assets, geometry, states and keyboard
+    behaviour; use `monash-tools:extension-verify-deliver` for browser proof.
+11. Prove connected save/edit/back/return/resume and outcome transitions with
+    fixtures. Keep live backend acceptance separate from sample behavior.
+12. Reuse the existing repository packager and deterministic archive owner.
+    Include immutable MRDS bytes, setup instructions, file/dependency copy map
+    and data/action mapping. Prove extracted install/build/render and copied
+    presentation in a clean consumer; local workspace success is insufficient.
+
+## Hand back
+
+13. Return candidate revision, source/dependency identities, checks, review
+    findings, archive custody and every unresolved coverage row. Reconcile the
+    complete checklist through the existing coordinator and vault write route.
+14. Keep reviewed, committed, published, hosted and recipient-accepted states
+    distinct. Prepare the deployment candidate and guide; execute external
+    publication or deployment only within explicit authority. Final delivery
+    follows the accepted packet's complete acceptance, not a green smoke check.

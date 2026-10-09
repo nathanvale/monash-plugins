@@ -1,18 +1,22 @@
 {
   "name": "monash-tools",
-  "version": "1.4.0",
-  "description": "Private Monash workflows and Bitbucket Cloud tools.",
+  "version": "1.5.0",
+  "description": "Private Monash extension delivery workflows, browser routing and Bitbucket Cloud tools.",
   "author": {
     "name": "Nathan Vale"
   },
   "skills": "./skills/",
   "interface": {
     "displayName": "Monash Tools",
-    "shortDescription": "Use private Monash workflows and Bitbucket tools",
-    "longDescription": "Private Monash workflows for browser routing, Confluence pages, Bitbucket Cloud, and related work tools.",
+    "shortDescription": "Monash workflows and handovers",
+    "longDescription": "Private Monash workflows for extension source intake, project packets, frontend implementation, Storybook, verification, MRDS feedback, retrospectives, browser routing and work tools.",
     "developerName": "Nathan Vale",
     "category": "Productivity",
-    "capabilities": ["Interactive", "Read", "Write"],
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
     "defaultPrompt": "Use the Monash Tools plugin's skills."
   }
 }
