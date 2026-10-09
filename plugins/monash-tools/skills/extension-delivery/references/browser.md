@@ -40,6 +40,9 @@ session, reload its documentation through the exposed recovery entry.
 - Take fresh observations after navigation or actions that replace page state.
   Build locators from observed roles, names, labels and DOM; verify the intended
   target before interacting. Measure actual rendered state and visible outcomes.
+- After a server restart, or when hot reload is absent or unproved, reload the
+  tab through the live tool's documented API and confirm the rendered
+  candidate. Server health alone does not refresh an open tab.
 - Record candidate and source identities, route/story, fixture, viewport, zoom,
   capture scale and verdict. Keep raw evidence private; redact sensitive page
   data before retaining screenshots or sharing proof. Exclude credentials,

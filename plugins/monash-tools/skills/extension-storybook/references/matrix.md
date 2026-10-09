@@ -25,10 +25,11 @@ component defect to its implementation owner.
    Keep novel helpers story-local until reuse warrants sharing. Storybook owns
    headings and descriptions; the canvas owns specimens and table sections.
 6. Keep helpers out of public exports. In SDK Portal UI, require a passing
-   registry audit after helper imports in manifest-facing stories through
-   [runtime](runtime.md). For standalone stories, use the target's actual
-   manifest/docs checks; absent SDK tooling does not hold that branch. Resolve
-   a manifest/docs conflict at its owner rather than hiding the story.
+   registry audit after helper imports in manifest-facing stories, requested
+   from [storybook](../../storybook/SKILL.md). For standalone stories, use the
+   target's actual manifest/docs checks; absent SDK tooling does not hold that
+   branch. Resolve a manifest/docs conflict at its owner rather than hiding the
+   story.
 7. Open both the actual Docs route and matrix canvas. Verify the default hero,
    intended matrix inclusion/order, Controls, scrolling and clipping. Run
    focused story checks and pass visual comparison to extension-design-parity.

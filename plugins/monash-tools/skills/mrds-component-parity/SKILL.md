@@ -3,6 +3,10 @@ name: mrds-component-parity
 description: Measure an MRDS component against its canonical Portal UI story and supported public Path contract; return state-specific evidence and route shared repairs through MRDS feedback.
 ---
 
+
+**Input contract:** Named component/state, canonical counterpart, supported runtime lane and exact installed artifact.
+
+**Output contract:** Public-contract and visual verdicts, constrained differences and shared findings for MRDS feedback.
 # MRDS component parity
 
 Qualify one named component comparison for an extension or the existing shared

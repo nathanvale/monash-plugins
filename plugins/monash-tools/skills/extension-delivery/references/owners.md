@@ -13,7 +13,8 @@ routes work; each owner retains its procedure and executable contracts.
 | Optional Zoom or meeting transcript | `personal:summarize`, `summarize`, or `connectors:notion` | Use the supplied recording/transcript owner and its actual access route |
 | Page visual comparison | [extension-design-parity](../../extension-design-parity/SKILL.md) | Canonical reference, measured delta, current proof |
 | Shared MRDS component | [mrds-component-parity](../../mrds-component-parity/SKILL.md), [mrds-feedback](../../mrds-feedback/SKILL.md) and the existing design-system feedback project | Public package compatibility, component proof and shared repair |
-| Storybook authoring and runtime | [extension-storybook](../../extension-storybook/SKILL.md) | Current taxonomy, optional matrix, live docs and affected story checks |
+| Storybook authoring | [extension-storybook](../../extension-storybook/SKILL.md) | Current taxonomy, optional matrix and copyable examples |
+| Storybook runtime | [storybook](../../storybook/SKILL.md) | Doctor diagnostics, owned parallel sessions, actual URL and affected checks |
 | Form behaviour | [extension-forms](../../extension-forms/SKILL.md) | Accepted validation, caller actions and public presentation composition |
 | Live data integration | [extension-data](../../extension-data/SKILL.md) | Admitted request contracts, query state and live integration proof |
 | Herdr coordination | `herdr` and the caller's Herdr routing owner | Revalidate existing actor identity, send only within authority, verify acknowledgement |

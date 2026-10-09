@@ -3,6 +3,10 @@ name: extension-forms
 description: Implement admitted extension form behaviour, validation and caller bindings. Use for production forms or wizards after their rules are accepted; compose with extension-data for API integration.
 ---
 
+
+**Input contract:** Admitted unit, accepted form rules/actions, selected public UI contract and caller services.
+
+**Output contract:** Controlled form binding and action map, candidate checks and held rules for verification.
 # Extension forms
 
 Bind accepted form behaviour to the extension's presentation. Figma screens and
@@ -14,13 +18,11 @@ removable frontend fixtures can proceed through
 1. Read the [owner map](../extension-delivery/references/owners.md), selected
    packet revision, admitted form/state rows, owned paths and current diff.
    Require implementation authority for this unit and identify its stop boundary.
-   Reuse its existing admitted unit and coordination. Before first implementation,
-   require the exact retained passing whole-packet
-   [preparation readiness](../extension-packet/SKILL.md#preparation-readiness)
-   result and the Stage Manager acknowledgement required by
-   [frontend admission](../extension-frontend/SKILL.md#admit-the-unit).
-   Return unready preparation to its owner without dispatch. For an already
-   admitted frontend unit, backend gaps hold only the dependent integration.
+   Enter with a valid unit from
+   [frontend admission](../extension-frontend/SKILL.md#admit-the-unit), which
+   owns readiness and Stage Manager acknowledgement; return anything else
+   there without dispatch. For an admitted unit, backend gaps hold only the
+   dependent integration.
 2. Locate the actual Experience SDK checkout or standalone extension owner.
    Read its root and nearest `AGENTS.md` and `CONTEXT.md`, applicable API contracts,
    dependencies, existing hooks/providers and package checks. In the SDK, follow

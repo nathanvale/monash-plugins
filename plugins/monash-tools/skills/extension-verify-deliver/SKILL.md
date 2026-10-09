@@ -3,6 +3,10 @@ name: extension-verify-deliver
 description: Verify and deliver an extension candidate with responsive, accessibility, copied-consumer and archive identity proof. Use for final extension qualification, handback packaging or authorised publication.
 ---
 
+
+**Input contract:** Exact candidate/dependency bytes, complete packet criteria, retained preparation readiness and requested verification, packaging or authorised publication scope.
+
+**Output contract:** Criterion verdicts, exact archives and receipts for performed effects, acceptance gaps and next owner.
 # Extension verification and delivery
 
 Prove the named candidate and preserve every requirement from its packet.
@@ -15,6 +19,12 @@ when qualifying or packaging a candidate.
 1. Refresh packet criteria, source revision, current diff, dependency archive
    hash, runtime versions and intended destinations. Carry explicit publication
    approval forward only for its named result and scope.
+   Require the retained passing whole-packet
+   [preparation readiness](../extension-packet/SKILL.md#preparation-readiness)
+   covering the accepted scope before final qualification or delivery; reuse
+   it while the packet revision and scope are unchanged. Without it, leave the
+   final verdict incomplete. Already authorised bounded verification and
+   preview packaging or deployment may proceed with that gap disclosed.
 2. Discover current generators, package commands, browser harness capabilities
    and deployment contracts. Reuse them; retain unmet requirements explicitly.
 3. Build a requirement-to-evidence matrix covering all states, responsive tiers,
@@ -29,6 +39,9 @@ when qualifying or packaging a candidate.
    Assign the affected proof to one equipped Codex owner. Use the existing
    signed-in Monash Chrome surface for persistent hosted work, and the selected
    native surface for local proof. Return missing capability as an explicit gap.
+   For Storybook proof, consume the [storybook](../storybook/SKILL.md) handback
+   and revalidate its target, URL and candidate before observing. Hosted proof
+   keeps its own target.
 6. Exercise callbacks through visible outcomes, connected journeys and real
    navigation. Record source frame, fixture, selected tier, actual viewport,
    browser zoom and capture scale beside screenshots and visual measurements.

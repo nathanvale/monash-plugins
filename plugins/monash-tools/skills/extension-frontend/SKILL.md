@@ -3,6 +3,10 @@ name: extension-frontend
 description: Implement an accepted extension frontend packet with controlled presentation, removable fixtures, stable review routes and exact-candidate evidence; route shared MRDS gaps to their owner.
 ---
 
+
+**Input contract:** Admitted packet revision, passing preparation result, ready unit, code/base authority and exact dependency bytes.
+
+**Output contract:** Candidate and owned changes, scoped checks, copy/data-action mapping and open rows for `extension-verify-deliver`.
 # Extension frontend
 
 Build the accepted extension contract and preserve every required slice through
@@ -10,14 +14,18 @@ implementation, review and handback. Use the code repository's execution gates.
 
 ## Admit the unit
 
+This section admits every extension frontend, Storybook authoring, form and
+data unit. Those skills enter with a valid admitted unit or return here.
+Resume an existing admitted unit without repeating admission.
+
 1. Read the [owner map](../extension-delivery/references/owners.md) and the
    accepted packet, current goal, coverage and applicable repository instructions.
    Refresh live code and execution state before relying on a prior handoff.
    Before first implementation, require the packet's retained passing
    [preparation readiness](../extension-packet/SKILL.md#preparation-readiness)
-   result. Return incomplete preparation to that owner. For ongoing work,
-   preserve its existing admitted scope; reopen preparation when new evidence
-   contradicts that readiness.
+   result. Return incomplete preparation to that owner. For an existing
+   admitted unit, preserve its scope; reopen preparation only when new
+   evidence contradicts that readiness.
 2. Resolve the accepted packet revision, base authority, immutable MRDS archive
    identity and host peer contract. Prove installed bytes against the admitted
    archive; matching version labels alone do not establish dependency custody.
@@ -68,17 +76,15 @@ contracts; they do not hold independent presentation or fixture work.
     complete candidate qualification.
 11. Prove connected save/edit/back/return/resume and outcome transitions with
     fixtures. Keep live backend acceptance separate from sample behavior.
-12. Reuse the existing repository packager and deterministic archive owner.
-    Include immutable MRDS bytes, setup instructions, file/dependency copy map
-    and data/action mapping. Prove extracted install/build/render and copied
-    presentation in a clean consumer; local workspace success is insufficient.
 
 ## Hand back
 
-13. Return candidate revision, source/dependency identities, checks, review
-    findings, archive custody and every unresolved coverage row. Reconcile the
-    complete checklist through the existing coordinator and vault write route.
-14. Keep reviewed, committed, published, hosted and recipient-accepted states
-    distinct. Prepare the deployment candidate and guide; execute external
-    publication or deployment only within explicit authority. Final delivery
-    follows the accepted packet's complete acceptance, not a green smoke check.
+12. Return candidate revision, source/dependency identities, checks, review
+    findings, file/dependency copy map, data/action mapping and every
+    unresolved coverage row to `monash-tools:extension-verify-deliver`, which
+    alone owns packaging, clean-consumer qualification and publication.
+    Reconcile the complete checklist through the existing coordinator and
+    vault write route.
+13. Keep reviewed, committed, published, hosted and recipient-accepted states
+    distinct. Final delivery follows the accepted packet's complete acceptance,
+    not a green smoke check.

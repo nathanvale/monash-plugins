@@ -3,6 +3,10 @@ name: extension-data
 description: Connect admitted extension data contracts to Ethos, Data Connect or existing SDK services. Use for request schemas, TanStack Query bindings and production form submission integration.
 ---
 
+
+**Input contract:** Admitted unit, accepted endpoint/data-action contract, identity scope and existing SDK/provider boundary.
+
+**Output contract:** Validated transport and query binding, candidate checks and separate fixture/live integration verdicts.
 # Extension data
 
 Connect an authorized backend contract to the extension's caller bindings.
@@ -14,13 +18,11 @@ Frontend presentation and removable fixtures continue through
 1. Read the [owner map](../extension-delivery/references/owners.md), selected
    packet revision, data/action rows, current source and diff. Identify the
    authorized integration unit, owned paths and required proof environment.
-   Reuse its existing admitted unit and coordination. Before first implementation,
-   require the exact retained passing whole-packet
-   [preparation readiness](../extension-packet/SKILL.md#preparation-readiness)
-   result and the Stage Manager acknowledgement required by
-   [frontend admission](../extension-frontend/SKILL.md#admit-the-unit).
-   Return unready preparation to its owner without dispatch. For an already
-   admitted frontend unit, backend gaps hold only the dependent integration.
+   Enter with a valid unit from
+   [frontend admission](../extension-frontend/SKILL.md#admit-the-unit), which
+   owns readiness and Stage Manager acknowledgement; return anything else
+   there without dispatch. For an admitted unit, backend gaps hold only the
+   dependent integration.
 2. Locate the actual SDK checkout or standalone extension owner. Read root and
    nearest `AGENTS.md`/`CONTEXT.md`, current dependencies, request/schema modules,
    provider composition and package checks. In the SDK, read

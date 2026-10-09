@@ -3,6 +3,10 @@ name: extension-delivery
 description: Start or continue a Monash extension delivery. Collect missing inputs, complete its Figma-based packet and roadmap, then route implementation, Storybook, verification and delivery.
 ---
 
+
+**Input contract:** Extension identity and Figma link, or an existing packet and requested outcome. Meeting evidence and deadline are optional.
+
+**Output contract:** Selected phase handback with candidate, evidence verdict, gaps and next owner.
 # Extension delivery
 
 Resolve the extension's current owner and requested phase before acting. Use
@@ -37,6 +41,7 @@ boundaries. Select the applicable skill rather than loading every phase.
 | --- | --- | --- |
 | Figma or meeting to project and roadmap | [extension-packet](../extension-packet/SKILL.md) | Admitted sources, coverage and independently finishable slices |
 | Build the accepted frontend slices | [extension-frontend](../extension-frontend/SKILL.md) | Real presentation, removable fixtures and production binding boundary |
+| Inspect, start or repair a Storybook runtime | [storybook](../storybook/SKILL.md) | Target-specific URL, session ownership and health verdict |
 | Create the extension's Storybook home | [extension-storybook](../extension-storybook/SKILL.md) | Working screens, journeys and copyable developer guidance |
 | Check, package, deploy or hand over | [extension-verify-deliver](../extension-verify-deliver/SKILL.md) | Scoped proof and exact-candidate delivery receipts |
 | Discover a shared MRDS gap | [mrds-feedback](../mrds-feedback/SKILL.md) | Versioned reproduction routed to the existing shared owner |
@@ -48,8 +53,10 @@ boundaries. Select the applicable skill rather than loading every phase.
 
 Use `extension-*` for extension outcomes and `mrds-*` for shared package
 outcomes. Forms and live data are conditional branches of implementation;
-frontend fixtures can proceed within their admitted scope. The four Storybook
-entry points and optional variant matrix are one `extension-storybook` outcome.
+frontend fixtures can proceed within their admitted scope. Runtime health and
+parallel session ownership belong to `monash-tools:storybook`. The four
+Storybook entry points and optional variant matrix are one
+`extension-storybook` outcome.
 
 For browser steps, read [native browser work](references/browser.md). Pass a
 bounded proof request to the equipped Codex owner when the current actor lacks

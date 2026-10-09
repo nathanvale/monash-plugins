@@ -3,6 +3,10 @@ name: mrds-feedback
 description: Route an extension's reproducible MRDS readiness or shared-component failure to the existing Design System Feedback Uplift owner and qualify the returned release for consumer adoption.
 ---
 
+
+**Input contract:** Exact consumer/component reproduction, expected public contract, affected states and installed artifact identity.
+
+**Output contract:** Acknowledged repair disposition, exact qualified release and consumer adoption proof or named holds.
 # MRDS feedback
 
 Keep extension composition with its owner and shared MRDS capability or repair
@@ -48,8 +52,9 @@ with the existing Design System Feedback Uplift project, abbreviated DSFU.
    immutable artifact custody and foreground publication authority.
 10. Admit a successor only from the qualified release's exact bytes and hashes.
     Preserve earlier immutable archives as history. Ask the extension owner to
-    install that artifact, rerun affected consumer proof and retain the identity
-    in its handback; a shared fix alone does not prove consumer adoption.
+    install that artifact, record it as the packet's admitted archive identity
+    through the packet's write route and rerun affected consumer proof; a
+    shared fix alone does not prove consumer adoption.
 
 ## Close the seam
 

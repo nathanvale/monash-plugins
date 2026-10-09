@@ -17,6 +17,7 @@ input already exists.
 | [extension-packet](skills/extension-packet/SKILL.md) | Sources, coverage and roadmap slices |
 | [extension-frontend](skills/extension-frontend/SKILL.md) | Accepted presentation slices and removable fixtures |
 | [extension-storybook](skills/extension-storybook/SKILL.md) | Working examples and copyable developer guidance |
+| [storybook](skills/storybook/SKILL.md) | Doctor diagnostics, repairs and owned parallel sessions |
 | [extension-verify-deliver](skills/extension-verify-deliver/SKILL.md) | Scoped proof, exact archives and verified publication |
 | [extension-design-parity](skills/extension-design-parity/SKILL.md) | Admitted Figma versus rendered screen comparison |
 | [extension-forms](skills/extension-forms/SKILL.md) | Accepted validation and form action bindings |
@@ -27,8 +28,9 @@ input already exists.
 
 The [owner map](skills/extension-delivery/references/owners.md) names installed
 dependencies and source boundaries. `extension-*` names extension outcomes;
-`mrds-*` names shared package outcomes. Storybook runtime use and variant matrices
-compose within `extension-storybook`. Form and data skills run only for admitted
+`mrds-*` names shared package outcomes. `storybook` owns Storybook runtime
+diagnostics and its handback; authoring and matrices compose within
+`extension-storybook`. Form and data skills run only for admitted
 integration work. Figma, Vault Steward, Herdr, Matt's retro and SDK executable
 tools retain their own contracts.
 
@@ -46,9 +48,15 @@ flowchart LR
   C -->|Form behaviour| E[extension-forms]
   C -->|Live contracts| F[extension-data]
   C --> G[extension-design-parity]
+  D --> K[storybook]
+  K -->|Verified runtime handback| D
   D --> G
   G --> H[extension-verify-deliver]
+  C -->|Candidate and open rows| H
   D --> H
+  E --> H
+  F --> H
+  K -->|Runtime handback| H
   C -->|Component comparison| I[mrds-component-parity]
   C -->|Shared component gap| J[mrds-feedback]
   I --> J
@@ -63,7 +71,8 @@ acceptance retain their candidate-specific approval and evidence boundaries.
 | Earlier procedure | Monash procedure owner |
 | --- | --- |
 | `design-parity-session` | `extension-design-parity` |
-| `storybook-use`, `storybook-matrix` | `extension-storybook` |
+| `storybook-use` | `storybook` |
+| `storybook-matrix` | `extension-storybook` |
 | `path-component-parity` | `mrds-component-parity` |
 | `experience-sdk-forms` | `extension-forms` |
 | `ethos-data-fetch` | `extension-data` |

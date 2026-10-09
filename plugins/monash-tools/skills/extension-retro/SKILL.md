@@ -4,16 +4,17 @@ description: Mine an extension delivery session with Matt Pocock's retro and ide
 disable-model-invocation: true
 ---
 
+
+**Input contract:** Explicit user request, bounded session history and retained delivery evidence.
+
+**Output contract:** Evidence-ranked lessons and scoped skill-change proposals; accepted changes retain their normal owner.
 # Extension retrospective
 
 Use when Nathan requests a retrospective. Resolve and read Matt Pocock's
 installed `retro` skill through [owners](../extension-delivery/references/owners.md).
 Keep its upstream installation under `npx skills`; this skill supplies Monash
 inputs and output boundaries rather than copying the vendor procedure.
-The delivery router identifies this as an explicit user branch. When Nathan
-requests it, read and apply upstream's retrospective guidance as a reference
-adapter through the current harness. The user-only skills are not automatic
-phase calls, and this adapter does not require an unavailable `Skill` tool.
+Read and apply upstream's guidance directly when the harness cannot invoke it.
 
 1. Locate the named session logs, packet Git history, implementation and exact
    delivery receipts. Stream bounded relevant records from large logs. Exclude
