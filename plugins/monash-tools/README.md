@@ -28,10 +28,15 @@ package those tools or replace their contracts.
 
 ## Existing workflows
 
-Bitbucket, Finicky routing, Confluence, Slack and labelled legacy Okta
+[Bitbucket](skills/bitbucket/SKILL.md), Finicky routing, Confluence, Slack and labelled legacy Okta
 references remain in `skills/`. The sibling `monash-qa-harness` plugin owns
 its Banner population and extension QA workflows. `monash-foundry` is a
 separately versioned plugin.
+
+Bitbucket source and tests live here. Rebuild its committed runtime with
+`bun run --cwd plugins/monash-tools build:bitbucket`. The loaded skill runs
+its bundle without checkout dependencies. The personal plugin retires its
+Bitbucket tree when this Monash replacement is merged and activated.
 
 ## Candidate checks
 

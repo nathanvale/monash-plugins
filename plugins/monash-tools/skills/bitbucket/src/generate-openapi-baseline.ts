@@ -67,4 +67,10 @@ export async function runGeneratorCli(
 	}
 }
 
-if (import.meta.main) process.exitCode = await runGeneratorCli();
+if (import.meta.main) {
+	if (process.argv.includes("--help") || process.argv.includes("-h")) {
+		console.log("generate-openapi-baseline: refresh the skill OpenAPI baseline from Atlassian.\nUsage: bun generate-openapi-baseline.js");
+	} else {
+		process.exitCode = await runGeneratorCli();
+	}
+}

@@ -16,7 +16,8 @@
     "test": "bun test tests/browser-routing && bun test tests/reviewed-add && bun run --cwd skills/bitbucket test",
     "test:matcher": "bun test tests/browser-routing/matcher.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json && bun run --cwd skills/bitbucket typecheck",
-    "typecheck:finicky-installed": "tsc --noEmit -p tsconfig.finicky-installed.json"
+    "typecheck:finicky-installed": "tsc --noEmit -p tsconfig.finicky-installed.json",
+    "build:bitbucket": "bun run --cwd skills/bitbucket build:bundle"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.13",

@@ -576,7 +576,7 @@ function buildDriftContinuation(
 		if (trustedBaseline && trustedIssueDraft) {
 			return {
 				action: "review_and_prepare_owner_issue",
-				owner_repository: "nathanvale/claude-code-config",
+				owner_repository: "nathanvale/monash-plugins",
 				dedupe_key: trustedIssueDraft.dedupe_key,
 				approval_required: true,
 				notification_status: "not_sent",
