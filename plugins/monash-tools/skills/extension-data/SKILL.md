@@ -3,11 +3,11 @@ name: extension-data
 description: Connect admitted extension data contracts to Ethos, Data Connect or existing SDK services. Use for request schemas, TanStack Query bindings and production form submission integration.
 ---
 
+# Extension data
 
 **Input contract:** Admitted unit, accepted endpoint/data-action contract, identity scope and existing SDK/provider boundary.
 
 **Output contract:** Validated transport and query binding, candidate checks and separate fixture/live integration verdicts.
-# Extension data
 
 Connect an authorized backend contract to the extension's caller bindings.
 Frontend presentation and removable fixtures continue through

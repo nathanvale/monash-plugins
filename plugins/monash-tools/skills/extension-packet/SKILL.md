@@ -3,11 +3,11 @@ name: extension-packet
 description: Prepare or resume an extension delivery packet from canonical Figma, optional meeting material and retained images; qualify source coverage and produce a bounded slice roadmap.
 ---
 
+# Extension packet
 
 **Input contract:** Extension identity, Figma source and intended outcome; optional meeting evidence and an existing packet to resume.
 
 **Output contract:** Exact packet revision, source coverage, complete slice roadmap, readiness verdict and first ready unit or held rows.
-# Extension packet
 
 Turn source material into a reviewable implementation contract. Keep the packet
 in the configured vault and executable implementation in its code repository.

@@ -3,11 +3,11 @@ name: extension-storybook
 description: Author an extension Storybook with source-linked states, connected examples, live copy panels and optional review matrices. Use for EN01-style developer handover.
 ---
 
+# Extension Storybook
 
 **Input contract:** Admitted unit and coverage, actual source/dependency identities, target package and requested authoring or matrix scope.
 
 **Output contract:** Source-linked stories and copy guide, consumed runtime handback, coverage verdict and next proof rows.
-# Extension Storybook
 
 Make the accepted frontend reviewable and copyable through its real public
 contracts. Enter from [extension-delivery](../extension-delivery/SKILL.md) or

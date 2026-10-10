@@ -3,11 +3,11 @@ name: extension-forms
 description: Implement admitted extension form behaviour, validation and caller bindings. Use for production forms or wizards after their rules are accepted; compose with extension-data for API integration.
 ---
 
+# Extension forms
 
 **Input contract:** Admitted unit, accepted form rules/actions, selected public UI contract and caller services.
 
 **Output contract:** Controlled form binding and action map, candidate checks and held rules for verification.
-# Extension forms
 
 Bind accepted form behaviour to the extension's presentation. Figma screens and
 removable frontend fixtures can proceed through
