@@ -3,11 +3,11 @@ name: mrds-feedback
 description: Route an extension's reproducible MRDS readiness or shared-component failure to the existing Design System Feedback Uplift owner and qualify the returned release for consumer adoption.
 ---
 
+# MRDS feedback
 
 **Input contract:** Exact consumer/component reproduction, expected public contract, affected states and installed artifact identity.
 
 **Output contract:** Acknowledged repair disposition, exact qualified release and consumer adoption proof or named holds.
-# MRDS feedback
 
 Keep extension composition with its owner and shared MRDS capability or repair
 with the existing Design System Feedback Uplift project, abbreviated DSFU.

@@ -3,11 +3,11 @@ name: extension-design-parity
 description: Compare an extension screen or journey with its admitted Figma reference, measure visual and interaction differences, and return scoped parity evidence to extension delivery.
 ---
 
+# Extension design parity
 
 **Input contract:** Admitted source/state rows, exact candidate and dependency, rendered target and required comparison conditions.
 
 **Output contract:** Measured per-row verdicts, evidence pointers and owned correction or source-conflict handoffs.
-# Extension design parity
 
 Prove one admitted screen, state or connected journey against its reference.
 Compose this stage from [frontend](../extension-frontend/SKILL.md) or

@@ -3,11 +3,11 @@ name: extension-verify-deliver
 description: Verify and deliver an extension candidate with responsive, accessibility, copied-consumer and archive identity proof. Use for final extension qualification, handback packaging or authorised publication.
 ---
 
+# Extension verification and delivery
 
 **Input contract:** Exact candidate/dependency bytes, complete packet criteria, retained preparation readiness and requested verification, packaging or authorised publication scope.
 
 **Output contract:** Criterion verdicts, exact archives and receipts for performed effects, acceptance gaps and next owner.
-# Extension verification and delivery
 
 Prove the named candidate and preserve every requirement from its packet.
 Read [owners](../extension-delivery/references/owners.md) for existing source,
