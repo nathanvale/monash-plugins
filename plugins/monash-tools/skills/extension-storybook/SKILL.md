@@ -54,6 +54,22 @@ same packet. Route runtime-only requests directly to
    - **Catalog:** every required isolated state with its exact source frame.
    - **Product Examples:** connected journeys driven by reviewer actions.
    - **Developer Guide:** install, presentation copy boundary and caller bindings.
+   Use `Extensions/<code> <module name>` as the sidebar root, for example
+   `Extensions/EN02 Area of Study` or `Extensions/EN01 First-Time Enrolment`.
+   Read the admitted module name from its product owner. Keep the four section
+   names above and use descriptive family names beneath them.
+   Author a Docs landing page for every story-bearing folder or family group,
+   including Catalog families, Product Examples and Developer Guide. Place Docs
+   first in that group's sidebar order. Overview alone does not satisfy this
+   requirement. Explain purpose, source and provisional limits, states or
+   journeys, public composition and copy boundaries; link the group's real
+   stories and applicable Controls. Attach family Docs to their CSF module so
+   Docs and isolated stories share one group.
+   Match descriptive PascalCase file basenames: `<Family>.stories.jsx` (or the
+   repository's TypeScript equivalent) with `<Family>.mdx`. Keep `Overview.mdx`
+   for the extension home and name additional guides by their purpose. Resolve
+   existing generators before renaming; update imports, links, IDs and sort
+   configuration together, and preserve established permalinks where practical.
 8. Import real presentation modules and public components. Keep service
    outcomes, synthetic fixtures and navigation bindings replaceable. Cover the
    full admitted state matrix, including applicable loading, empty, error,
@@ -90,6 +106,11 @@ same packet. Route runtime-only requests directly to
     comparison to [extension-design-parity](../extension-design-parity/SKILL.md).
     Route clean copied-consumer, archive, hosted and final acceptance proof to
     [extension-verify-deliver](../extension-verify-deliver/SKILL.md).
+    Enumerate the actual Storybook index and compare every required family with
+    an indexed Docs route. Open each new or renamed Docs route and verify its
+    heading, story links and first-in-group sidebar placement. A missing Docs
+    entry, broken permalink or code-only extension label leaves the uplift
+    incomplete; a successful build alone does not close these rows.
 
 ## Output
 
