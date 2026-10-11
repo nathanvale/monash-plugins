@@ -54,6 +54,12 @@ same packet. Route runtime-only requests directly to
    - **Catalog:** every required isolated state with its exact source frame.
    - **Product Examples:** connected journeys driven by reviewer actions.
    - **Developer Guide:** install, presentation copy boundary and caller bindings.
+   When Jira owns the open questions, add a short **Open questions in Jira**
+   section to Overview linking the extension's handoff ticket and its epic.
+   Keep each question, decision owner and closure criteria in that ticket's
+   subtasks; do not duplicate their backlog or question bodies on Overview.
+   Keep source identity, qualification limits and navigation on Overview, and
+   retain example-specific provisional limits in the relevant family Docs.
    Use `Extensions/<code> <module name>` as the sidebar root, for example
    `Extensions/EN02 Area of Study` or `Extensions/EN01 First-Time Enrolment`.
    Read the admitted module name from its product owner. Keep the four section
