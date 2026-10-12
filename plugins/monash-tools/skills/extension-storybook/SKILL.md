@@ -49,15 +49,21 @@ same packet. Route runtime-only requests directly to
 
 ## Author the review surface
 
-7. For an extension home, provide four entries using its name:
+7. For every extension, use this sidebar and navigation order:
    - **Overview:** purpose, source identity, qualification and navigation.
    - **Catalog:** every required isolated state with its exact source frame.
-   - **Product Examples:** connected journeys driven by reviewer actions.
    - **Developer Guide:** install, presentation copy boundary and caller bindings.
+   - **Product Examples:** connected journeys driven by reviewer actions.
+   Keep Overview at the extension root and use `catalog/`, `developer-guide/`
+   and `product-examples/` for the corresponding authored sections. Apply the
+   same order to taxonomy, sidebar sorting and landing-page navigation.
    When Jira owns the open questions, add a short **Open questions in Jira**
    section to Overview linking the extension's handoff ticket and its epic.
    Keep each question, decision owner and closure criteria in that ticket's
    subtasks; do not duplicate their backlog or question bodies on Overview.
+   Omit open-question totals from Overview, navigation, family Docs and review
+   strips. Link applicable Jira subtasks beside example-specific limits;
+   Jira owns the current backlog and its counts.
    Keep source identity, qualification limits and navigation on Overview, and
    retain example-specific provisional limits in the relevant family Docs.
    Use `Extensions/<code> <module name>` as the sidebar root, for example
