@@ -27,7 +27,7 @@ reference owns the procedure, not a permanent roster.
    squad through its verified channel or named delivery owner so the people
    implementing the extension receive the same checkpoint. Follow the user's
    selected audience; a discovery request alone does not authorise posting.
-5. Include the canonical deployed Storybook Docs link, exact checkpoint,
+5. Include the caller's canonical review link, exact checkpoint,
    ready review scope, relevant Jira questions, remaining proof/acceptance
    gaps and one concrete next action with its owner. Jira owns question
    status and counts; link it instead of maintaining another question list.
@@ -47,7 +47,10 @@ reference owns the procedure, not a permanent roster.
 ## Completion
 
 Communication is complete when the intended audiences and identities are
-verified, the authorised messages have observed outcomes, and any requested
-acknowledgements or decisions have named follow-up owners. Sending an update
+verified and every required authorised message is confirmed sent. Keep failed
+or uncertain sends open with their repair owner. Keep requested acknowledgements
+and decisions open until the response is observed or the user explicitly accepts
+a handoff of that remaining work. Record sent, failed and awaiting-response
+states separately. Sending an update
 does not close visual, accessibility, business, backend, hosted or recipient
 acceptance. Retain those criteria in the existing delivery packet.
