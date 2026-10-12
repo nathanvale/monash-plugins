@@ -80,6 +80,8 @@ only when that requested effect has no existing scoped authority.
      exact bytes, destination and governing approval boundary to the user.
 14. Keep uploads, deploys, releases and external messages in the foreground.
      Refresh exact remote state before retrying an uncertain write.
+     For review requests or team announcements, use the verified recipient map
+     and receipt contract in [delivery communications](../extension-delivery/references/communications.md).
 15. Download delivered archives and compare bytes/hashes. Verify deployed assets,
      candidate identity and hosted behaviour separately. Preserve prior versions
      through the destination's supported update route.
