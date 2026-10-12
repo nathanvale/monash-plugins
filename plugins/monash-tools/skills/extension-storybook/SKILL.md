@@ -49,7 +49,8 @@ same packet. Route runtime-only requests directly to
 
 ## Author the review surface
 
-7. For every extension, use this sidebar and navigation order:
+7. For every extension, show these four sections in the expanded sidebar,
+   from top to bottom, with these exact visible labels:
    - **Overview:** purpose, source identity, qualification and navigation.
    - **Catalog:** every required isolated state with its exact source frame.
    - **Developer Guide:** install, presentation copy boundary and caller bindings.
@@ -57,6 +58,9 @@ same packet. Route runtime-only requests directly to
    Keep Overview at the extension root and use `catalog/`, `developer-guide/`
    and `product-examples/` for the corresponding authored sections. Apply the
    same order to taxonomy, sidebar sorting and landing-page navigation.
+   Overview is first, Catalog second, Developer Guide third, and Product
+   Examples fourth. Keep spaces in Developer Guide and Product Examples;
+   internal identifiers and file basenames do not determine visible labels.
    When Jira owns the open questions, add a short **Open questions in Jira**
    section to Overview linking the extension's handoff ticket and its epic.
    Keep each question, decision owner and closure criteria in that ticket's
@@ -120,9 +124,15 @@ same packet. Route runtime-only requests directly to
     [extension-verify-deliver](../extension-verify-deliver/SKILL.md).
     Enumerate the actual Storybook index and compare every required family with
     an indexed Docs route. Open each new or renamed Docs route and verify its
-    heading, story links and first-in-group sidebar placement. A missing Docs
-    entry, broken permalink or code-only extension label leaves the uplift
-    incomplete; a successful build alone does not close these rows.
+    heading, story links and first-in-group sidebar placement. Expand the
+    extension in the rendered sidebar and verify all four visible labels and
+    their top-to-bottom order against step 7. A source sort function or static
+    index alone does not prove the displayed order.
+    Verify each affected Docs page renders its own heading without a module
+    error, error overlay or stale content from the previous page. A missing
+    Docs entry, broken permalink, wrong order, joined label or render error
+    leaves the uplift incomplete; a successful build alone does not close
+    these rows.
 
 ## Output
 
