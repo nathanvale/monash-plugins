@@ -60,6 +60,10 @@ that capability; record returned observations against the exact candidate.
 
 ## Continue across phases
 
+For team ownership lookup, joint review DMs or squad/channel updates, follow
+[delivery communications](references/communications.md). Resolve the BA,
+UX/UI contributors and delivery squad from evidence before selecting recipients.
+
 1. Read the requested outcome, accepted decisions, current source and latest
    evidence. Identify the next unfinished requirement, its owner and available
    safe action.
