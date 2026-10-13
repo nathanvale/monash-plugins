@@ -1,6 +1,6 @@
 ---
 name: storybook
-description: Inspect, start, repair or test a Storybook runtime. Use Storybook doctor for SDK diagnostics and task-owned sessions, and Codex native browsing for live proof.
+description: Inspect, start, repair or test a Storybook runtime and page consistency. Use Storybook doctor for SDK diagnostics and task-owned sessions, and Codex native browsing for live proof.
 ---
 
 # Storybook runtime
@@ -12,6 +12,10 @@ description: Inspect, start, repair or test a Storybook runtime. Use Storybook d
 Serve runtime requests from `extension-storybook` authoring, verification,
 parity or a direct caller. Read target config, scripts and public component
 docs first; discover missing runtime facts.
+
+For Docs authoring, page consistency reviews or publication checks, apply
+[page consistency](references/page-consistency.md). It covers every Overview
+and the affected story families, including library pages.
 
 ## Run
 

@@ -61,13 +61,9 @@ same packet. Route runtime-only requests directly to
    Overview is first, Catalog second, Developer Guide third, and Product
    Examples fourth. Keep spaces in Developer Guide and Product Examples;
    internal identifiers and file basenames do not determine visible labels.
-   When Jira owns the open questions, add a short **Open questions in Jira**
-   section to Overview linking the extension's handoff ticket and its epic.
-   Keep each question, decision owner and closure criteria in that ticket's
-   subtasks; do not duplicate their backlog or question bodies on Overview.
-   Omit open-question totals from Overview, navigation, family Docs and review
-   strips. Link applicable Jira subtasks beside example-specific limits;
-   Jira owns the current backlog and its counts.
+   Apply the shared [page consistency contract](../storybook/references/page-consistency.md)
+   to every Overview and affected family. Resolve its current Jira delivery
+   owner and checkpoint before authoring the required Jira section.
    Keep source identity, qualification limits and navigation on Overview, and
    retain example-specific provisional limits in the relevant family Docs.
    Use `Extensions/<code> <module name>` as the sidebar root, for example
