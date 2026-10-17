@@ -1,51 +1,33 @@
 ---
 name: setup
-description: "Pre-flight check for the monash-qa-harness. Resolves all 19 IDMQAT LOGIN personas against 1Password, verifies credentials and TOTP codes, and reports per-persona status. Must pass before running seed-population, round-trip, verify, or cleanup."
-argument-hint: "[--quick|--full]"
+description: "Resolve the registered IDMQAT LOGIN personas and check 1Password credentials and TOTP before a QA session. Read-only, no browser required."
 allowed-tools: Bash, Read
 disable-model-invocation: true
 ---
 
-# monash-qa-harness:setup
+# Check QA persona access
 
-# tier: 1 — read-only pre-flight, no Banner writes
+Run this read-only pre-flight before a harness QA session, after IDMQAT
+credential rotation, or when diagnosing `op` access. It resolves the registered LOGIN
+personas and verifies accessible credentials and TOTP without opening a browser.
 
-Pre-flight persona resolution check. Runs `bun run scripts/setup.ts` to resolve all 19 LOGIN personas and confirm 1Password credentials are accessible. No browser interaction required.
+```bash
+bun run "${CLAUDE_PLUGIN_ROOT}/scripts/setup.ts"
+```
 
-See `/monash-qa-harness:shared-knowledge` for L1–L14 spike findings, the persona registry, and Banner glossary.
+The executable checks every entry in `LOGIN_PERSONAS`.
 
-## When to Run
+## Read the result
 
-- Before any QA session that uses this harness
-- After rotating IDMQAT credentials
-- When troubleshooting `op` CLI access issues
+- `✅`: resolved persona with valid TOTP.
+- `⚠️`: known missing `STUDENT017_MFA_SECRET` for `etsi0003` / `A00010016`;
+  acceptable warning.
+- `❌`: hard failure. Halt dependent QA until repaired.
 
-## Steps
+For `1Password CLI is not signed in`, run `op signin` and retry. For `item not
+found`, use `autofill-idmqat-from-bundles.py` to repopulate the vault. For other
+errors, follow the full error, including vault permissions.
 
-1. Run the resolution check:
-   ```bash
-   bun run "${CLAUDE_PLUGIN_ROOT}/scripts/setup.ts"
-   ```
-
-2. Parse the output:
-   - `✅` — persona resolved with valid TOTP
-   - `⚠️` — known gap (STUDENT017_MFA_SECRET missing for `etsi0003` / `A00010016`) — acceptable
-   - `❌` — hard failure — halt and fix before continuing
-
-3. If any `❌` appear:
-   - `1Password CLI is not signed in` → run `op signin`, then retry
-   - `item not found` → run `autofill-idmqat-from-bundles.py` to repopulate the vault
-   - Other errors → check the full message; likely a vault permission issue
-
-4. Report back to the user with the counts: `N ok, N warn, N fail`.
-
-## Arguments
-
-| Argument | Effect |
-|----------|--------|
-| `--quick` | (default) Run resolution; stop at first hard failure |
-| `--full` | Run all personas even if some fail; useful for bulk auditing |
-
-## Trigger keywords
-
-setup, pre-flight, persona, op signin, 1Password, IDMQAT, credentials, TOTP, qa-harness ready
+Return `N ok, N warn, N fail`. The check passes when hard failures are zero;
+retain the known warning explicitly. Use [personas](../shared-knowledge/references/personas.md)
+only when resolving a persona or credential mapping.
