@@ -1,84 +1,71 @@
 ---
 name: extension-packet
-description: Prepare or resume an extension delivery packet from canonical Figma, optional meeting material and retained images; qualify source coverage and produce a bounded slice roadmap.
+description: "Prepare or resume a Figma-based extension packet, qualify full source coverage and define a dependency-ordered implementation roadmap."
 ---
 
-# Extension packet
+# Prepare the extension packet
 
-**Input contract:** Extension identity, Figma source and intended outcome; optional meeting evidence and an existing packet to resume.
+Turn the extension identity, canonical Figma and intended handover into an
+implementation contract with complete coverage and independently finishable
+slices. Meeting evidence and supplied images are optional inputs. Readable
+packet material belongs in the configured vault; implementation belongs in code.
 
-**Output contract:** Exact packet revision, source coverage, complete slice roadmap, readiness verdict and first ready unit or held rows.
+## Resolve and admit sources
 
-Turn source material into a reviewable implementation contract. Keep the packet
-in the configured vault and executable implementation in its code repository.
+1. Read [owners](../extension-delivery/references/owners.md), configured vault
+   entry and workflow governance. Find the existing extension packet before
+   proposing another owner.
+2. Record identity, Figma file, intended outcome and supplied material. Read the
+   complete relevant meeting if supplied; separate spoken decisions from open
+   questions. Missing meetings hold only requirements that need them.
+3. Use installed `connectors:figma` for source reads. Preserve supplied images
+   with original provenance, stable names and hashes in their private source
+   owner. Raw provider replies stay in private runtime state.
+4. Inventory journeys, states, cohorts, responsive variants, copy, destinations,
+   assets and accessibility annotations. Bind every coverage row to exact
+   frame/instance identities and retained source evidence or a named gap.
+   When responses truncate, read bounded sections and compare metadata, context
+   and native images. A selected-node URL may identify an ancestor; source
+   dimensions alone do not establish a browser viewport.
+5. Use independent source review when required by the accepted scope. Give
+   authorised reviewers named rows and retained evidence; retain supported,
+   contradicted, partial and unknown findings. Delegate only with authority.
 
-## Resolve the inputs
+## Build the implementation contract
 
-1. Read the [owner map](../extension-delivery/references/owners.md).
-   Resolve the configured vault, its entry rules and workflow governance, then
-   search for the existing extension packet before proposing another owner.
-2. Record the extension identity, canonical Figma file, intended handover,
-   optional meeting recording/transcript and supplied images. Read the complete
-   relevant meeting when supplied; distinguish spoken decisions from unresolved
-   questions. An absent meeting holds only requirements that actually need it.
-3. Resolve installed `connectors:figma` for source reads. Preserve supplied
-   images through their existing private source owner with original provenance,
-   stable names and hashes. Retain raw provider replies in private runtime state.
-
-## Admit the sources
-
-4. Inventory journey surfaces, states, cohorts, responsive variants, copy,
-   destinations, assets and accessibility annotations. Bind each coverage row
-   to exact frame/instance identities and retained source evidence or a named gap.
-5. Read bounded sections when whole-file responses truncate. Compare metadata,
-   context and native images; resolve contradictory identities before admission.
-   A screenshot's selected-node URL may identify an ancestor rather than its
-   visible content. Source dimensions alone do not establish browser viewport.
-6. Use independent source review when required by the accepted scope. Give each
-   authorised reviewer named rows and evidence to check; retain supported,
-   contradicted, partial and unknown findings. Reuse retained evidence first.
-   Request delegation only when the user or applicable instructions authorise it.
-
-## Build the packet
-
-7. Resolve the existing code, public MRDS contract and immutable release identity.
-   Separate public export availability from fit for the admitted design/state.
-   Route shared readiness gaps through `monash-tools:mrds-feedback`.
-8. Compose the canonical goal, source index, coverage, build contract, roadmap,
-   simple implementation checklist and preparation evidence through installed
-   `my-second-brain-playground:playground-slice`. Reuse the existing packet's
-   owner structure; each fact has one owner and other notes link to it.
-9. Order slices by actual dependencies. Name per-unit path ownership, controlled
+6. Resolve existing code, public MRDS contract and immutable release identity.
+   Public export availability does not prove fit for a design/state. Route
+   shared readiness gaps through `monash-tools:mrds-feedback`.
+7. Through installed `my-second-brain-playground:playground-slice`, compose the
+   canonical goal, source index, coverage, build contract, roadmap, simple
+   implementation checklist and preparation evidence. Reuse the existing
+   packet structure: each fact has one owner and other notes link to it.
+8. Order slices by actual dependencies. Name outcome, path ownership, controlled
    data/actions, removable fixtures, shared composition and verification gates.
-   Cover every discovered surface and state, including connected journeys,
-   clean consumer handback and recipient acceptance. Derive slice counts from
-   this extension; EN01's inventory is historical reference.
-10. Retain unadmitted rows and open decisions with their responsible owner.
-    Keep preparation, implementation and acceptance distinct.
+   Account for every discovered surface/state, connected journeys, clean-consumer
+   handback and recipient acceptance. Derive count from this extension;
+   EN01's inventory is historical. Retain unadmitted rows, decisions and owners.
 
 ## Preparation readiness
 
-Pass preparation only when the complete required coverage is accounted for,
-every roadmap slice has its scope, source disposition, acceptance criteria,
-dependencies and ownership, and required preparation checks/reviews pass.
-Record the result against the exact packet revision and name the first
-implementation unit whose prerequisites are satisfied.
+Pass only when complete required coverage is accounted for, every roadmap slice
+has scope, source disposition, acceptance criteria, dependencies and ownership,
+and required preparation checks/reviews pass. Bind the verdict to the exact
+packet revision and name the first unit whose prerequisites pass.
 
-A later dependency hold may be fully specified in the roadmap; missing slice
-definitions, source uncertainty that prevents specifying a required slice,
-or unmet prerequisites for the first unit leave preparation incomplete.
-Return the exact held row and owner before dispatch. This checkpoint proves
-the plan is ready, not that implementation or final acceptance is complete.
+A later dependency hold may be specified in the roadmap. Missing slice
+definitions, source uncertainty preventing a required slice definition, or
+unmet first-unit prerequisites leave preparation incomplete. Return the held
+row and owner before dispatch. This proves plan readiness only.
 
 ## Save and hand back
 
-11. Perform vault writes only through installed
-    `my-second-brain-playground:vault-steward`: begin the exact paths, edit its
-    returned candidate, run the owner's checks, preview and apply as authorised.
-    If that route is unavailable, return the proposed changes and limitation.
-12. Return packet revision, exact source/release identities, coverage and slice
-    inventory, checks, unresolved prerequisites and next admitted unit. Stop at
-    the preparation boundary unless implementation is already authorised; pass
-    the accepted packet and passing preparation result to
-    `monash-tools:extension-frontend` when it is. An incomplete packet returns
-    its preparation gaps without starting implementation.
+Use installed `my-second-brain-playground:vault-steward` for exact paths:
+`begin`, edit only its returned candidate, owner checks, preview and authorised
+apply. If unavailable, return proposed changes and the limitation.
+
+Return revision, source/release identities, coverage/slice inventory, checks,
+prerequisites and next admitted unit. End at preparation unless implementation
+is already authorised. A passing preparation result can enter
+`monash-tools:extension-frontend`; incomplete preparation returns its gaps
+without dispatch. Keep preparation, implementation and acceptance distinct.
