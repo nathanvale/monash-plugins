@@ -19,7 +19,9 @@ With no recipient, read [the recipient menu](references/recipient-menu.md).
 
 A prepare or draft request ends with an unsent draft. Send only when the user
 has explicitly authorized the recipient and exact message. Carry that approval
-forward; if either changes, confirm the change before sending.
+forward; if either changes, confirm the change before sending. A delegated or
+herdr-projects board-started agent ends at an unsent draft and returns it to
+the foreground, even when its task names the recipient and message.
 
 ## Resolve the recipient
 
