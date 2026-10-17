@@ -42,10 +42,15 @@ missing capability or let the user finish sign-in in Chrome, then resume.
 Use controls and locators obtained from the live page, or current screenshots
 with documented native computer actions. Enter the message in the verified
 conversation's composer, preserving paragraphs. Preserve an existing draft;
-ask before replacing it. Inspect the draft before sending; typing Enter can submit Slack messages.
+ask before replacing it. Use a supported fill operation that inserts text
+without submitting. For keyboard entry, type paragraphs separately and insert
+line breaks with Shift+Enter. Keep plain Enter unpressed while drafting.
+Inspect the completed draft before sending. See Slack's
+[line break guidance](https://slack.com/help/articles/202288908-Format-your-messages-in-Slack).
 
 For a draft, leave the text unsent and report its workspace and conversation.
 For an authorized send, activate Send once and inspect the conversation for
 the posted message with the expected text and author. Report sent only after
-that evidence appears. If the outcome is unclear, inspect the same conversation
-before retrying so an uncertain result does not become a duplicate message.
+that evidence appears. If the outcome is unclear, inspect the same conversation.
+Retry only if the UI proves the send failed. Otherwise report the outcome as
+unknown and stop, leaving any retry to the user.
