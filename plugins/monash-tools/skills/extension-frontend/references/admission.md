@@ -16,10 +16,17 @@ Resume an existing admitted unit without repeating admission.
    identity and host peer contract. Prove installed bytes against the admitted
    archive; matching version labels alone do not establish dependency custody.
 3. Route dispatch by the commands installed `herdr-projects help` lists:
-   - **1.x board** (`add`, `delegate`, `details`): add one task per admitted
-     unit with `herdr-projects add "<unit>" --repo <code repo> --desc "<packet
-     revision, unit, owned paths, stop boundary>"`. Add `--delegate` only with
-     dispatch authority, and `--worker.agent codex` for browser work. The
+   - **1.x board** (lists `add`, `delegate` and `details` as commands; check
+     this first): add one task per admitted unit with `herdr-projects add
+     "<unit>" --repo <code repo> --desc "<packet revision, unit, owned paths,
+     stop boundary>"`. Add `--delegate` only with dispatch authority and a
+     recorded repo-entry decision for that repo in the
+     [owner map](../../extension-delivery/references/owners.md) (`merge.pr`,
+     `merge.by`); without one, add without `--delegate` and return the
+     publication decision. Run a browser unit with `--worker.agent codex` on
+     the machine whose Chrome holds the signed-in session
+     ([native browser work](../../extension-delivery/references/browser.md));
+     otherwise return the bounded browser request. The
      `added` or `started` answer plus `herdr-projects details <id>` is the
      acknowledgement. The board owns the worktree, review and merge; keep no
      second queue or claim. Inside a board task, add tasks only when its
