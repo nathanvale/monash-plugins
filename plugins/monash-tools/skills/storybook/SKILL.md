@@ -1,6 +1,6 @@
 ---
 name: storybook
-description: "Inspect, start, repair or test a Storybook runtime with verified candidate, explicit port and task-owned session custody."
+description: "Inspect, start, repair or test a Storybook runtime, or check page and Docs consistency, with verified candidate, explicit port and task-owned session custody."
 ---
 
 # Inspect or operate a Storybook runtime
@@ -18,9 +18,10 @@ publication, apply [page consistency](references/page-consistency.md).
 2. For standalone targets, use actual scripts, taxonomy, diagnostics and owner.
    Verify emitted URL and candidate. Missing SDK tools/MCP do not block them.
 3. Use explicit available ports and separate task sessions for parallel source
-   work. Claim ownership only when live process, target path, start identity
-   and task provenance all match. Restart/close only task-owned sessions;
-   attached/unowned sessions, including other humans' or agents', stay running.
+   work. Claim ownership only when live ownership evidence, live process,
+   target path, start identity and task provenance all match. Restart/close
+   only task-owned sessions; attached/unowned sessions, including other humans'
+   or agents', stay running.
    Prove rendered candidate separately from process tracking. After restart,
    absent or unproved hot reload, have the browser owner reload through the
    native API and verify the rendered candidate.
