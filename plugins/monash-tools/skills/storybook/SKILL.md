@@ -39,6 +39,9 @@ publication, apply [page consistency](references/page-consistency.md).
    discover `run-storybook-tests --help` and `check-agent-registry --help`
    through the Portal UI front door and actual package runner.
 7. Retain sessions for review or close only task-owned sessions when done.
+   Inside a herdr-projects board task, close task-owned sessions before the turn
+   ends unless a review is explicitly in progress: a running session keeps the
+   task's space and worktree from being cleaned up.
    File Doctor `issue` friction only when its destination is in scope;
    otherwise return the finding.
 
