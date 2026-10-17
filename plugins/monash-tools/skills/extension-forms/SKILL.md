@@ -1,82 +1,63 @@
 ---
 name: extension-forms
-description: Implement admitted extension form behaviour, validation and caller bindings. Use for production forms or wizards after their rules are accepted; compose with extension-data for API integration.
+description: "Implement admitted production form or wizard state, validation and caller actions; compose live API transport through extension-data."
 ---
 
-# Extension forms
+# Bind accepted form behaviour
 
-**Input contract:** Admitted unit, accepted form rules/actions, selected public UI contract and caller services.
-
-**Output contract:** Controlled form binding and action map, candidate checks and held rules for verification.
-
-Bind accepted form behaviour to the extension's presentation. Figma screens and
-removable frontend fixtures can proceed through
-[extension-frontend](../extension-frontend/SKILL.md) before this phase is needed.
+Implement an admitted form or wizard using its selected public UI contract and
+caller services. Independent Figma presentation and fixtures remain with
+[extension-frontend](../extension-frontend/SKILL.md).
 
 ## Resolve the contract
 
-1. Read the [owner map](../extension-delivery/references/owners.md), selected
-   packet revision, admitted form/state rows, owned paths and current diff.
-   Require implementation authority for this unit and identify its stop boundary.
-   Enter with a valid unit from
-   [frontend admission](../extension-frontend/SKILL.md#admit-the-unit), which
-   owns readiness and Stage Manager acknowledgement; return anything else
-   there without dispatch. For an admitted unit, backend gaps hold only the
-   dependent integration.
-2. Locate the actual Experience SDK checkout or standalone extension owner.
-   Read its root and nearest `AGENTS.md` and `CONTEXT.md`, applicable API contracts,
-   dependencies, existing hooks/providers and package checks. In the SDK, follow
-   `docs/agents/domain.md` for domain routing. Keep repository paths relative to
-   that discovered root; an installed skill cache is not implementation source.
-3. Resolve accepted defaults, validation timing, conditional fields, step gates,
-   save/edit/back/resume behaviour, submission outcomes and accessibility criteria.
-   Bind each required behaviour to its packet evidence. Return missing business
-   rules to [extension-packet](../extension-packet/SKILL.md); hold only dependent
-   behaviour and keep illustrative fixtures explicitly provisional.
-4. Resolve the selected UI dependency and public contract. For released MRDS,
-   read SDK `packages/react-design-system/README.md`, the admitted archive's
-   exports/types and `docs/handovers/ellucian-path-theme/README.md#version-matrix`.
-   Existing Portal UI consumers follow their actual local contract. A legacy
-   example does not authorize replacing the selected component library or peers.
+1. Read [owners](../extension-delivery/references/owners.md), the packet's
+   form/state rows, owned paths and current diff. Require unit implementation
+   authority and a stop boundary. Enter through
+   [frontend admission](../extension-frontend/SKILL.md#admit-the-unit); it owns
+   readiness and Stage Manager acknowledgement. Return missing admission there
+   before dispatch; backend gaps hold only dependent integration.
+2. Locate the actual SDK or standalone extension. Read root/nearest
+   `AGENTS.md`, `CONTEXT.md`, API contracts, dependencies, hooks/providers and
+   package checks. Resolve paths from that repository, never an installed
+   skill cache. In SDK, use `docs/agents/domain.md` for domain routing.
+3. Bind defaults, validation timing, conditional fields, step gates,
+   save/edit/back/resume, submission outcomes and accessibility to accepted
+   packet evidence. Return missing rules to [extension-packet](../extension-packet/SKILL.md)
+   and hold dependent behaviour; illustrative fixtures remain provisional.
+4. Confirm the selected UI dependency. Released MRDS uses SDK
+   `packages/react-design-system/README.md`, the admitted archive exports/types
+   and `docs/handovers/ellucian-path-theme/README.md#version-matrix`. Existing
+   Portal UI consumers keep their actual contract; legacy examples do not
+   authorise replacing selected libraries or peers.
 
-## Bind the behaviour
+## Bind, then prove
 
-5. Use `@tanstack/react-form` and `zod/v4/mini` under the selected extension's
-   conventions. Export input schemas with inferred types. Implement only admitted
-   defaults and constraints; keep API response validation with
+5. Use `@tanstack/react-form` and `zod/v4/mini` with exported input schemas and
+   inferred types. Implement admitted constraints only. Reuse the local form
+   hook/context/provider, semantic hook return and inferred provider type where
+   applicable; keep one form instance at the owned scope.
+6. Keep values, errors, pending state and callbacks in caller bindings for
+   copyable presentation. Preserve public field value/event semantics, refs,
+   labels, descriptions, keyboard behaviour and overrides. Route shared MRDS
+   failures through [mrds-feedback](../mrds-feedback/SKILL.md).
+7. Accept caller services, identity, routing and outcome callbacks. Await the
+   action and distinguish validation failure, pending, accepted success and
+   service failure. Preserve values and apply only specified reset, navigation
+   or cache changes. For authorised transport and response validation, compose
    [extension-data](../extension-data/SKILL.md).
-6. Reuse the local form hook/context/provider boundary. Return semantic state
-   from hooks and infer provider types from their hook return where applicable.
-   Keep validation and form state in this binding; pass values, errors, pending
-   state and callbacks to copyable presentation. Reuse existing providers at
-   their owned scope rather than creating another competing form instance.
-7. Compose public MRDS components for MRDS consumers. Preserve the selected
-   field's native value/event semantics, refs, labels, descriptions, keyboard
-   behaviour and caller overrides when adapting TanStack fields. Route a shared
-   component failure through [mrds-feedback](../mrds-feedback/SKILL.md).
-8. Let the caller supply services, identity, routing and outcome callbacks.
-   Await the submitted action and distinguish validation failure, pending,
-   accepted success and service failure using the admitted contract. Preserve
-   entered values and apply reset, navigation or cache changes only as specified.
-   Compose `extension-data` when transport integration is authorized.
-9. Keep fixture services, sample values and scenario controls separately removable.
-   Route review states and copyable integration examples through
-   [extension-storybook](../extension-storybook/SKILL.md). A simulated successful
-   submission proves the callback path only.
+8. Keep fixture services, sample values and scenario controls removable. Use
+   [extension-storybook](../extension-storybook/SKILL.md) for review states and
+   integration examples. Simulated submission proves the callback path only.
+9. Run focused checks for validation, conditional/step transitions, retention,
+   pending/error/success and callbacks; inspect names, error association, focus
+   and keyboard use. For live proof, read [browser routing](../extension-delivery/references/browser.md)
+   and use its one native Codex owner on the selected local or signed-in host.
+10. Prove real presentation accepts supplied values/callbacks without fixture
+    controllers or backend imports.
 
-## Prove and return
-
-10. Run the owner's focused checks for admitted validation, conditional/step
-    transitions, value retention, pending/error/success behaviour and callbacks.
-    Check accessible names, error association, focus and keyboard operation.
-    For live browser proof, read the shared
-    [browser route](../extension-delivery/references/browser.md) and use its one
-    native Codex Playwright owner and selected local or signed-in host surface.
-11. Prove the real presentation can consume supplied values and callbacks without
-    fixture controllers or backend imports. Return packet/source/dependency
-    identities, changed paths, input-to-action mapping, checks and held rules to
-    [extension-verify-deliver](../extension-verify-deliver/SKILL.md).
-12. Keep form, fixture, live backend and recipient acceptance verdicts distinct.
-    Hand the result to the existing coordinator; update packet evidence only
-    through its authorized vault owner. Finish this unit when its admitted
-    behaviour and required checks pass, with every remaining gap named.
+Return packet/source/dependency identities, changed paths, input-to-action map,
+checks and held rules to [verification](../extension-verify-deliver/SKILL.md).
+Keep form, fixture, backend and recipient acceptance verdicts distinct. Update
+packet evidence only through its authorised vault owner. Finish when admitted
+behaviour and required checks pass with remaining gaps named.
