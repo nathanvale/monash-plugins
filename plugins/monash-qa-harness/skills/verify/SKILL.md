@@ -12,6 +12,8 @@ Use this student-only check after staff submission elsewhere or to re-verify a
 fix. Require a `persona`; optional `ticket-key` names evidence and defaults to
 `VERIFY` (for example `SMSTSF-2823`).
 
+Resolve `scripts/...` paths relative to `${CLAUDE_PLUGIN_ROOT}`.
+
 ## Observe as the student
 
 1. Resolve the student with `getPersona(key)` from `scripts/personas.ts`.
@@ -26,9 +28,11 @@ fix. Require a `persona`; optional `ticket-key` names evidence and defaults to
    the signed-in student identity against the resolved persona before collecting
    visibility evidence. Use
    [known issues](../shared-knowledge/references/known-issues.md) for first-login
-   onboarding and card discovery through VIEW ALL CARDS.
+   onboarding and card discovery through VIEW ALL CARDS. Apply L11 using this
+   recipe's fresh per-run context label.
 4. Confirm the statement row and Total results count. Capture
    `evidence/<ticket-key>/NN-student-card-visible.png`.
 
-Return visible or not visible, the Total results count and screenshot path.
+Return visible, not visible, or incomplete with the blocking step. Include the
+Total results count and screenshot path when observed.
 A login or card-navigation success alone leaves statement visibility unproved.

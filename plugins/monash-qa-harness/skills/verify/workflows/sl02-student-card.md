@@ -68,7 +68,12 @@ On the student fee statement card:
 
 **Pass condition:** Statement row visible, PDF buttons present.
 
-**Fail condition:** `Total results: 0`, or the card shows an error/spinner indefinitely.
+**Not visible:** The loaded card has no matching statement row, including
+`Total results: 0`.
+
+**Incomplete:** Sign-in, identity verification, a page error or unfinished
+loading prevents observation. Report the blocking step and any evidence
+available; leave unobserved counts unknown.
 
 ---
 
