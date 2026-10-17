@@ -1,90 +1,70 @@
 ---
 name: extension-delivery
-description: Start or continue a Monash extension delivery. Collect missing inputs, complete its Figma-based packet and roadmap, then route implementation, Storybook, verification and delivery.
+description: "Start or resume a Monash extension delivery and route its next required phase from Figma packet through implementation, proof and handover."
 ---
 
-# Extension delivery
+# Coordinate an extension delivery
 
-**Input contract:** Extension identity and Figma link, or an existing packet and requested outcome. Meeting evidence and deadline are optional.
+Start with the named extension and Figma source, or continue the existing
+packet at the requested phase. EN01 counts, models and release approvals are
+historical examples.
 
-**Output contract:** Selected phase handback with candidate, evidence verdict, gaps and next owner.
+For a bare invocation, ask: "Which extension are we starting (name or ID), and
+what is its Figma link? Meeting notes, a recording or transcript, and a handover
+deadline are optional." Reuse supplied answers; ask only for missing required
+inputs. For a continuation, resolve its retained packet and sources. Confirm
+the target if unrelated session context leaves it ambiguous.
 
-Resolve the extension's current owner and requested phase before acting. Use
-the existing packet and actors when continuing; EN01's family count, model
-choices and release approvals are historical examples, not defaults.
-
-## Start with the inputs
-
-For a bare invocation, ask in one short message: "Which extension are we
-starting (name or ID), and what is its Figma link? Meeting notes, a recording
-or transcript, and a handover deadline are optional."
-
-Reuse answers explicitly supplied for this request. Ask only for missing
-required inputs; optional meeting material can be supplied later. For a
-continuation, resolve the named existing packet and its retained sources
-instead of repeating intake. Confirm the target when unrelated session or
-repository context leaves it ambiguous.
-
-For a new delivery, invoke `extension-packet` first and retain its
-[preparation readiness](../extension-packet/SKILL.md#preparation-readiness)
-result before implementation. Honour a preparation-only request by ending
-at that handback. With implementation authorised, use
-[frontend admission](../extension-frontend/SKILL.md#admit-the-unit) for the
-Herdr project handoff before dispatch.
+For a new delivery, invoke `extension-packet` and retain its
+[preparation readiness](../extension-packet/SKILL.md#preparation-readiness).
+End there when preparation alone was requested. Before authorised implementation,
+complete [frontend admission](../extension-frontend/SKILL.md#admit-the-unit),
+including the existing Herdr project handoff.
 
 ## Route the work
 
-Read [owners](references/owners.md) for installed dependencies and source
-boundaries. Select the applicable skill rather than loading every phase.
+Read [owners](references/owners.md) for the selected branch's dependencies and
+source boundary. Select the skill that owns the requested result:
 
-| Request | Skill | Result |
-| --- | --- | --- |
-| Figma or meeting to project and roadmap | [extension-packet](../extension-packet/SKILL.md) | Admitted sources, coverage and independently finishable slices |
-| Build the accepted frontend slices | [extension-frontend](../extension-frontend/SKILL.md) | Real presentation, removable fixtures and production binding boundary |
-| Inspect, start or repair a Storybook runtime | [storybook](../storybook/SKILL.md) | Target-specific URL, session ownership and health verdict |
-| Create the extension's Storybook home | [extension-storybook](../extension-storybook/SKILL.md) | Working screens, journeys and copyable developer guidance |
-| Check, package, deploy or hand over | [extension-verify-deliver](../extension-verify-deliver/SKILL.md) | Scoped proof and exact-candidate delivery receipts |
-| Discover a shared MRDS gap | [mrds-feedback](../mrds-feedback/SKILL.md) | Versioned reproduction routed to the existing shared owner |
-| Compare an implemented screen with admitted Figma | [extension-design-parity](../extension-design-parity/SKILL.md) | Measured visual differences and affected proof rows |
-| Implement accepted form behaviour | [extension-forms](../extension-forms/SKILL.md) | Controlled form state, validation and caller action bindings |
-| Connect admitted live data contracts | [extension-data](../extension-data/SKILL.md) | Validated requests, query state and explicit live integration proof |
-| Qualify a shared component against supported Path | [mrds-component-parity](../mrds-component-parity/SKILL.md) | Exact component compatibility and visual evidence |
-| Explicit user request to mine a completed run | [extension-retro](../extension-retro/SKILL.md) | Evidence-ranked retrospective using Matt Pocock's installed retro |
+| Result needed | Owner |
+| --- | --- |
+| Sources, packet and roadmap | [extension-packet](../extension-packet/SKILL.md) |
+| Controlled presentation and removable fixtures | [extension-frontend](../extension-frontend/SKILL.md) |
+| Storybook runtime URL, session and health | [storybook](../storybook/SKILL.md) |
+| Source-linked stories, journeys and copy guide | [extension-storybook](../extension-storybook/SKILL.md) |
+| Qualification, archives or authorised publication | [extension-verify-deliver](../extension-verify-deliver/SKILL.md) |
+| Shared MRDS repair and returned release adoption | [mrds-feedback](../mrds-feedback/SKILL.md) |
+| Screen or journey comparison against admitted Figma | [extension-design-parity](../extension-design-parity/SKILL.md) |
+| Accepted form state and action bindings | [extension-forms](../extension-forms/SKILL.md) |
+| Contracted live transport and query state | [extension-data](../extension-data/SKILL.md) |
+| Shared component public-contract and visual proof | [mrds-component-parity](../mrds-component-parity/SKILL.md) |
+| Explicitly requested session retrospective | [extension-retro](../extension-retro/SKILL.md) |
 
-Forms and live data are conditional branches of implementation;
-frontend fixtures can proceed within their admitted scope.
+Forms and live data hold only their dependent integration; admitted presentation
+and fixtures can continue. Read [native browser work](references/browser.md)
+when live proof is needed. An unequipped actor returns a bounded proof request
+to the equipped Codex owner.
 
-For browser steps, read [native browser work](references/browser.md). Pass a
-bounded proof request to the equipped Codex owner when the current actor lacks
-that capability; record returned observations against the exact candidate.
+## Continue and finish the phase
 
-## Continue across phases
+Refresh requested outcome, accepted decisions, current source and evidence.
+Check the delivered candidate before carrying an earlier scope exclusion or
+finding forward as unfinished.
+Carry the exact packet revision, frame/state identifiers, coverage, owned paths,
+dependency identity and open decisions. Reuse evidence only when candidate and
+scope still match. Keep unadmitted, unimplemented and unproved rows visible.
 
-For team ownership lookup, joint review DMs or squad/channel updates, follow
-[delivery communications](references/communications.md). Resolve the BA,
-UX/UI contributors and delivery squad from evidence before selecting recipients.
+Route shared findings to `mrds-feedback`; integrate only exact qualified release
+bytes while independent admitted work continues. For recipient lookup, review
+DMs or squad updates, read [communications](references/communications.md) and
+resolve BA, UX/UI contributors and delivery squad from evidence.
 
-1. Read the requested outcome, accepted decisions, current source and latest
-   evidence. Identify the next unfinished requirement, its owner and available
-   safe action.
-2. Carry forward the packet revision, admitted frame/state identifiers,
-   coverage rows, owned paths, dependency identity and open decisions. Reuse
-   evidence only after checking its candidate and scope still match.
-3. Have the selected phase produce its stated result. Keep unadmitted source,
-   unimplemented states and unproved checks visible in the same packet.
-4. Route shared package findings through `mrds-feedback` while independent
-   admitted extension work continues. Integrate a repair only from its exact
-   qualified package handoff.
-5. Report the phase result, evidence and next owner. Distinguish implemented,
-   tested, committed, deployed, delivered and accepted.
+Use the caller's repository, vault and coordination rules. Planning and retros
+stay read-only unless changes were requested. Delegate only with authority and
+compatible scopes; browser work stays with the equipped Codex owner. Carry
+existing scoped deployment/release authority and keep publication in foreground.
 
-## Authority
-
-Use the caller's repository, vault and coordination rules. Planning and
-retrospectives remain read-only unless changes are requested. Delegate only
-with existing authority and compatible path ownership; keep browser work with
-the equipped Codex owner. Carry scoped release and deployment approval forward;
-keep external publication in the foreground.
-
-Finish when the requested phase meets its criteria. Retain the full extension
-goal when later phases or acceptance remain open.
+Finish when the requested phase produces its result. Return candidate, evidence
+verdict, remaining rows and next owner; distinguish implemented, tested,
+committed, deployed, delivered and accepted. Keep the full goal open while
+later phases or acceptance remain.
