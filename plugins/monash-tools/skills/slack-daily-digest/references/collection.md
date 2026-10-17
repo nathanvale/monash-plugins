@@ -21,8 +21,11 @@ Unless `--channel` limits the request to one channel:
 With `--channel`, apply the date range to that channel alone. Include its
 messages even if muted or automated, as explicitly requested.
 
-Unread indicators can change when a conversation opens. Use dates and message
-links for coverage and deduplication; an emptied unread view does not prove
+Prefer reading search and Activity results. Before opening unread conversations,
+tell the user that Slack may mark them read, according to their
+[Mark as Read preference](https://slack.com/help/articles/360043037853-Manage-your-Mark-as-Read-preference).
+Keep those preferences unchanged. Use dates and message links for coverage and
+deduplication; an emptied unread view does not prove
 that all activity was inspected. Record limits, inaccessible conversations and
 unloaded results. Distinguish no matching messages from unavailable evidence.
 
