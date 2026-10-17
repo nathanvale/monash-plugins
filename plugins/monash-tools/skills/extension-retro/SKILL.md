@@ -1,37 +1,36 @@
 ---
 name: extension-retro
-description: Mine an extension delivery session with Matt Pocock's retro and identify the smallest evidence-backed workflow improvements.
+description: "Review a bounded extension delivery session with Matt Pocock\u2019s installed retro and propose evidence-ranked workflow improvements."
 disable-model-invocation: true
 ---
 
-# Extension retrospective
+# Review a delivery session
 
-**Input contract:** Explicit user request, bounded session history and retained delivery evidence.
+Run only on an explicit user request for a bounded retrospective. Resolve and
+read Matt Pocock's installed `retro` via [owners](../extension-delivery/references/owners.md).
+Its installation remains under `npx skills`; apply upstream guidance directly
+if this harness cannot invoke it.
 
-**Output contract:** Evidence-ranked lessons and scoped skill-change proposals; accepted changes retain their normal owner.
-
-Use when Nathan requests a retrospective. Resolve and read Matt Pocock's
-installed `retro` skill through [owners](../extension-delivery/references/owners.md).
-Keep its upstream installation under `npx skills`; this skill supplies Monash
-inputs and output boundaries rather than copying the vendor procedure.
-Read and apply upstream's guidance directly when the harness cannot invoke it.
-
-1. Locate the named session logs, packet Git history, implementation and exact
-   delivery receipts. Stream bounded relevant records from large logs. Exclude
-   credentials, authentication state and unrelated private conversation.
-2. Apply `retro` to observed tool calls, corrections, failed checks, handoffs and
-   results. Compare session claims with current code and receipts. Distinguish
-   historical decisions from current readiness.
-3. Reconstruct source intake, slice admission, implementation, shared MRDS
-   feedback, Storybook, verification and publication. Mark absent or uncertain
-   techniques explicitly rather than creating a recipe from inference.
-4. Rank findings by impact. For each, give the observed failure, evidence,
-   existing owner, smallest removal and a check that would expose recurrence.
-   Inspect existing checks before proposing another validator or prose rule.
-5. Separate reusable workflow from extension copy, model selection, historical
+1. Locate named session logs, packet Git history, implementation and exact
+   delivery receipts. Stream relevant records from large logs. Exclude
+   credentials, auth state and unrelated private conversation.
+2. Apply `retro` to observed calls, corrections, failed checks, handoffs and
+   results. Compare claims with code and receipts; distinguish historical
+   decisions from current readiness.
+3. Reconstruct intake, admission, implementation, MRDS feedback, Storybook,
+   verification and publication. Mark absent/uncertain techniques instead of
+   making a recipe from inference.
+4. For instruction-loading or repeated-approval friction, compare the actual
+   generated worker brief with its source pointers. Keep expired decisions and
+   incident history with their project owner; a history filename alone does
+   not prove it was excluded from the worker context.
+5. Rank findings by impact. Each gives the observed failure, evidence, existing
+   owner, smallest removal and recurrence check. Inspect existing checks before
+   proposing another validator or prose rule.
+6. Separate reusable process from extension copy, model choices, historical
    versions and one-off approvals. Propose consolidation through existing
-   Monash workflow skills and executable owners.
+   Monash skills and executable owners.
 
-Return the reconstruction, ranked improvements and unresolved evidence.
-Keep changes read-only until requested. Use Vault Steward for authorised
-durable synthesis; keep raw session records in their existing private store.
+Finish with the reconstruction, ranked change proposals and unresolved evidence.
+Keep this analysis read-only until changes are requested. Authorised durable
+synthesis uses Vault Steward; raw session records stay in their private owner.
