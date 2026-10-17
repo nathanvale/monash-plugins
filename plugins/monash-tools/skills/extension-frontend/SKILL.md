@@ -14,7 +14,7 @@ repository's execution gates.
 On each new or resumed frontend, Storybook authoring, form or data unit, read
 [unit admission](references/admission.md) and its owner-map pointer. Refresh
 live code, packet, dependency custody and scope even after admission passed.
-Reuse valid readiness and Stage Manager acknowledgement; complete missing
+Reuse valid readiness and dispatch acknowledgement; complete missing
 admission before dispatch. Reopen preparation only on contradictory new evidence.
 
 ## Implement the frontend
