@@ -18,15 +18,17 @@ packet material belongs in the configured vault; implementation belongs in code.
 2. Record identity, Figma file, intended outcome and supplied material. Read the
    complete relevant meeting if supplied; separate spoken decisions from open
    questions. Missing meetings hold only requirements that need them.
-3. Use installed `connectors:figma` for source reads. Preserve supplied images
-   with original provenance, stable names and hashes in their private source
-   owner. Raw provider replies stay in private runtime state.
+3. Reuse retained evidence before new source reads. Use installed
+   `connectors:figma` for new reads. Preserve supplied images with original
+   provenance, stable names and hashes in their private source owner. Raw
+   provider replies stay in private runtime state.
 4. Inventory journeys, states, cohorts, responsive variants, copy, destinations,
    assets and accessibility annotations. Bind every coverage row to exact
    frame/instance identities and retained source evidence or a named gap.
-   When responses truncate, read bounded sections and compare metadata, context
-   and native images. A selected-node URL may identify an ancestor; source
-   dimensions alone do not establish a browser viewport.
+   When responses truncate, read bounded sections. Admit rows only when metadata,
+   context and native images establish a consistent exact frame/instance identity;
+   retain unresolved contradictions as named gaps. A selected-node URL may
+   identify an ancestor; source dimensions alone do not establish a browser viewport.
 5. Use independent source review when required by the accepted scope. Give
    authorised reviewers named rows and retained evidence; retain supported,
    contradicted, partial and unknown findings. Delegate only with authority.
