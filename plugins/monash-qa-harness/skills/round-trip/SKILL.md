@@ -12,6 +12,8 @@ Submit a staff fee-statement job on matest, wait for terminal pipeline status,
 then observe its statement as the student in an isolated Chrome context. This
 writes a live DC pipeline job.
 
+Resolve `scripts/...` paths relative to `${CLAUDE_PLUGIN_ROOT}`.
+
 Require a student LOGIN `persona` resolved with `getPersona(key)` from
 `scripts/personas.ts`. Reject unknown keys, DOCUMENT bundles and non-student
 roles before submission. Use the supplied `selection-id`, the most recently
@@ -22,12 +24,13 @@ and MFA in the isolated page; credential retrieval is not a prerequisite.
 
 Read [the full round-trip recipe](workflows/sl02-fee-statement.md) before
 submission and [known issues](../shared-knowledge/references/known-issues.md)
-for the relevant form, polling and identity branches.
+for the relevant form, polling and identity branches. Apply L11 using this
+recipe's fresh per-run context label.
 
 1. Open the SL02 staff card Add form. Fill Application=`STUDENT_AR`, Selection
    ID, Term=`202630`, Academic Year=`2026`, Currency=`AUD`, Document Type=`Fee Statement`.
    Term is required for every population.
-2. Submit and retain the `insertJob` response's UUID. An HTTP success proves
+2. Submit and retain the `insertJob` response's job ID. An HTTP success proves
    submission only. Refresh the authenticated staff history view every 15 seconds
    until `Completed` or `Failed`, with a 10-minute budget. The recipe describes
    the optional polling helper when a trusted caller already supplies its
@@ -43,5 +46,5 @@ for the relevant form, polling and identity branches.
 5. Find the Monash Fee Statement Student Card. Confirm the statement row and
    PDF buttons, then capture final screenshot evidence.
 
-Return the submitted UUID, terminal status and student visibility evidence.
+Return the submitted job ID, terminal status and student visibility evidence.
 A completed staff job with no student observation leaves the round trip incomplete.

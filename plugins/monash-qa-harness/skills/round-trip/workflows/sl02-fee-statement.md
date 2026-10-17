@@ -57,14 +57,19 @@ The response body has the shape:
   "proceedFlag": true,
   "jobRunData": {
     "numberOfSubscribers": N,
-    "id": "<UUID>"
+    "id": "<JOB_ID>"
   }
 }
 ```
 
-**HTTP 200 ≠ success (L8).** The job may still fail asynchronously. Capture the UUID from `jobRunData.id`; this is the poll key.
+**HTTP 200 ≠ success (L8).** The job may still fail asynchronously. Capture the job ID from `jobRunData.id`; this is the poll key.
 
-Save the network response as evidence: `scripts/evidence/network.ts` → `captureNetworkResponse`.
+Identify the submitted POST with the in-scope
+`mcp__chrome-devtools__list_network_requests`, then read its response using
+`mcp__chrome-devtools__get_network_request`. Save the response body as
+`evidence/<TICKET>/NN-insertjob-response.json`, omitting request headers and
+authentication values. The local `captureNetworkResponse` helper depends on an
+unwired Chrome facade; use the actual MCP tools for this capture.
 
 ---
 
@@ -73,8 +78,10 @@ Save the network response as evidence: `scripts/evidence/network.ts` → `captur
 The DC pipeline is async and typically takes **5 to 10 minutes** (L10).
 
 Use the authenticated staff history view as the default polling route. Refresh
-it every 15 seconds, locating the row by the submitted job UUID each time.
-Stop after 10 minutes even if the row is still Pending. Report the UUID and
+it every 15 seconds, matching `jobRunData.id` to **Job Seq No**
+(`xszjbrunId`). Require one matching row; if correlation is unavailable or
+ambiguous, report polling incomplete rather than using another job's status.
+Stop after 10 minutes even if the row is still Pending. Report the job ID and
 last observed state on timeout; keep the existing job rather than resubmitting.
 Record each observation's elapsed time and status.
 
@@ -157,7 +164,7 @@ At round-trip completion, the following evidence should exist in `evidence/<TICK
 | File | Description |
 |------|-------------|
 | `NN-staff-add-form.png` | Staff Add form filled before submit |
-| `NN-insertjob-response.json` | POST response with job UUID |
+| `NN-insertjob-response.json` | POST response with job ID |
 | `NN-job-completed.png` | History table row showing Completed |
 | `NN-view-details.png` | View Details modal with student record |
 | `NN-student-card-visible.png` | Student card showing the statement row with PDF buttons |
@@ -169,7 +176,7 @@ At round-trip completion, the following evidence should exist in `evidence/<TICK
 | Symptom | Likely Cause | Action |
 |---------|-------------|--------|
 | Job immediately fails with "no term code" | Term left blank or wrong | Retry with Term=202630 (L9) |
-| Job stays Pending > 10 min | matest DC queue backlog | Return the timed-out job UUID and inspect pipeline health; keep the 10-minute budget and avoid resubmission. |
+| Job stays Pending > 10 min | matest DC queue backlog | Return the timed-out job ID and inspect pipeline health; keep the 10-minute budget and avoid resubmission. |
 | Student can't log in | Credentials, MFA or account access failed | Keep the isolated page for Nathan to resolve sign-in; resume after confirmation and a fresh identity check |
 | Student card shows 0 results | Population not seeded, or wrong persona | Confirm Banner ID in GLAEXTR matches the persona's bannerId |
 | "isolatedContext" re-uses Nathan's session | Chrome MCP context not isolated correctly | Verify `isolatedContext` param was passed to `new_page` |
