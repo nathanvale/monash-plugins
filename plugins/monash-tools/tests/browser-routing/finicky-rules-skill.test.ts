@@ -25,6 +25,25 @@ async function skillFiles(): Promise<string[]> {
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
+// Read the linked procedures an agent reaches, preserving every safety assertion below.
+async function skillInstructions(): Promise<string> {
+  const entry = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+  const procedures = [
+    "references/check-link.md",
+    "references/change-route.md",
+    "references/installation.md",
+    "references/raycast-add.md",
+  ];
+  const texts = await Promise.all(
+    procedures.map(async (path) => {
+      expect(entry.includes(`](${path})`)).toBe(true);
+      return readFile(join(skillRoot, path), "utf8");
+    }),
+  );
+  // Assertions compare visible instruction text, independent of Markdown link markup.
+  return [...texts, entry].join("\n").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+}
+
 function hostAndPath(host: string, path: string): string[] {
   return path.length > 1 ? [host, `${host}${path}`] : [host];
 }
@@ -140,7 +159,7 @@ describe("finicky-rules skill", () => {
 
   // Wrong behaviour caught: a renamed package script leaves the skill pointing at nothing.
   test("names only package scripts that exist", async () => {
-    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+    const skill = await skillInstructions();
     const packageJson = JSON.parse(await readFile(join(packageRoot, "package.json"), "utf8")) as {
       scripts: Record<string, string>;
     };
@@ -162,7 +181,7 @@ describe("finicky-rules skill", () => {
 
   // Wrong behaviour caught: the skill names a flag or subcommand the real CLI help no longer offers.
   test("names only subcommands and flags that real CLI help offers", async () => {
-    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+    const skill = await skillInstructions();
     const rulesHelp = helpUsage("browser-routing/rule-manage.ts");
     const installHelp = helpUsage("browser-routing/finicky-install.ts");
     const linkHelp = helpUsage("browser-routing/link-intake.ts");
@@ -185,6 +204,7 @@ describe("finicky-rules skill", () => {
       "--json",
       "--path-depth",
       "--request",
+      "--reveal-scope",
       "--reviewed-scope",
       "--silent",
       "--stat",
@@ -218,7 +238,7 @@ describe("finicky-rules skill", () => {
   // command, whose output can carry exact private scope into the transcript, outside a step that
   // hands it to Nathan's own terminal.
   test("agent commands are redacted and exact scope stays in Nathan's own terminal", async () => {
-    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+    const skill = await skillInstructions();
     const steps = skill.split(/\n\s*\n|\n(?=\s*(?:\d+\.|-) )/);
     const commands = steps.flatMap((step) =>
       [...step.matchAll(/`([^`]+)`/g)]
@@ -250,7 +270,7 @@ describe("finicky-rules skill", () => {
   // Wrong behaviour caught: a handle edit falls back to a request file, writes without the
   // checked candidate, or its approval names nothing that binds the write to what Nathan saw.
   test("a handle edit checks, then writes only the approved candidate", async () => {
-    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+    const skill = await skillInstructions();
     const between = (start: string, end: string) =>
       (skill.split(start)[1]?.split(end)[0] ?? "").replace(/\s+/g, " ");
     const handleSteps = between("1. **Propose.**", "7. **Test.**");
@@ -281,7 +301,7 @@ describe("finicky-rules skill", () => {
   // Wrong behaviour caught: the skill claims an independence refusal the CLI does not make, sends
   // a personal handle to propose, or approves a request edit its write cannot bind to.
   test("scopes independence, role and request binding as the real CLI does", async () => {
-    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+    const skill = await skillInstructions();
     const between = (start: string, end: string) =>
       (skill.split(start)[1]?.split(end)[0] ?? "").replace(/\s+/g, " ");
     const help = Bun.spawnSync(["bun", "browser-routing/rule-manage.ts", "--help"], {
@@ -329,7 +349,7 @@ describe("finicky-rules skill", () => {
   // Wrong behaviour caught: a branch that leaves Check a link ends without discarding its handle,
   // so the captured private link lingers until a later sweep.
   test("every handle-holding journey ends at the discard step", async () => {
-    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+    const skill = await skillInstructions();
     const section = (title: string) => skill.split(`## ${title}`)[1]?.split("\n## ")[0] ?? "";
     const discardRoute = "go to **Check a link** step 3";
     // Independent oracle: the two sections that leave Check a link and end a journey.
@@ -343,17 +363,17 @@ describe("finicky-rules skill", () => {
   // Wrong behaviour caught: a later step reads the clipboard again, so a changed clipboard can
   // silently swap the link the journey reviews.
   test("reads the clipboard once, into link capture", async () => {
-    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+    const skill = await skillInstructions();
     const clipboardReads = [...skill.matchAll(/`([^`]*pbpaste[^`]*)`/g)].map((match) => match[1]);
     expect(clipboardReads.length).toBe(1);
     expect(clipboardReads[0]?.includes("link -- capture --url -")).toBe(true);
   });
 
   // Wrong behaviour caught: after an add, update, or removal the skill finishes without rechecking
-  // every held link against its own expected role, or its pass condition names diagnose fields the
-  // real CLI does not return, so the recheck can never pass or fail honestly.
+  // every held link against the applicable expected role, or names diagnose fields the CLI does
+  // not return, so the recheck cannot pass or fail honestly.
   test("the Test step rechecks every held handle against fields diagnose really returns", async () => {
-    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+    const skill = await skillInstructions();
     const step = (skill.split("7. **Test.**")[1]?.split("8. **Draft PR.**")[0] ?? "").replace(
       /\s+/g,
       " ",
@@ -364,7 +384,7 @@ describe("finicky-rules skill", () => {
     // Independent oracle: the update and removal branches the recheck must cover.
     for (const phrase of [
       "both the original link and the new-scope example",
-      "passes on `personal-profile`",
+      "Nathan's explicitly approved post-removal role",
       "Which profile should this link open in once RULE_ID is removed?",
       "This proves source routing only",
     ]) {
@@ -385,7 +405,7 @@ describe("finicky-rules skill", () => {
   // Wrong behaviour caught: fixture guidance omits an inventory list or binding field the validator
   // requires, such as the non-shared neighbour or its positiveRuleId, so a followed add refuses.
   test("names every fixture list and binding field the validator pairs with a route", async () => {
-    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
+    const skill = await skillInstructions();
     // Independent oracle: the lists and binding fields validateFixtureInventory reads; url is
     // private text Nathan writes. A new list or field is a reviewed edit here.
     const bindings: Record<string, string[]> = {
