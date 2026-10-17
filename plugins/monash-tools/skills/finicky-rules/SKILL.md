@@ -46,8 +46,10 @@ inventory, mode-600 request files, and Nathan's own Raycast or terminal.
 
 ## Start
 
-1. Work in an isolated task worktree and branch of this repository. Set `PKG`
-   to its `plugins/monash-tools` directory and run commands there.
+1. Work in an isolated task worktree and branch of this repository. Inside a
+   herdr-projects 1.x board task, that is the board's own worktree and branch;
+   create no second one. Set `PKG` to its `plugins/monash-tools` directory and
+   run commands there.
 2. Read `bun run rules -- --help`, `bun run link -- --help`, and, for
    installation, `bun run install:finicky -- --help`.
 3. Run `rules -- list --json`. Done: you hold the current revision and the

@@ -109,5 +109,7 @@ handle commands:
    report the failing output or unanswered question; this step stays incomplete.
 8. **Draft PR.** Stage named paths only, commit, push the task branch, and open
    a draft PR with `ghh`. Done: the draft PR link reported to Nathan for
-   private diff review. A draft is not merged or installed. Then go to
-   **[Check a link](check-link.md)** step 3.
+   private diff review. Inside a herdr-projects 1.x board task, stop after the
+   local commit instead: the board's finish line pushes the task branch and
+   opens the draft PR. Done there: the commit and handback returned. A draft is
+   not merged or installed. Then go to **[Check a link](check-link.md)** step 3.
