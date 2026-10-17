@@ -1,98 +1,25 @@
 ---
 name: ellucian-okta-auth
-description: Legacy Ellucian Okta reference skill. Primary path is the generic browser-automation runtime reading ~/.config/side-quest/browser-automation/config.yaml; keep this file as migration source material and direct debug fallback only.
+description: "Review legacy sso.ellucian.com authentication evidence when diagnosing or migrating an old integration. Current sign-in follows the native browser owner."
 argument-hint: "[url]"
 allowed-tools: Bash(agent-browser *), Bash(op *)
 ---
 
-# Ellucian Okta SSO Authentication
+# Ellucian Okta migration reference
 
-Thin domain skill. Delegates to browser-automation Flow C (password_totp). Load `~/.claude/skills/browser-automation/SKILL.md` for the OBSERVE → REASON → ACT → VERIFY loop, Chrome connection protocol, and credential patterns.
+For current interactive authentication, read the installed
+[native browser owner](../extension-delivery/references/browser.md) and retain
+the caller's chosen signed-in surface. The configured generic
+browser-automation catalog at `~/.config/side-quest/browser-automation/config.yaml`
+and `profile: Ellucian` are migration-era bindings; verify capability with
+the current owner before relying on them.
 
-## Status
+When diagnosing a legacy integration or migrating tenant-specific behaviour,
+read [dated debug evidence](references/direct-debug.md). It retains observed
+selectors, credential references, reset differences, catalog keys and exact
+historical commands. Fixed CDP ports and old transport paths are not a
+current executable front door.
 
-Legacy reference/debug artifact. The primary supported path is `~/.config/side-quest/browser-automation/config.yaml` plus the generic browser-automation runtime with `profile: Ellucian`.
-
-## When to Use
-
-When any Ellucian URL redirects to `sso.ellucian.com`. Covers:
-
-- `sso.ellucian.com` (Ellucian SSO portal)
-- `login.ellucian.com` (Customer Center)
-- `training.ellucian.com` (Ellucian Academy)
-- `resources.elluciancloud.com` (Documentation)
-- `experiencesetup-test.elluciancloud.com.au` (Experience Setup)
-
-## Catalog Binding
-
-Primary services now bind through canonical keys such as `ellucian-customer-center`, `ellucian-experience-setup`, `ellucian-ethos`, and `ellucian-docs` with `profile: Ellucian`.
-
-## Detection
-
-| State | Indicators |
-|-------|-----------|
-| Not authenticated | URL contains `sso.ellucian.com`, title contains "Sign In" |
-| Authenticated | URL matches target site, expected content visible |
-
-## Ellucian-Specific Patterns
-
-### Login page: single-page (username + password together)
-
-Verified 2026-03-17. Unlike Monash Okta (multi-step), Ellucian shows username and password fields on the **same page**. Fill both before clicking Sign In.
-
-```bash
-# Username is NOT in 1Password -- read from service config
-USERNAME="nathan.vale@ellucian.me"
-PASSWORD=$(op read "op://API Credentials/Ellucian/password")
-```
-
-After snapshot: fill username field → fill password field → click "Sign in" button.
-
-### MFA choice page: prefer Google Authenticator
-
-After password submission, an MFA selector **always** appears (not conditional). Page heading: "Verify it's you with a security method". Two options are shown:
-
-- **Email** — masked as `n***e@monash.edu` — avoid (requires inbox access)
-- **Google Authenticator** — fully automated, prefer this
-
-Each option has a **"Select" link** (not a button). Click the Google Authenticator "Select" link.
-
-### TOTP entry
-
-After selecting Google Authenticator, the page heading is "Verify with Google Authenticator". Field label is "Enter code", button is "Verify".
-
-```bash
-TOTP=$(op item get "Ellucian" --vault "API Credentials" --otp)
-```
-
-Fill "Enter code" field → click "Verify" button.
-
-**Wait after Verify:** The page briefly goes empty during redirect. Always `wait 2000` before snapshotting to avoid an empty page state. The final destination is `https://elluciansupport.service-now.com/customer_center`.
-
-## Credential Summary
-
-| Value | Source |
-|-------|--------|
-| Username | Hardcoded: `nathan.vale@ellucian.me` (not in 1Password) |
-| Password | `op read "op://API Credentials/Ellucian/password"` |
-| TOTP | `op item get "Ellucian" --vault "API Credentials" --otp` |
-
-Use the `Ellucian` Chrome profile (or the exact local equivalent returned by `agent-browser profiles`) when debugging this flow directly.
-
-## Clearing an Existing Session
-
-Cookie clear works for Ellucian (unlike Monash which needs signout):
-
-```bash
-agent-browser --cdp 9224 cookies clear --domain sso.ellucian.com
-```
-
-Then navigate to the target URL — the login form will appear.
-
-## Troubleshooting
-
-- **Password field gets reference string** — Missing `--reveal` equivalent. Use `op read` (not `op item get ... --fields`) for passwords.
-- **TOTP rejected** — 30-second window expired. Re-run `--otp` for a fresh code.
-- **Google Authenticator not listed** — Fall back to Okta Verify code entry (same TOTP flow).
-- **"Unsupported token @eN"** — Took action without a fresh snapshot. Always snapshot first.
-- **Blank page after TOTP Verify** — Normal redirect transition. Always `wait 2000` before snapshotting.
+Finish current authentication only after expected target content is visible.
+For a read-only migration review, return supported mappings, conflicts and
+unproved runtime assumptions to its owner.
