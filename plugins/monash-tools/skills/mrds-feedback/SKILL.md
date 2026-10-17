@@ -28,9 +28,24 @@ with the existing Design System Feedback Uplift (DSFU) owner.
 
 ## Reuse the live repair owner
 
-Resolve installed `herdr` and its control route. Revalidate the existing DSFU
-manager's project, pane/session and process; use its current queue and repair
-ownership. Send only with explicit authority for destination and scope;
+Route the repair by the commands installed `herdr-projects help` lists:
+
+- **1.x board** (lists `add`, `delegate` and `details` as commands; check this
+  first): use the board of the machine that holds the MRDS source repo. Reuse
+  an open task for the same finding (`herdr-projects list --query <component>`);
+  otherwise add one with `herdr-projects add "<finding>" --repo <MRDS repo>
+  --desc "<shared finding, archive identity, repair scope, stop boundary>"`.
+  Delegate only under the owner map's
+  [board repo entries](../extension-delivery/references/owners.md#board-repo-entries).
+  The `added` or `started` answer plus `herdr-projects details <id>` is the
+  acknowledgement.
+- **0.2.x projects** (`new`, `thread`): resolve installed `herdr` and its
+  control route. Revalidate the existing DSFU manager's project, pane/session
+  and process; use its current queue and repair ownership.
+- **Otherwise**, or when the chosen route is unavailable: return the prepared
+  brief and the missing capability.
+
+Send only with explicit authority for destination and scope;
 otherwise return the prepared brief to foreground. Delegates propose and
 foreground retains external-write custody.
 
