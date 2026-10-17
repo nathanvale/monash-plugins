@@ -14,8 +14,9 @@ variables do not survive between tool calls.
 - When this harness is the browser owner, its sandbox must write that file
   too. If it cannot, report the literal `run_dir` and `temp_root` in the
   finish instead.
-- On a resume, reuse the literal `run_dir` recorded for this URL when it is
-  still a directory; otherwise create a new folder and replace the entry.
+- On a resume, reuse the literal `run_dir` recorded for this URL when the
+  [fixed guard](#fixed-guard) `check` prints `safe`; otherwise create a new
+  folder and replace the entry.
 - To create a folder, print the temp root and run:
 
   ```sh
@@ -25,19 +26,40 @@ variables do not survive between tool calls.
   Record the two printed lines literally as `temp_root` and `run_dir` before
   extraction. `${t%/}` strips the trailing `/` that macOS gives `TMPDIR`.
 - On `NEEDS_HUMAN`, keep the folder and its entry for the resume.
-- Clean up with the two recorded literals substituted into this guard:
+- Clean up through the [fixed guard](#fixed-guard): `check`, then `remove`
+  only after `check` printed `safe`. After `removed` or `gone`, delete the
+  URL's entry; on `refuse`, keep the folder and report the mismatch.
 
-  ```sh
-  p='<recorded run_dir>'; root='<recorded temp_root>'
-  [ -d "$p" ] && [ "$(dirname "$p")" = "$root" ] &&
-    case "$(basename "$p")" in confluence-page.?*) echo safe ;; *) echo refuse ;; esac
-  ```
+### Fixed guard
 
-  Only when it prints `safe`, run `rm -r -- '<recorded run_dir>'` with the
-  literal path, then delete the URL's entry. When the folder is already gone
-  (`test -e '<recorded run_dir>'` fails), delete the URL's entry without
-  removing anything; on any other output, keep the folder and report the
-  mismatch.
+Put the two recorded values, unchanged, on the two lines between the
+`RUN_PATHS` markers, with no indentation. They are read as data and never
+run. Use `check` to test and `remove` to delete; `remove` deletes only what
+`check` would call `safe`.
+
+```sh
+sh -c '
+  mode=$1
+  IFS= read -r p; IFS= read -r root
+  if [ -L "$p" ]; then echo refuse; exit 0; fi
+  if [ ! -e "$p" ]; then echo gone; exit 0; fi
+  if [ -d "$p" ] && [ "$(dirname -- "$p")" = "$root" ]; then
+    case "$(basename -- "$p")" in
+      confluence-page.?*)
+        if [ "$mode" = remove ]; then rm -r -- "$p" && echo removed; else echo safe; fi ;;
+      *) echo refuse ;;
+    esac
+  else
+    echo refuse
+  fi
+' sh check <<'RUN_PATHS'
+<recorded run_dir>
+<recorded temp_root>
+RUN_PATHS
+```
+
+It prints `safe`, `refuse` or `gone` for `check`, and `removed`, `refuse` or
+`gone` for `remove`.
 
 ## Extraction request
 
@@ -54,7 +76,8 @@ Wanted metadata: visible title, canonical URL, space key, page ID,
 Session name: {basename of run_dir}
 Output: {run_dir}/page.md (write only this file)
 
-Return EXTRACTED, SKIPPED, FAILED or NEEDS_HUMAN with the metadata found.
+Return EXTRACTED or NEEDS_HUMAN, SKIPPED with reason no-access or not-found,
+or FAILED with reason auth or extraction, with the metadata found.
 If you cannot write the output path, return the Markdown inline instead.
 ```
 

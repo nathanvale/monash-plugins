@@ -23,9 +23,9 @@ Browser work goes to the [native browser owner](../extension-delivery/references
 when this harness is that owner, follow it directly; otherwise return the
 bounded [extraction request](references/extraction.md#extraction-request) and
 stop. The browser owner writes only `<run_dir>/page.md` and returns
-`EXTRACTED`, `SKIPPED`, `FAILED` or `NEEDS_HUMAN`; the note and tracker writes
-stay with this skill. If authentication needs a human, surface that need and
-stop; keep the run folder for the resume.
+`EXTRACTED`, `SKIPPED` or `FAILED` with a reason, or `NEEDS_HUMAN`; the note
+and tracker writes stay with this skill. If authentication needs a human,
+surface that need and stop; keep the run folder for the resume.
 
 Read `<run_dir>/page.md` only after successful extraction; when the owner
 returned the Markdown inline instead, save it there first. Retain visible title,
