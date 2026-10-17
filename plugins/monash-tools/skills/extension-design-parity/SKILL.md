@@ -53,5 +53,7 @@ conclusions through the packet write route and raw receipts privately. Preserve
 prior findings/proof across successor candidates.
 
 End with comparison evidence. Required review, commit, packaging and acceptance
-stay with the coordinator. Human visual approval covers the named scope/cycle;
-whole-extension completion stays with [verification](../extension-verify-deliver/SKILL.md).
+stay with the coordinator; on a herdr-projects 1.x board, its finish line owns
+review and commit and its human approver owns acceptance. Human visual approval
+covers the named scope/cycle; whole-extension completion stays with
+[verification](../extension-verify-deliver/SKILL.md).
