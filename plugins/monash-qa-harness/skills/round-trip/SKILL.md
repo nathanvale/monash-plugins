@@ -12,13 +12,11 @@ Submit a staff fee-statement job on matest, wait for terminal pipeline status,
 then observe its statement as the student in an isolated Chrome context. This
 writes a live DC pipeline job.
 
-Require a LOGIN `persona` with a valid 1Password item. Use the supplied
-`selection-id`, the most recently seeded ID in this session, or ask for one.
-Before browser work, resolve the supplied key to a `Persona` through
-`scripts/personas.ts`, then await imported `getCreds(resolvedPersona)` from `scripts/op-client.ts` in a trusted
-in-memory helper or browser handoff. Keep credential values out of transcripts.
-
-Halt with the credential error if resolution fails.
+Require a student LOGIN `persona` resolved with `getPersona(key)` from
+`scripts/personas.ts`. Reject unknown keys, DOCUMENT bundles and non-student
+roles before submission. Use the supplied `selection-id`, the most recently
+seeded ID in this session, or ask for one. Nathan completes student sign-in
+and MFA in the isolated page; credential retrieval is not a prerequisite.
 
 ## Submit, await and observe
 
@@ -30,20 +28,18 @@ for the relevant form, polling and identity branches.
    ID, Term=`202630`, Academic Year=`2026`, Currency=`AUD`, Document Type=`Fee Statement`.
    Term is required for every population.
 2. Submit and retain the `insertJob` response's UUID. An HTTP success proves
-   submission only. Poll history through the supported authenticated route
-   until `Completed` or `Failed`. The helper `scripts/verify-history-row.ts`
-   exports `pollUntilTerminal(options)`; executing the module alone does not
-   start polling. Use interval 15 seconds,
-   budget 10 minutes. Typical pipeline latency is 5 to 10 minutes.
+   submission only. Refresh the authenticated staff history view every 15 seconds
+   until `Completed` or `Failed`, with a 10-minute budget. The recipe describes
+   the optional polling helper when a trusted caller already supplies its
+   authenticated inputs. Typical pipeline latency is 5 to 10 minutes.
 3. On `Failed`, return the error and halt. On `Completed`, open View Details
    and capture a screenshot.
 4. Open a new isolated Chrome context for the target student; matest Sign Out
-   retains Okta identity. Follow the current
-   browser owner from installed `monash-tools:extension-delivery`
-   (`references/browser.md`, resolved through the active skill catalog)
-   for sign-in in that context, including human authentication when required.
-   The legacy Okta reference supplies dated screen evidence only. Complete
-   first-login onboarding if shown.
+   retains Okta identity. Follow the recipe's harness-owned human sign-in
+   handoff in that same isolated page. Resume after Nathan confirms sign-in,
+   take a fresh snapshot and verify the signed-in student identity against the
+   resolved persona before collecting visibility evidence. Complete first-login
+   onboarding if shown.
 5. Find the Monash Fee Statement Student Card. Confirm the statement row and
    PDF buttons, then capture final screenshot evidence.
 

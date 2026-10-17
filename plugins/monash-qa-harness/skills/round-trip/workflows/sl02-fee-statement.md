@@ -12,8 +12,8 @@ Detailed recipe for the full staff-submit → DC-pipeline-poll → student-verif
 ## Pre-conditions
 
 - Staff authenticated on matest as `Nathan.Vale@idmqat.monash.edu` (or equivalent admin)
-- Population selection seeded (Selection ID known . from seed-population or provided by user)
-- Student persona resolved through `scripts/personas.ts`; credentials obtained via imported `getCreds(persona)` from `scripts/op-client.ts` in a trusted in-memory helper or browser handoff, without printing values
+- Population selection seeded (Selection ID known from seed-population or provided by user)
+- Student persona resolved with `getPersona(key)` from `scripts/personas.ts`, with `type: "LOGIN"` and `role: "student"`. Nathan can complete sign-in and MFA for that persona in the isolated page. No credential-helper call is required.
 - Chrome MCP tools in scope
 
 ---
@@ -26,15 +26,15 @@ Open the Monash Student Invoicing card on matest. Navigate to the "Add" action (
 
 ### 1.2 Fill the Add form
 
-**Critical (L9): Term is required . never leave blank.** The DC pipeline cannot infer a term from population data alone. Use `202630` for standard AU QA runs.
+**Critical (L9): Term is required. Populate it before submission.** The DC pipeline cannot infer a term from population data alone. Use `202630` for standard AU QA runs.
 
 | Field | Value | Notes |
 |-------|-------|-------|
 | Application Code | `STUDENT_AR` | Fixed for SL02 fee statements |
 | Selection ID | The selection-id argument | Must exist in Banner (seeded via GLRSLCT/GLAEXTR) |
-| Creator ID | `UID01193405` | Nathan's Banner UDC . auto-fills; leave as-is |
+| Creator ID | `UID01193405` | Nathan's Banner UDC; auto-fills; leave as-is |
 | Academic Year | `2026` | |
-| **Term** | **`202630`** | **Required . do NOT leave blank (L9)** |
+| **Term** | **`202630`** | **Required; populate before submission (L9)** |
 | Currency | `AUD` | |
 | Document Type | `F` (Fee Statement) | |
 | Job Type | `A` (Add) | |
@@ -62,7 +62,7 @@ The response body has the shape:
 }
 ```
 
-**HTTP 200 ≠ success (L8).** The job may still fail asynchronously. Capture the UUID from `jobRunData.id` . this is the poll key.
+**HTTP 200 ≠ success (L8).** The job may still fail asynchronously. Capture the UUID from `jobRunData.id`; this is the poll key.
 
 Save the network response as evidence: `scripts/evidence/network.ts` → `captureNetworkResponse`.
 
@@ -70,24 +70,30 @@ Save the network response as evidence: `scripts/evidence/network.ts` → `captur
 
 ## Phase 2: Poll DC Pipeline
 
-The DC pipeline is async and typically takes **5 to 10 minutes** (L10 . NOT 30 seconds as the runbook originally stated).
+The DC pipeline is async and typically takes **5 to 10 minutes** (L10).
 
-Use the poll logic from `scripts/verify-history-row.ts`:
-- Endpoint: `<ethos-base>/api/xszjbrun/<job-uuid>`
-- Poll interval: 15s
-- Budget: 10 minutes (600s)
-- Terminal statuses: `Completed`, `Failed`
+Use the authenticated staff history view as the default polling route. Refresh
+it every 15 seconds, locating the row by the submitted job UUID each time.
+Stop after 10 minutes even if the row is still Pending. Report the UUID and
+last observed state on timeout; keep the existing job rather than resubmitting.
+Record each observation's elapsed time and status.
 
-Log each poll attempt with elapsed time so the user can see progress.
+`scripts/verify-history-row.ts` exports `pollUntilTerminal(options)` and has no
+CLI entry point. Use this optional helper only when an existing trusted caller
+already supplies `jobId`, the exact `historyEndpoint` and an in-memory
+`bearerToken`. Pass `intervalMs: 15000` and `budgetMs: 600000`. It appends the job
+ID to the endpoint. Keep the token out of tool arguments, transcripts and saved
+network evidence. If those inputs are unavailable, continue through the staff
+history UI; this workflow does not require extracting a bearer token.
 
 If the job reaches `Failed`:
 - Surface `xszjbrunErrorMsg` in full
-- Common cause: wrong Term (L9) . check the payload and confirm Term was `202630`
-- Halt . do not proceed to student verification
+- Common cause: wrong Term (L9); check the payload and confirm Term was `202630`
+- Halt before student verification
 
 If `Completed`:
 - Capture a screenshot of the history table row showing status=Completed
-- Open View Details . confirm the modal shows the expected student (Banner ID + name + term)
+- Open View Details and confirm the modal shows the expected student (Banner ID + name + term)
 
 ---
 
@@ -97,37 +103,32 @@ If `Completed`:
 
 ### 3.1 Open isolated context
 
-```
-mcp__chrome-devtools__new_page with isolatedContext: "<persona>-session"
-```
+Use `mcp__chrome-devtools__new_page` with a fresh per-run
+`isolatedContext`, such as `"<persona>-<run-id>"`. Navigate that page to
+`https://experience-test.elluciancloud.com.au/matest/` and retain its page identity
+through sign-in and verification. Keep the staff page separate.
 
-e.g. `isolatedContext: "aaae0001-session"` . stable name for this persona's context.
+### 3.2 Sign in within the isolated page
 
-Navigate to `https://experience-test.elluciancloud.com.au/matest/`.
+Pause browser automation at the sign-in screen. Ask Nathan to complete the
+selected persona's Okta sign-in and MFA in this same isolated page using their
+1Password entry. Resume after Nathan confirms completion, take a fresh snapshot
+and check the account identity against the resolved persona's email or Banner
+ID. Matest's account/profile UI can supply identity when the display name
+differs from the persona key. If identity cannot be established, leave student
+verification incomplete. If it is another account, stop and repeat the handoff
+in a fresh isolated context.
 
-### 3.2 Okta SSO: Monash pattern
-
-Use the current browser owner from installed `monash-tools:extension-delivery`
-(`references/browser.md`, resolved through the active skill catalog)
-for authentication and its human handoff. Where that owner authorises a
-credential helper, resolve `const creds = await getCreds(resolvedPersona)` in
-memory before using its fields. Refresh the TOTP immediately before use and
-keep all credential values out of output. The following screens are dated
-QA observations retained by `monash-tools:monash-qa-okta-auth`; they do not
-authorise an obsolete transport or automated credential entry:
-
-1. Email page → fill `<persona>@student.idmqat.monash.edu` → Next
-2. Password page → fill password from the resolved `creds.password` → Verify
-3. MFA method selection → select Google Authenticator
-4. TOTP entry → fill TOTP from `creds.totp` → Verify
-
-Fetch the TOTP immediately before use . 30s window.
+The April 2026 QA observation used `monashuniqa.oktapreview.com` with an email
+page, password verification, security-method selection and Google Authenticator
+code entry. Nathan follows the current screens and supplies passwords/codes
+directly; these dated observations do not prescribe the current screen order.
 
 ### 3.3 Onboarding wizard (first login only: L12)
 
 On first login, matest shows a multi-step onboarding wizard ("Welcome to Monash", notifications, etc.). Walk through each step (Next/Skip/Done). Future logins for the same persona will skip the wizard.
 
-If the wizard appears unexpectedly on a returning persona, capture a screenshot and note it . the persona's onboarding state may have been reset.
+If the wizard appears unexpectedly on a returning persona, capture a screenshot and note that the persona's onboarding state may have been reset.
 
 ### 3.4 Student card discovery: L13
 
@@ -169,6 +170,6 @@ At round-trip completion, the following evidence should exist in `evidence/<TICK
 |---------|-------------|--------|
 | Job immediately fails with "no term code" | Term left blank or wrong | Retry with Term=202630 (L9) |
 | Job stays Pending > 10 min | matest DC queue backlog | Return the timed-out job UUID and inspect pipeline health; keep the 10-minute budget and avoid resubmission. |
-| Student can't log in | `op` TOTP expired or wrong password | Re-fetch creds; confirm vault item is current |
+| Student can't log in | Credentials, MFA or account access failed | Keep the isolated page for Nathan to resolve sign-in; resume after confirmation and a fresh identity check |
 | Student card shows 0 results | Population not seeded, or wrong persona | Confirm Banner ID in GLAEXTR matches the persona's bannerId |
 | "isolatedContext" re-uses Nathan's session | Chrome MCP context not isolated correctly | Verify `isolatedContext` param was passed to `new_page` |
