@@ -34,9 +34,13 @@ caller services. Independent Figma presentation and fixtures remain with
 ## Bind, then prove
 
 5. Use `@tanstack/react-form` and `zod/v4/mini` with exported input schemas and
-   inferred types. Implement admitted constraints only. Reuse the local form
-   hook/context/provider, semantic hook return and inferred provider type where
-   applicable; keep one form instance at the owned scope.
+   inferred types. Implement admitted constraints only. Zod Mini loads no
+   locale, so an issue without its own message reads "Invalid input"; before
+   showing issue messages to users, configure a locale
+   (`z.config(z.locales.en())`) or give each admitted check its message.
+   Reuse the local form hook/context/provider, semantic hook return and
+   inferred provider type where applicable; keep one form instance at the
+   owned scope.
 6. Keep values, errors, pending state and callbacks in caller bindings for
    copyable presentation. Preserve public field value/event semantics, refs,
    labels, descriptions, keyboard behaviour and overrides. Route shared MRDS
