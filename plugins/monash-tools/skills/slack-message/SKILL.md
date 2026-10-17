@@ -41,8 +41,8 @@ missing capability or let the user finish sign-in in Chrome, then resume.
 
 Use controls and locators obtained from the live page, or current screenshots
 with documented native computer actions. Enter the message in the verified
-conversation's composer, preserving paragraphs. Inspect the draft before
-sending; typing Enter can submit Slack messages.
+conversation's composer, preserving paragraphs. Preserve an existing draft;
+ask before replacing it. Inspect the draft before sending; typing Enter can submit Slack messages.
 
 For a draft, leave the text unsent and report its workspace and conversation.
 For an authorized send, activate Send once and inspect the conversation for
