@@ -27,10 +27,10 @@ Resume an existing admitted unit without repeating admission.
      the machine whose Chrome holds the signed-in session
      ([native browser work](../../extension-delivery/references/browser.md));
      otherwise return the bounded browser request. The
-     `added` or `started` answer plus `herdr-projects details <id>` is the
-     acknowledgement. The board owns the worktree, review and merge; keep no
-     second queue or claim. Inside a board task, add tasks only when its
-     description or a human explicitly says to.
+     answer (`added` from `add`, `started` from `delegate`) plus
+     `herdr-projects details <id>` is the acknowledgement. The board owns the
+     worktree, review and merge; keep no second queue or claim. Inside a board
+     task, add tasks only when its description or a human explicitly says to.
    - **0.2.x projects** (`new`, `thread`): resolve the caller's managed-project
      owner through installed `herdr` and its control route. Create or reuse the
      extension's Herdr project through that owner's current procedure. Pass the
