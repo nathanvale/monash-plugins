@@ -42,8 +42,8 @@ After snapshot: fill username field → fill password field → click "Sign in" 
 
 After password submission, an MFA selector **always** appears (not conditional). Page heading: "Verify it's you with a security method". Two options are shown:
 
-- **Email** . masked as `n***e@monash.edu` . avoid (requires inbox access)
-- **Google Authenticator** . fully automated, prefer this
+- **Email**: masked as `n***e@monash.edu`; avoid (requires inbox access)
+- **Google Authenticator**: fully automated, prefer this
 
 Each option has a **"Select" link** (not a button). Click the Google Authenticator "Select" link.
 
@@ -77,12 +77,12 @@ Cookie clear works for Ellucian (unlike Monash which needs signout):
 agent-browser --cdp 9224 cookies clear --domain sso.ellucian.com
 ```
 
-Then navigate to the target URL . the login form will appear.
+Then navigate to the target URL; the login form will appear.
 
 ## Troubleshooting
 
-- **Password field gets reference string** . Missing `--reveal` equivalent. Use `op read` (not `op item get ... --fields`) for passwords.
-- **TOTP rejected** . 30-second window expired. Re-run `--otp` for a fresh code.
-- **Google Authenticator not listed** . Fall back to Okta Verify code entry (same TOTP flow).
-- **"Unsupported token @eN"** . Took action without a fresh snapshot. Always snapshot first.
-- **Blank page after TOTP Verify** . Normal redirect transition. Always `wait 2000` before snapshotting.
+- **Password field gets reference string**: Missing `--reveal` equivalent. Use `op read` (not `op item get ... --fields`) for passwords.
+- **TOTP rejected**: 30-second window expired. Re-run `--otp` for a fresh code.
+- **Google Authenticator not listed**: Fall back to Okta Verify code entry (same TOTP flow).
+- **"Unsupported token @eN"**: Took action without a fresh snapshot. Always snapshot first.
+- **Blank page after TOTP Verify**: Normal redirect transition. Always `wait 2000` before snapshotting.
