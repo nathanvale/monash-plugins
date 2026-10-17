@@ -24,7 +24,7 @@ Primary services now bind through canonical keys such as `monash-jira`, `monash-
 
 ### Clearing an existing session
 
-`cookies clear` alone is insufficient . Okta maintains server-side sessions. To force a fresh login, navigate to the signout URL first:
+`cookies clear` alone is insufficient: Okta maintains server-side sessions. To force a fresh login, navigate to the signout URL first:
 
 ```bash
 agent-browser --cdp 9223 open "https://monashuni.okta.com/login/signout"
@@ -38,7 +38,7 @@ This lands on the email page. Then proceed with the login steps below.
 
 Verified 2026-03-17. Unlike Ellucian Okta (single-page), Monash Okta splits login across multiple steps.
 
-**Step 1 . Email page:**
+**Step 1. Email page:**
 
 Page heading: "Sign In" (h2). Field label: "Email address". Button: "Next".
 
@@ -48,7 +48,7 @@ Page heading: "Sign In" (h2). Field label: "Email address". Button: "Next".
 
 After snapshot: fill email field → click Next button. Wait for password page.
 
-**Step 2 . Password page:**
+**Step 2. Password page:**
 
 Page heading: "Verify with your password" (h2). Field label: "Password". Button: "Verify" (NOT "Sign In").
 
@@ -58,16 +58,16 @@ PASSWORD=$(op read "op://API Credentials/Monash/password")
 
 After snapshot: fill password field → click **Verify** button.
 
-**Step 3 . MFA method selection (always prompted):**
+**Step 3. MFA method selection (always prompted):**
 
 Page heading: "Verify it's you with a security method" (h2). Three options listed:
-- Google Authenticator (TOTP) . use this one
+- Google Authenticator (TOTP): use this one
 - Enter a code (Okta Verify)
 - Get a push notification (Okta Verify)
 
 Each option has a "Select" link. Click "Select" next to **Google Authenticator**.
 
-**Step 4 . TOTP entry:**
+**Step 4. TOTP entry:**
 
 Page heading: "Verify with Google Authenticator" (h2). Field label: "Enter code". Button: "Verify".
 
@@ -89,8 +89,8 @@ Use the `Monash` Chrome profile (or the exact local equivalent returned by `agen
 
 ## Troubleshooting
 
-- **Cookie clear not working** . Okta uses server-side sessions. `cookies clear` alone won't force re-login. Navigate to `/login/signout` instead.
-- **Still on email page after Next** . Password step loads dynamically. Snapshot again before filling password.
-- **TOTP rejected** . 30-second window expired. Re-run `--otp` for a fresh code.
-- **"Unsupported token @eN"** . Took action without a fresh snapshot. Always snapshot first.
-- **Wrong account logged in** . Navigate to signout URL first, then re-authenticate: `agent-browser --cdp 9223 open "https://monashuni.okta.com/login/signout"`
+- **Cookie clear not working**: Okta uses server-side sessions. `cookies clear` alone won't force re-login. Navigate to `/login/signout` instead.
+- **Still on email page after Next**: Password step loads dynamically. Snapshot again before filling password.
+- **TOTP rejected**: 30-second window expired. Re-run `--otp` for a fresh code.
+- **"Unsupported token @eN"**: Took action without a fresh snapshot. Always snapshot first.
+- **Wrong account logged in**: Navigate to signout URL first, then re-authenticate: `agent-browser --cdp 9223 open "https://monashuni.okta.com/login/signout"`
