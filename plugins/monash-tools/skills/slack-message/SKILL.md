@@ -1,159 +1,58 @@
 ---
 name: slack-message
-description: Send a Slack DM or channel message. Handles person lookup, Slack ID resolution, message drafting, clipboard copy, and opening the conversation. Use when the user says "message X", "DM X", "slack X", or "send X a message". Also SUGGEST proactively when conversation produces a natural message to send -- e.g. drafting a question for someone, following up on a task, or discussing what to tell a colleague.
+description: "Prepare or send a Slack DM or channel message through Codex native Chrome browser and computer controls."
 argument-hint: "<person-or-channel> [message text]"
-allowed-tools:
-  - Read
-  - Glob
-  - Grep
-  - Bash
-  - mcp__slack__users_search
-  - mcp__slack__channels_list
 ---
 
-# Slack Message
+# Write a Slack message in Chrome
 
-Send a Slack DM or channel message end-to-end. The Slack MCP tools are read-only, so this skill prepares the message on the clipboard and opens the conversation for the user to paste.
+Use Codex's native `@Chrome` browser controls for Slack's web UI. Use native
+computer controls on that same Chrome window when browser controls cannot
+reach a visible control. Slack connectors, MCP tools, API calls, native Slack
+and shell clipboard commands are outside this workflow.
 
-## Config
+## Establish the request
 
-- **Workspace URL:** Read from `memory/reference_monash-dev-resources.md` (field: "Slack workspace")
-- **People:** Read from `memory/people/*.md` (frontmatter: `slack_username`, `email`, `name`)
-- **Channels:** Read from `memory/context/monash-slack-channels.md` (table: Channel, ID, Purpose)
+Reuse the named recipient and supplied text. Preserve supplied text exactly;
+ask what to say when it is missing, or draft from context when requested.
+With no recipient, read [the recipient menu](references/recipient-menu.md).
 
-## Arguments
+A prepare or draft request ends with an unsent draft. Send only when the user
+has explicitly authorized the recipient and exact message. Carry that approval
+forward; if either changes, confirm the change before sending. A delegated or
+herdr-projects board-started agent ends at an unsent draft and returns it to
+the foreground, even when its task names the recipient and message.
 
-```
-/slack-message <person-or-channel> [message text]
-```
+## Resolve the recipient
 
-- `<person-or-channel>` — a person's name (e.g. "Daniel Ngo", "Daniel", "Dan") or a channel name (e.g. "#smst-developer-network")
-- `[message text]` — optional. If provided, skip drafting and go straight to confirm. If omitted, ask the user what they want to say or draft based on context.
+Select Chrome through the available native browser entry point and read its
+returned API documentation before interacting. A browser-family `@Chrome`
+mention selects the browser; a tab mention identifies a particular tab. Reuse
+an observed Slack tab, or open the user-specified workspace in Chrome.
 
-## Workflow
+Verify the workspace in the UI. Use Slack search or its conversation switcher
+to locate the person or channel, then check the conversation header and person
+profile or channel details. Resolve ambiguous identities before composing.
+Local memory may supply names or workspace hints; verify the destination in
+Slack rather than requiring a local directory or manually constructing IDs.
 
-### Step 0: Interactive router (no arguments)
+If Chrome controls or an authenticated Slack tab are unavailable, report the
+missing capability or let the user finish sign-in in Chrome, then resume.
 
-If no arguments are provided, build and show a numbered menu dynamically:
+## Compose and verify
 
-1. **Glob `memory/people/*.md`** and read each file's frontmatter
-2. **Filter** to people with `status: "active"` and `slack_username` set (non-empty)
-3. **Read `memory/context/monash-slack-channels.md`** for the channel table
-4. **Display** the menu with DMs first, then channels:
+Use controls and locators obtained from the live page, or current screenshots
+with documented native computer actions. Enter the message in the verified
+conversation's composer, preserving paragraphs. Preserve an existing draft;
+ask before replacing it. Use a supported fill operation that inserts text
+without submitting. For keyboard entry, type paragraphs separately and insert
+line breaks with Shift+Enter. Keep plain Enter unpressed while drafting.
+Inspect the completed draft before sending. See Slack's
+[line break guidance](https://slack.com/help/articles/202288908-Format-your-messages-in-Slack).
 
-```
-Where do you want to send a message?
-
-**Direct Messages**
-1. Daniel Ngo (@dngo0007)
-2. Piyush Shukla (@pshukla)
-...
-
-**Channels**
-8. #smst-developer-network -- Dev hub
-9. #smst-cx-ux -- Design updates
-...
-
-Pick a number (or type a name/channel):
-```
-
-5. Accept a number or freeform name/channel input
-6. Proceed to Step 1 with the resolved recipient
-
-### Step 1: Resolve the recipient
-
-**For people:**
-
-1. Search `memory/people/` for a matching person file:
-   ```
-   Glob pattern: memory/people/*{name}*
-   ```
-2. Read the person file to get `slack_username` and `email`
-3. **Disambiguation:** If multiple people match (e.g. "Daniel" matches Daniel Ngo and Daniel Waghorn), list the matches and ask the user which one
-4. Search Slack for their user ID and DM channel ID:
-   ```
-   mcp__slack__users_search(query: "{slack_username}")
-   ```
-5. Extract `UserID` and `DMChannelID` from the result
-
-**For channels:**
-
-1. If the argument starts with `#`, it's a channel
-2. Check `memory/context/monash-slack-channels.md` first for a known channel ID
-3. If not found there, search Slack:
-   ```
-   mcp__slack__channels_list(channel_types: "public_channel,private_channel")
-   ```
-4. Find the matching channel ID
-
-### Step 2: Draft the message
-
-- If message text was provided in the arguments, use it as-is
-- If not, ask the user what they want to say
-- If the user asks you to draft something, write it and confirm before proceeding
-
-### Step 3: Confirm with the user
-
-Show the message and recipient:
-
-```
-Sending to: Daniel Ngo (@dngo0007)
-Message: <the message>
-```
-
-Wait for confirmation before proceeding.
-
-### Step 4: Copy to clipboard
-
-**CRITICAL:** Use `printf` with a heredoc, never `echo -n` (which backslash-escapes `!` and other characters).
-
-For simple single-line messages:
-```bash
-printf '%s' "message text here" | pbcopy
-```
-
-For multiline or messages with special characters:
-```bash
-cat <<'CLIPBOARD' | pbcopy
-message text here
-with multiple lines
-and special chars like ! and "quotes"
-CLIPBOARD
-```
-
-### Step 5: Open the conversation
-
-**CRITICAL:** Use the web URL pattern. The `slack://` deep link protocol does NOT work.
-
-Read the workspace URL from `memory/reference_monash-dev-resources.md`, then:
-
-```bash
-open "https://{workspace}/archives/{CHANNEL_ID}"
-```
-
-- For DMs: use the `DMChannelID` (starts with `D`)
-- For channels: use the channel ID (starts with `C`)
-
-### Step 6: Tell the user to paste
-
-Tell the user the message is on their clipboard and to Cmd+V and send.
-
-## Rules
-
-- **NEVER use `echo -n`** for clipboard — it corrupts messages with backslashes
-- **NEVER use `slack://` URLs** — they don't work, use web archive URLs instead
-- **ALWAYS confirm** the message with the user before copying to clipboard
-- **ALWAYS check `memory/people/`** before searching Slack — the person file has the `slack_username` which gives better search results
-- **ALWAYS disambiguate** when multiple people match a name query — never guess
-- **ALWAYS read config from memory files** — never hardcode workspace URL, channel IDs, or people
-- If the Slack MCP tools fail, ask the user to reconnect via `/mcp` command
-- If no person file exists, search Slack directly by name/email
-
-## Examples
-
-```
-/slack-message Daniel What Jira boards should I use for Squad 2?
-/slack-message #smst-developer-network Hey team, quick question about the SDK setup
-/slack-message Piyush
-/slack-message                          # shows interactive router
-```
+For a draft, leave the text unsent and report its workspace and conversation.
+For an authorized send, activate Send once and inspect the conversation for
+the posted message with the expected text and author. Report sent only after
+that evidence appears. If the outcome is unclear, inspect the same conversation.
+Retry only if the UI proves the send failed. Otherwise report the outcome as
+unknown and stop, leaving any retry to the user.
