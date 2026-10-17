@@ -29,11 +29,11 @@ Primary services now bind through canonical keys such as `monash-qa-identity` an
 
 Verified 2026-03-18. The Experience test environment shows an Ellucian account type selector before redirecting to Okta. Once "Remember" is checked, Step 0 is skipped for that Chrome profile.
 
-**Step 0 . Account type selector (Ellucian-hosted, not Okta):**
+**Step 0. Account type selector (Ellucian-hosted, not Okta):**
 - Heading: "Sign in with"
 - Subtext: "Select your account type to continue to the sign in page."
-- Dropdown: `combobox` pre-set to "Monash University Users" . leave as-is
-- Checkbox: "Remember my selection to skip this page in the future" . check it
+- Dropdown: `combobox` pre-set to "Monash University Users"; leave as-is
+- Checkbox: "Remember my selection to skip this page in the future"; check it
 - Button: "Continue to sign in"
 
 Detection: URL does NOT contain `monashuniqa.oktapreview.com` yet. Page has "Sign in with" heading.
@@ -49,7 +49,7 @@ agent-browser --cdp 9225 snapshot -c -d 3
 
 After clicking "Continue to sign in", the browser redirects to Monash QA Okta (`monashuniqa.oktapreview.com`). Proceed to Step 1.
 
-**Step 1 . Email page:**
+**Step 1. Email page:**
 - Heading: "Sign In" / "Sign in with your Monash email address"
 - Field: `Email address`
 - Button: `Next`
@@ -60,7 +60,7 @@ After clicking "Continue to sign in", the browser redirects to Monash QA Okta (`
 
 After snapshot: fill email field → click Next button. Wait for password page.
 
-**Step 2 . Password page:**
+**Step 2. Password page:**
 - Heading: "Verify with your password"
 - Field: `Password`
 - Button: `Verify` (not "Sign In")
@@ -71,7 +71,7 @@ PASSWORD=$(op read "op://API Credentials/IDMQAT/password")
 
 After snapshot: fill password field → click Verify button.
 
-**Step 3 . TOTP (always prompted):**
+**Step 3. TOTP (always prompted):**
 - Heading: "Verify with Google Authenticator"
 - Field: `Enter code`
 - Button: `Verify`
@@ -94,8 +94,8 @@ Use the `MonashQA` Chrome profile (or the exact local equivalent returned by `ag
 
 ## Troubleshooting
 
-- **Still on email page after Next** . Password step loads dynamically. Snapshot again before filling password.
-- **TOTP rejected** . 30-second window expired. Re-run `--otp` for a fresh code.
-- **"Unsupported token @eN"** . Took action without a fresh snapshot. Always snapshot first.
-- **Wrong account logged in** . Clear domain cookies: `agent-browser --cdp 9225 cookies clear --domain monashuniqa.oktapreview.com`, then re-authenticate.
-- **Session persists after cookie clear** . Okta stores session in localStorage too. Navigate directly to `/login/login.htm` to bypass the `session_hint=AUTHENTICATED` redirect and force the sign-in form.
+- **Still on email page after Next**: Password step loads dynamically. Snapshot again before filling password.
+- **TOTP rejected**: 30-second window expired. Re-run `--otp` for a fresh code.
+- **"Unsupported token @eN"**: Took action without a fresh snapshot. Always snapshot first.
+- **Wrong account logged in**: Clear domain cookies: `agent-browser --cdp 9225 cookies clear --domain monashuniqa.oktapreview.com`, then re-authenticate.
+- **Session persists after cookie clear**: Okta stores session in localStorage too. Navigate directly to `/login/login.htm` to bypass the `session_hint=AUTHENTICATED` redirect and force the sign-in form.
