@@ -33,14 +33,21 @@ On herdr-projects 1.x the board commits, pushes, opens a draft pull request and
 merges by each repo's settings, so publication is decided per repo before any
 dispatch there:
 
-- The repo's publication owner decides `merge.pr`, `merge.by` and, for packet,
-  vault or report-only work, `research.only`.
+- The repo's publication owner decides `merge.pr`, `merge.by`,
+  `merge.method`, `workspace.from` and, for packet, vault or report-only work,
+  `research.only`.
 - Record that decision as the repo's board entry on the machine that holds the
   repo: `herdr-projects set <setting> <value> --repo <name>`.
 - `herdr-projects show --repo <name>` proves the record: each decided value
   comes from that repo's entry, not the built-in default.
 - Without that record, delegate nothing there: the built-in `merge.pr true`
   pushes to `origin`.
+- Dispatch never passes `--merge.*`, `--workspace.from` or
+  `--research`/`--no-research` on `add` or `delegate` unless the publication
+  owner decided that value for that task. A task setting outranks the repo
+  entry in the board's
+  [lookup order](https://github.com/eliasstravik/herdr-projects/blob/5cf84391d856a943043fa3feacc7a75763ebc22a/docs/settings.md#L27-L28)
+  (herdr-projects 1.2.1).
 
 ## Executable source
 
