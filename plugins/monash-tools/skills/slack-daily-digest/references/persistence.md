@@ -10,7 +10,10 @@ existing file. Append only if the user requests the update.
 
 Use `Templates/digest.md` when it exists. Otherwise use the fields and sections
 below. Resolve the output path in the user's project or configured knowledge
-owner before writing; follow that owner's write procedure.
+owner before writing; follow that owner's write procedure. Inside a
+herdr-projects board task, write no file in the task's worktree, because the
+board commits and pushes what is left there; return the digest for the
+foreground to save.
 
 | Field | Value |
 | --- | --- |
