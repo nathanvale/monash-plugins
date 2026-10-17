@@ -2,53 +2,43 @@
 
 ## Existing digest
 
-```
-Glob: docs/slack-digests/YYYY-MM-DD.md
-```
+Read `docs/slack-digests/YYYY-MM-DD.md` if it exists. Compare source links with
+the collected messages and show the new-message differences. Preserve the
+existing file. Append only if the user requests the update.
 
-If today's digest already exists, show a diff of new messages since last pull. Don't overwrite.
+## New digest
 
-## Read the template and write the digest
-
-```
-Read: Templates/digest.md
-```
-
-Create `docs/slack-digests/YYYY-MM-DD.md` using the template. Fill frontmatter:
+Use `Templates/digest.md` when it exists. Otherwise use the fields and sections
+below. Resolve the output path in the user's project or configured knowledge
+owner before writing; follow that owner's write procedure.
 
 | Field | Value |
-|-------|-------|
+| --- | --- |
 | `type` | `"digest"` |
-| `created` | today's date |
-| `status` | `"complete"` |
+| `created` | today's date in Australia/Melbourne |
+| `status` | `"complete"` when requested collection finished; `"partial"` when coverage has gaps |
 | `summary` | `"Slack digest for YYYY-MM-DD"` |
 | `digest_date` | the date being digested |
 | `source` | `"slack"` |
-| `workspace` | `"monash-esol"` |
-| `channels` | list of channels that had activity |
-| `mentions` | count of @mentions found |
-| `action_items` | count of action items extracted |
+| `workspace` | the workspace verified in Chrome |
+| `channels` | channels with observed activity |
+| `mentions` | count of inspected mentions |
+| `action_items` | count of extracted action items |
 | `template_version` | `1` |
 
-Fill content sections:
+Include the requested date range and coverage limits. Counts refer to inspected
+messages, never inferred totals. Distinguish zero matches from an unavailable
+view.
 
-**Mentions & DMs** -- @mentions and DM messages, grouped by sender
+## Content sections
 
-**Channel Activity** -- one `### #channel-name` sub-heading per watched channel with activity. Summarise key messages.
+- Mentions & DMs: group by sender and link to the source messages.
+- Channel Activity: use one `### #channel-name` heading per channel with activity.
+- Action Items: use `- [ ] {action} (from: @person in #channel)` with a source link.
+- Decisions: use `- {decision} (from: @person in #channel)` with a source link.
+- Links: use a table with Link, Context and Channel columns.
+- New People: use a table with Name, Username and Context columns. State when
+  the people comparison was unavailable.
 
-**Action Items** -- formatted as `- [ ] {action} (from: @person in #channel)`
-
-**Decisions** -- formatted as `- {decision} (from: @person in #channel)`
-
-**Links**
-
-| Link | Context | Channel |
-|------|---------|---------|
-| {url} | {what it is} | #channel |
-
-
-## New People
-
-| Name | Username | Context |
-| --- | --- | --- |
-| {name} | @username | {where they appeared} |
+Keep unavailable message links explicitly marked. A channel URL is not a
+message permalink. Verify the saved file before reporting its path.

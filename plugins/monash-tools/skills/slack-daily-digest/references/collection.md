@@ -1,90 +1,61 @@
-# Collect Slack evidence
+# Collect Slack evidence through Chrome
 
-## Default Mode
+Use locators obtained from the live Slack page or current screenshots with
+supported native computer actions. Use Slack's visible search, filters,
+conversation list and thread pane; private application state and network APIs
+are outside the browser UI workflow.
 
-### Step 1: Check @mentions and DMs
+## Default collection
 
-High-signal items first:
+Unless `--channel` limits the request to one channel:
 
-```
-conversations_unreads(
-  channel_types: "all",
-  mentions_only: true,
-  include_messages: true,
-  max_channels: 20,
-  max_messages_per_channel: 10
-)
-```
+1. Open Slack's mentions view or search for mentions of the signed-in user in
+   the requested date range. Inspect up to 20 conversations and 10 matching
+   messages per conversation.
+2. Open the DM list or use Slack search filters for DMs. Inspect up to 10
+   conversations and five messages per conversation in the date range.
+3. Open each watched channel. Inspect its history or search within that channel
+   using the date filters. Continue through loaded results until reaching the
+   start of the range or an access/loading limit.
 
-Then DMs:
+With `--channel`, apply the date range to that channel alone. Include its
+messages even if muted or automated, as explicitly requested.
 
-```
-conversations_unreads(
-  channel_types: "dm",
-  include_messages: true,
-  max_channels: 10,
-  max_messages_per_channel: 5
-)
-```
+Unread indicators can change when a conversation opens. Use dates and message
+links for coverage and deduplication; an emptied unread view does not prove
+that all activity was inspected. Record limits, inaccessible conversations and
+unloaded results. Distinguish no matching messages from unavailable evidence.
 
-### Step 2: Pull watched channels
+## Important threads
 
-For each channel in the Watched Channels table:
+For relevant messages with two or more replies or reactions, open the thread
+pane and read the parent and replies. Expand at most five threads per channel.
+Record when that cap leaves relevant threads unread.
 
-```
-conversations_history(
-  channel_id: "#channel-name",
-  limit: "1d"   # or --days N
-)
-```
+Use each source message's menu to copy its link through native browser or
+computer controls. Retain the exact URL supplied by Slack. If a link is
+unavailable, record the conversation, author and timestamp and label the link
+missing; do not construct an ID or permalink.
 
-If `--channel` flag is passed, only pull that one channel.
+## Extraction
 
-### Step 3: Expand important threads
+Collect direct asks, commitments, PR review requests and meeting requests as
+action items. Retain the assignee and due date when stated. Separate decisions
+from proposals. Collect relevant Bitbucket, Figma, Drive, Confluence and Jira
+links with their context.
 
-For messages with 2+ replies or reactions, fetch the thread:
+Compare mentioned people with the available project people directory or
+`CLAUDE.md` People section. List unknown people in New People. If neither
+source exists, report that the comparison was unavailable.
 
-```
-conversations_replies(
-  channel_id: "CHANNEL_ID",
-  thread_ts: "MESSAGE_TS",
-  include_parent: false
-)
-```
+## Deep collection
 
-Cap at 5 thread expansions per channel to avoid token bloat.
+With `--deep`, also inspect all accessible unreads in the selected scope and
+search for commitments such as "I'll", "I will", "by Friday", "action item"
+and "TODO". Search the signed-in user's messages for their own commitments.
+Apply the chosen date range, which defaults to seven days in this mode.
+With `--channel`, keep these searches within that channel.
 
-### Step 4: Extract and categorise
-
-From all messages, extract:
-
-**Action items** -- messages that contain:
-- Direct asks ("can you", "please", "@nathan")
-- Commitments from others ("I'll send", "will update")
-- PR review requests with Bitbucket links
-- Meeting scheduling requests
-
-**Decisions** -- messages that contain:
-- "decided", "agreed", "going with", "let's do"
-- Architecture/tool choices
-- Process changes
-
-**Links** -- collect:
-- Bitbucket PR links
-- Figma links
-- Google Drive links
-- Confluence/Jira links
-
-**People** -- note anyone mentioned who isn't in CLAUDE.md People section.
-
-
-## Deep Mode (`--deep`)
-
-Everything in default, plus:
-
-1. **All unreads** -- `conversations_unreads` with no caps, all channel types
-2. **Commitment search** -- `conversations_search_messages` for:
-   - "I'll", "I will", "by Friday", "action item", "TODO"
-   - Messages from Nathan (to find own commitments made)
-3. **Wider channel scan** -- past 7 days instead of 1
-4. **People cross-reference** -- compare all mentioned users against CLAUDE.md People section, flag unknown people
+Use Slack's UI filters and paginate or scroll through results. Deduplicate by
+message link across searches. Report remaining results or inaccessible views;
+label the digest partial whenever the requested scope remains uninspected.

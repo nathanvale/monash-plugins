@@ -1,28 +1,22 @@
 ---
 name: slack-daily-digest
-description: "Summarise watched Slack channels, mentions and DMs into a dated digest; optionally scan all unreads or one channel, then propose task sync."
+description: "Summarise watched Slack channels, mentions and DMs through Codex native Chrome controls into a dated digest, with optional unread and commitment scans."
 argument-hint: "[--deep] [--channel #name] [--days N]"
-allowed-tools:
-  - Read
-  - Write
-  - Glob
-  - Grep
-  - mcp__slack__conversations_history
-  - mcp__slack__conversations_unreads
-  - mcp__slack__conversations_search_messages
-  - mcp__slack__conversations_replies
-  - mcp__slack__channels_list
-  - mcp__slack__users_search
 ---
 
-# Collect a Slack digest
+# Collect a Slack digest in Chrome
 
-Summarise watched-channel activity, mentions, DMs, decisions, links and action
-items into `docs/slack-digests/YYYY-MM-DD.md`. Default lookback is one day;
-`--days N` overrides it. `--channel #name` selects one channel;
-`--deep` adds all unreads and commitment search with a seven-day scan.
+Read Slack's web UI with Codex's native `@Chrome` browser controls. Use native
+computer controls on that same Chrome window when browser controls cannot
+reach a visible control. Slack connectors, MCP tools, API calls and the native
+Slack app are outside this workflow.
 
-## Watched Channels
+Default lookback is one day; `--days N` overrides it. `--deep` uses seven days
+unless `--days` is supplied, and adds all unreads and commitment searches.
+`--channel #name` limits collection to that channel. Establish the date range
+in Australia/Melbourne and verify Slack's displayed dates at its boundaries.
+
+## Watched channels
 
 These are the default watched channels; edit this table to change that set.
 
@@ -35,20 +29,23 @@ These are the default watched channels; edit this table to change that set.
 
 ## Collect and save
 
-1. If Slack MCP is unavailable, return: "Slack MCP not connected. Check
-   .mcp.json and restart Claude Code."
-2. Read [collection](references/collection.md) for exact mention/DM/history
-   calls, important-thread expansion, extraction categories and the optional
-   deep branch. Skip bot/automated messages and muted channels unless
-   explicitly requested with `--channel`. Cap expansions at five per channel.
-3. Check today's digest before writing. Files are append-only: when it exists,
-   show new-message differences rather than overwrite earlier content.
-4. Read `Templates/digest.md` and [persistence](references/persistence.md).
-   Keep exact frontmatter, sections, counters and Slack message permalinks
-   (`https://monash-esol.slack.com/archives/CHANNEL_ID/pMESSAGE_TS`).
-5. Present extracted action items and ask before TASKS.md sync. Never add tasks
-   or memories automatically.
+1. Select Chrome through its native browser entry point and read the returned
+   API documentation. Reuse an observed Slack tab, or open the user-specified
+   workspace in Chrome. Verify the workspace in the UI. If controls or sign-in
+   are unavailable, report the gap or let the user finish sign-in, then resume.
+2. Read [collection](references/collection.md) for UI collection, thread expansion,
+   extraction and the deep branch. Skip bots and muted channels unless selected
+   with `--channel`. Cap thread expansions at five per channel. Read messages
+   without posting, reacting or changing notification settings.
+3. Check today's `docs/slack-digests/YYYY-MM-DD.md` before writing. Existing
+   digests are append-only; show new-message differences without overwriting.
+4. Read [persistence](references/persistence.md) before saving. Use the local
+   `Templates/digest.md` when available. Copy message links from Slack's UI;
+   report coverage gaps and counts of inspected items rather than implying a
+   complete workspace scan.
+5. Present extracted action items and ask before TASKS.md sync. Add tasks or
+   memories only with the user's authorization.
 
-Finish with date, mention/DM counts, watched/active channel counts, action item,
-decision and link counts, and saved path or append-only diff disposition.
+Finish with the date range, observed mention/DM and channel counts, extracted
+item counts, coverage gaps, and saved path or existing-digest differences.
 Collection alone does not prove the digest was saved.
