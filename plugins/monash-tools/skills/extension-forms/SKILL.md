@@ -15,7 +15,7 @@ caller services. Independent Figma presentation and fixtures remain with
    form/state rows, owned paths and current diff. Require unit implementation
    authority and a stop boundary. Enter through
    [frontend admission](../extension-frontend/SKILL.md#admit-the-unit); it owns
-   readiness and Stage Manager acknowledgement. Return missing admission there
+   readiness and dispatch acknowledgement. Return missing admission there
    before dispatch; backend gaps hold only dependent integration.
 2. Locate the actual SDK or standalone extension. Read root/nearest
    `AGENTS.md`, `CONTEXT.md`, API contracts, dependencies, hooks/providers and
