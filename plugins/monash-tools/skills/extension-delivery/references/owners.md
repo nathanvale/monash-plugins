@@ -17,7 +17,7 @@ routes work; each owner retains its procedure and executable contracts.
 | Storybook runtime | [storybook](../../storybook/SKILL.md) | Doctor diagnostics, owned parallel sessions, actual URL and affected checks |
 | Form behaviour | [extension-forms](../../extension-forms/SKILL.md) | Accepted validation, caller actions and public presentation composition |
 | Live data integration | [extension-data](../../extension-data/SKILL.md) | Admitted request contracts, query state and live integration proof |
-| Herdr coordination | `herdr` and the caller's Herdr routing owner | Revalidate existing actor identity, send only within authority, verify acknowledgement |
+| Herdr coordination | `herdr` and the caller's Herdr routing owner; on herdr-projects 1.x the machine's board is the scheduler | Revalidate existing actor identity, send only within authority, verify acknowledgement; on 1.x, check [board repo entries](#board-repo-entries) before dispatch |
 | Monash provider/model launch | `monash:monash-foundry` | Launcher capability only; retains its separately versioned source owner |
 | Browser proof | [Native browser work](browser.md) and Codex's current harness | Existing signed-in Monash Chrome for persistence; documented Playwright and DOM-backed observations |
 | Coding environment retrospective | Matt Pocock `retro` | Global `npx skills` installation; preserve upstream ownership |
@@ -26,6 +26,32 @@ routes work; each owner retains its procedure and executable contracts.
 If a dependency is missing, name the missing branch and resolve its supported
 installation through its owner. Continue independent work. A helper's name or
 an old recipe is not proof that its runtime is available.
+
+## Board repo entries
+
+On herdr-projects 1.x the board commits, pushes, opens a draft pull request and
+merges by each repo's settings, so publication is decided per repo before any
+dispatch there:
+
+- The repo's publication owner decides `merge.pr`, `merge.by`,
+  `merge.method` and `workspace.from` for the repo, and `research.only` for
+  the repo only when every task there is packet, vault or report-only work.
+- Record those repo-wide decisions as the repo's board entry on the machine
+  that holds the repo: `herdr-projects set <setting> <value> --repo <name>`.
+- Otherwise `research.only` is a task decision: before `add`, the
+  publication owner decides it for each packet, vault or report-only task,
+  and dispatch passes `--research` (or `--no-research`) for that task.
+- `herdr-projects show --repo <name>` proves the record: each decided value
+  comes from that repo's entry (a repo-wide `research.only` may instead come
+  from the repo's committed `.herdr-projects.json`), not the built-in default.
+- Without that record, delegate nothing there: the built-in `merge.pr true`
+  pushes to `origin`.
+- Dispatch never passes `--merge.*`, `--workspace.from`, `--research.only`
+  or `--research`/`--no-research` on `add` or `delegate` unless the publication
+  owner decided that value for that task. A task setting outranks the repo
+  entry in the board's
+  [lookup order](https://github.com/eliasstravik/herdr-projects/blob/5cf84391d856a943043fa3feacc7a75763ebc22a/docs/settings.md#L27-L28)
+  (herdr-projects 1.2.1).
 
 ## Executable source
 
