@@ -1,9 +1,9 @@
 ---
 name: confluence-doc-scraper
-description: "Extract a Confluence page through confluence-scraper-agent and save a provenance-bearing SMST source note and tracker result."
+description: "Extract a Confluence page through the native browser owner and save a provenance-bearing SMST source note and tracker result."
 argument-hint: "<url> [title] [YYYY-MM-DD]"
 model: sonnet
-allowed-tools: Agent, Read, Glob, Grep, Bash
+allowed-tools: Read, Glob, Grep, Bash
 disable-model-invocation: true
 ---
 
@@ -15,12 +15,20 @@ to today.
 
 ## Extract before writing
 
-Dispatch `confluence-scraper-agent` using the exact [extraction handoff](references/extraction.md).
-This skill never drives the browser directly. The extractor writes
-`/tmp/confluence-page-1.md` and returns `EXTRACTED`, `SKIPPED`, `FAILED` or
-`NEEDS_HUMAN`. If authentication needs a human, surface that need and stop.
+Give the extraction a [run folder](references/extraction.md#run-folder): reuse
+the one recorded for this URL on a resume; otherwise create one and record its
+literal path before extraction.
 
-Read the temp artifact only after successful extraction. Retain visible title,
+Browser work goes to the [native browser owner](../extension-delivery/references/browser.md);
+when this harness is that owner, follow it directly; otherwise return the
+bounded [extraction request](references/extraction.md#extraction-request) and
+stop. The browser owner writes only `<run_dir>/page.md` and returns
+`EXTRACTED`, `SKIPPED`, `FAILED` or `NEEDS_HUMAN`; the note and tracker writes
+stay with this skill. If authentication needs a human, surface that need and
+stop; keep the run folder for the resume.
+
+Read `<run_dir>/page.md` only after successful extraction; when the owner
+returned the Markdown inline instead, save it there first. Retain visible title,
 canonical URL, known space/page IDs, modified date and normalized Markdown.
 Missing source metadata stays unknown; omit absent optional fields from the
 persisted note.
@@ -34,7 +42,11 @@ persisted note.
    rename. Preserve source provenance and normalized imported content.
 3. Update `docs/research/confluence-scrape-tracker.json` after every run,
    including non-success outcomes, and reconcile its summary counters.
+4. After the note and tracker are saved, or an outcome other than
+   `NEEDS_HUMAN` is recorded, remove the run folder through its
+   [guarded cleanup](references/extraction.md#run-folder).
 
-Finish with extraction disposition, created note path if any, tracker result
-and unresolved access or metadata gaps. A temp artifact alone is not a saved
+Finish with extraction disposition, how `page.md` arrived (owner write or
+inline), created note path if any, tracker result, run folder state and
+unresolved access or metadata gaps. A temp artifact alone is not a saved
 source note.
