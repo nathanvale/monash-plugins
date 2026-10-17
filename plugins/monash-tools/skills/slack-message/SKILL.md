@@ -1,68 +1,51 @@
 ---
 name: slack-message
-description: "Prepare a Slack DM or channel message by resolving its recipient, confirming text, copying safely and opening the conversation for the user to send."
+description: "Prepare or send a Slack DM or channel message through Codex native Chrome browser and computer controls."
 argument-hint: "<person-or-channel> [message text]"
-allowed-tools:
-  - Read
-  - Glob
-  - Grep
-  - Bash
-  - mcp__slack__users_search
-  - mcp__slack__channels_list
 ---
 
-# Prepare a Slack message
+# Write a Slack message in Chrome
 
-Resolve a person/channel, prepare the approved message on the clipboard and
-open its conversation for Nathan to paste and send. Available Slack tools are
-read-only; this skill does not establish a sent message.
+Use Codex's native `@Chrome` browser controls for Slack's web UI. Use native
+computer controls on that same Chrome window when browser controls cannot
+reach a visible control. Slack connectors, MCP tools, API calls, native Slack
+and shell clipboard commands are outside this workflow.
 
-Use `/slack-message <person-or-channel> [message text]`. Supplied text is used
-as-is. Without text, ask what to say or draft from context when requested.
-With no recipient, read [the recipient menu](references/recipient-menu.md)
-before listing available people and channels. Reuse an already named recipient.
+## Establish the request
+
+Reuse the named recipient and supplied text. Preserve supplied text exactly;
+ask what to say when it is missing, or draft from context when requested.
+With no recipient, read [the recipient menu](references/recipient-menu.md).
+
+A prepare or draft request ends with an unsent draft. Send only when the user
+has explicitly authorized the recipient and exact message. Carry that approval
+forward; if either changes, confirm the change before sending.
 
 ## Resolve the recipient
 
-Read configuration from its current memory owner:
+Select Chrome through the available native browser entry point and read its
+returned API documentation before interacting. A browser-family `@Chrome`
+mention selects the browser; a tab mention identifies a particular tab. Reuse
+an observed Slack tab, or open the user-specified workspace in Chrome.
 
-- Workspace: `memory/reference_monash-dev-resources.md`, "Slack workspace".
-- People: `memory/people/*.md`, fields `slack_username`, `email`, `name`.
-- Channels: `memory/context/monash-slack-channels.md`, Channel/ID/Purpose table.
+Verify the workspace in the UI. Use Slack search or its conversation switcher
+to locate the person or channel, then check the conversation header and person
+profile or channel details. Resolve ambiguous identities before composing.
+Local memory may supply names or workspace hints; verify the destination in
+Slack rather than requiring a local directory or manually constructing IDs.
 
-For a person, match the local person file first (`memory/people/*{name}*`).
-If multiple people match, ask which one. Search
-`mcp__slack__users_search(query: "{slack_username}")` and retain `UserID` and
-`DMChannelID`. If no person file exists, search Slack by name/email.
+If Chrome controls or an authenticated Slack tab are unavailable, report the
+missing capability or let the user finish sign-in in Chrome, then resume.
 
-For a `#channel`, use its known memory ID or discover via
-`mcp__slack__channels_list(channel_types: "public_channel,private_channel")`.
-Resolve actual IDs; never hardcode them or workspace configuration. If Slack
-tools fail, ask the user to reconnect via `/mcp`.
+## Compose and verify
 
-## Confirm, copy and open
+Use controls and locators obtained from the live page, or current screenshots
+with documented native computer actions. Enter the message in the verified
+conversation's composer, preserving paragraphs. Inspect the draft before
+sending; typing Enter can submit Slack messages.
 
-Show resolved recipient and exact message and wait for confirmation before
-copying. Explicit draft requests permit drafting; they do not replace this
-clipboard confirmation boundary.
-
-Copy the confirmed text with a quoted heredoc so shell expansion cannot alter it:
-
-```bash
-cat <<'CLIPBOARD' | pbcopy
-message text here
-with multiple lines
-and special chars like ! and "quotes"
-CLIPBOARD
-```
-
-`echo -n` corrupts backslashes. Open the resolved workspace conversation with
-its web archive URL; `slack://` is unsupported:
-
-```bash
-open "https://{workspace}/archives/{CHANNEL_ID}"
-```
-
-DM channel IDs start with `D`; channels start with `C`. Finish by telling Nathan
-the message is on the clipboard and to Cmd+V and send. Report it as prepared,
-not sent.
+For a draft, leave the text unsent and report its workspace and conversation.
+For an authorized send, activate Send once and inspect the conversation for
+the posted message with the expected text and author. Report sent only after
+that evidence appears. If the outcome is unclear, inspect the same conversation
+before retrying so an uncertain result does not become a duplicate message.
