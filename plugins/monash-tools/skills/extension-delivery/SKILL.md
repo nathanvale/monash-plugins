@@ -19,7 +19,7 @@ For a new delivery, invoke `extension-packet` and retain its
 [preparation readiness](../extension-packet/SKILL.md#preparation-readiness).
 End there when preparation alone was requested. Before authorised implementation,
 complete [frontend admission](../extension-frontend/SKILL.md#admit-the-unit),
-including the existing Herdr project handoff.
+including its version-gated dispatch route.
 
 ## Route the work
 
