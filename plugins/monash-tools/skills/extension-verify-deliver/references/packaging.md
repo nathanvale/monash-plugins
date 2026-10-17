@@ -5,10 +5,11 @@
    gaps; final qualification requires all applicable packet criteria. Rebuild
    dependent docs/manifests through their owner; repeat affected proofs after
    any successor. Never repack MRDS to make a handback fit.
-2. Generate deterministic archives twice from the same inputs using the
+2. When packaging is in scope, generate deterministic archives twice from the same inputs using the
      existing packager. Compare hashes and record the exact main/companion pair.
-3. Extract into a clean directory and install, build and render independently.
-     Separately copy the actual presentation graph into a clean recipient-style
+3. For archive qualification, extract the candidate archive into a clean
+     directory and install, build and render independently. For final qualification
+     or clean-consumer checks, copy the actual presentation graph into a clean recipient-style
      consumer, omitting review wiring and workspace-only dependencies. Exercise
      its props, callbacks, provider and route binding. Keep these proofs distinct.
 4. Complete portable copy/dependency instructions, evidence links and manual

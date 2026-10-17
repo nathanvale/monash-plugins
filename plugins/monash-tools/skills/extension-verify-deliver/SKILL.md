@@ -43,11 +43,13 @@ and [proof boundaries](references/proof.md) when qualifying or packaging.
    Preserve source conflicts and measured residuals with their owners. A green
    build, HTTP response or axe check closes only its own scope.
 
-## Freeze and package
+## Freeze, qualify and package
 
-For packaging, read [archive and clean-consumer qualification](references/packaging.md)
-for freezing inputs, deterministic archives, extraction and copied presentation
-proof. Keep an authorised preview's open acceptance rows explicit.
+For final qualification, clean-consumer checks or packaging, read
+[archive and clean-consumer qualification](references/packaging.md). Final
+qualification requires the clean copied-consumer proof even when packaging is
+outside the request. Generate archives only when packaging is in scope. Keep
+an authorised preview's open acceptance rows explicit.
 
 ## Publish and read back
 
