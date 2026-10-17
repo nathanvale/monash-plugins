@@ -32,9 +32,10 @@ Route the repair by the commands installed `herdr-projects help` lists:
 
 - **1.x board** (lists `add`, `delegate` and `details` as commands; check this
   first): use the board of the machine that holds the MRDS source repo. Reuse
-  an open task for the same finding (`herdr-projects list --query <component>`);
-  otherwise add one with `herdr-projects add "<finding>" --repo <MRDS repo>
-  --desc "<shared finding, archive identity, repair scope, stop boundary>"`.
+  an open task for the same finding (`herdr-projects list --query <component>`,
+  confirmed with `herdr-projects details <id>`); otherwise add one with
+  `herdr-projects add "<finding>" --repo <MRDS repo> --desc "<shared finding,
+  archive identity, repair scope, stop boundary>"`.
   Delegate only under the owner map's
   [board repo entries](../extension-delivery/references/owners.md#board-repo-entries).
   The `added` or `started` answer plus `herdr-projects details <id>` is the
@@ -45,9 +46,9 @@ Route the repair by the commands installed `herdr-projects help` lists:
 - **Otherwise**, or when the chosen route is unavailable: return the prepared
   brief and the missing capability.
 
-Send only with explicit authority for destination and scope;
-otherwise return the prepared brief to foreground. Delegates propose and
-foreground retains external-write custody.
+Send (on 1.x: add to or reuse a board task) only with explicit authority for
+destination and scope; otherwise return the prepared brief to foreground.
+Delegates propose and foreground retains external-write custody.
 
 Retain actual acknowledgement, accepted owner, repair scope and dependency
 disposition. Submitted text alone is no acknowledgement. Follow existing work
