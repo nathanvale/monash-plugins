@@ -12,6 +12,8 @@
      or clean-consumer checks, copy the actual presentation graph into a clean recipient-style
      consumer, omitting review wiring and workspace-only dependencies. Exercise
      its props, callbacks, provider and route binding. Keep these proofs distinct.
+     Place both clean directories outside the code repository: a herdr-projects
+     board task's finish line commits whatever is left in its worktree.
 4. Complete portable copy/dependency instructions, evidence links and manual
      review records. Mark absent observations OPEN rather than filling templates
      with expected results. Required acceptance gaps leave qualification incomplete.
