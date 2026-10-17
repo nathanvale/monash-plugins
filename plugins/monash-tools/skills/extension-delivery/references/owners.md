@@ -34,16 +34,20 @@ merges by each repo's settings, so publication is decided per repo before any
 dispatch there:
 
 - The repo's publication owner decides `merge.pr`, `merge.by`,
-  `merge.method`, `workspace.from` and, for packet, vault or report-only work,
-  `research.only`.
-- Record that decision as the repo's board entry on the machine that holds the
-  repo: `herdr-projects set <setting> <value> --repo <name>`.
+  `merge.method` and `workspace.from` for the repo, and `research.only` for
+  the repo only when every task there is packet, vault or report-only work.
+- Record those repo-wide decisions as the repo's board entry on the machine
+  that holds the repo: `herdr-projects set <setting> <value> --repo <name>`.
+- Otherwise `research.only` is a task decision: before `add`, the
+  publication owner decides it for each packet, vault or report-only task,
+  and dispatch passes `--research` (or `--no-research`) for that task.
 - `herdr-projects show --repo <name>` proves the record: each decided value
-  comes from that repo's entry, not the built-in default.
+  comes from that repo's entry (a repo-wide `research.only` may instead come
+  from the repo's committed `.herdr-projects.json`), not the built-in default.
 - Without that record, delegate nothing there: the built-in `merge.pr true`
   pushes to `origin`.
-- Dispatch never passes `--merge.*`, `--workspace.from` or
-  `--research`/`--no-research` on `add` or `delegate` unless the publication
+- Dispatch never passes `--merge.*`, `--workspace.from`, `--research.only`
+  or `--research`/`--no-research` on `add` or `delegate` unless the publication
   owner decided that value for that task. A task setting outranks the repo
   entry in the board's
   [lookup order](https://github.com/eliasstravik/herdr-projects/blob/5cf84391d856a943043fa3feacc7a75763ebc22a/docs/settings.md#L27-L28)
