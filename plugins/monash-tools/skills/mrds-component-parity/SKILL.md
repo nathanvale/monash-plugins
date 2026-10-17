@@ -61,5 +61,7 @@ contract and affected consumer states. Keep harness fixes separate; adapters
 cannot conceal dropped runtime props. Preserve the campaign review/reopen rule.
 After runtime repair, require packed API/types and clean-consumer proof, then
 repeat affected extension evidence against exact release bytes. Preserve
-`styling-contract.json` holds. Coordinator owns review, commit and acceptance;
-this comparison closes no lifecycle or release by itself.
+`styling-contract.json` holds. Coordinator owns review, commit and acceptance
+(on a herdr-projects 1.x board, its finish line owns review and commit and its
+human approver owns acceptance); this comparison closes no lifecycle or release
+by itself.
