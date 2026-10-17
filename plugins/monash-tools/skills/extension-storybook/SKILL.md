@@ -61,7 +61,10 @@ wrong labels/order, stale pages or render errors.
 Return candidate/dependency identities, changed source/generator owners,
 Storybook URL/session owner, story/Docs links, coverage, checks and unresolved
 rows with owners. Keep sessions for continued review; ask `storybook` to close
-only task-owned sessions when done. Send measured parity to
+only task-owned sessions when done. Inside a herdr-projects board task, close
+them before the turn ends unless a review is explicitly in progress: a running
+session keeps the task's space and worktree from being cleaned up. Send measured
+parity to
 [design parity](../extension-design-parity/SKILL.md) and clean-consumer/archive/
 hosted/acceptance proof to [verification](../extension-verify-deliver/SKILL.md).
 Distinguish rendered, tested and qualified; publication stays with foreground.
