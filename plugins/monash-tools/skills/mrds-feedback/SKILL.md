@@ -38,8 +38,8 @@ Route the repair by the commands installed `herdr-projects help` lists:
   archive identity, repair scope, stop boundary>"`.
   Delegate only under the owner map's
   [board repo entries](../extension-delivery/references/owners.md#board-repo-entries).
-  The `added` or `started` answer plus `herdr-projects details <id>` is the
-  acknowledgement.
+  The answer (`added` from `add`, `started` from `delegate`) plus
+  `herdr-projects details <id>` is the acknowledgement.
 - **0.2.x projects** (`new`, `thread`): resolve installed `herdr` and its
   control route. Revalidate the existing DSFU manager's project, pane/session
   and process; use its current queue and repair ownership.
