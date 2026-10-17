@@ -14,24 +14,21 @@ fix. Require a `persona`; optional `ticket-key` names evidence and defaults to
 
 ## Observe as the student
 
-1. Resolve credentials before browser work:
-   Resolve a `Persona` from `scripts/personas.ts` and await imported
-   `getCreds(resolvedPersona)` from `scripts/op-client.ts` in a trusted in-memory
-   helper/browser handoff. Keep values out of transcripts.
-   Halt if resolution fails.
+1. Resolve the student with `getPersona(key)` from `scripts/personas.ts`.
+   Reject unknown keys, DOCUMENT bundles and non-student roles. Nathan completes
+   sign-in and MFA; credential retrieval is not a prerequisite.
 2. Read [the student-card recipe](workflows/sl02-student-card.md). Open
-   `mcp__chrome-devtools__new_page` with
-   `isolatedContext: "<persona>-session"`. Matest Sign Out retains Okta
+   `mcp__chrome-devtools__new_page` with a fresh per-run
+   `isolatedContext: "<persona>-<run-id>"`. Matest Sign Out retains Okta
    identity, so an isolated context is required for switching personas.
-3. Follow the current
-   browser owner from installed `monash-tools:extension-delivery`
-   (`references/browser.md`, resolved through the active skill catalog)
-   for sign-in in the isolated context, with its human authentication handoff.
-   The recipe retains observed email, password, MFA and TOTP screen details. Use
+3. Follow the recipe's harness-owned human sign-in handoff in that same isolated
+   page. Resume after Nathan confirms sign-in, take a fresh snapshot and verify
+   the signed-in student identity against the resolved persona before collecting
+   visibility evidence. Use
    [known issues](../shared-knowledge/references/known-issues.md) for first-login
    onboarding and card discovery through VIEW ALL CARDS.
 4. Confirm the statement row and Total results count. Capture
-   `evidence/<ticket-key>/NN-student-verify.png`.
+   `evidence/<ticket-key>/NN-student-card-visible.png`.
 
 Return visible or not visible, the Total results count and screenshot path.
 A login or card-navigation success alone leaves statement visibility unproved.
