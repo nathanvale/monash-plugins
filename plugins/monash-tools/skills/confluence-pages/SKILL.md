@@ -47,6 +47,6 @@ persisted note.
    [guarded cleanup](references/extraction.md#run-folder).
 
 Finish with extraction disposition, how `page.md` arrived (owner write or
-inline), created note path if any, tracker result, run folder state and
-unresolved access or metadata gaps. A temp artifact alone is not a saved
-source note.
+inline), created note path if any, tracker result, run folder and run record
+state and unresolved access or metadata gaps. A temp artifact alone is not a
+saved source note.

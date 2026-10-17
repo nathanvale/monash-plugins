@@ -6,12 +6,17 @@ Each extraction uses one private run folder. Its literal path is recorded so a
 resume, the browser owner's phase and cleanup all name the same folder; shell
 variables do not survive between tool calls.
 
-- Record runs in `~/.local/state/monash-tools/confluence-pages/runs.json`, one
-  entry per page URL with `run_dir` and `temp_root`. It sits outside every
-  repository, so the committed tracker never carries a temp path. Create the
-  folder when absent.
-- On a resume, reuse the literal `run_dir` recorded for this URL.
-- Otherwise print the temp root and create the folder:
+- Record runs in `~/.local/state/monash-tools/confluence-pages/runs.json`, a
+  JSON object keyed by page URL whose values hold `run_dir` and `temp_root`.
+  It sits outside every repository, so the committed tracker never carries a
+  temp path. Create its directory when absent, and write the file atomically
+  through `.tmp` and rename.
+- When this harness is the browser owner, its sandbox must write that file
+  too. If it cannot, report the literal `run_dir` and `temp_root` in the
+  finish instead.
+- On a resume, reuse the literal `run_dir` recorded for this URL when it is
+  still a directory; otherwise create a new folder and replace the entry.
+- To create a folder, print the temp root and run:
 
   ```sh
   t="${TMPDIR:-/tmp}"; t="${t%/}"; echo "$t"; mktemp -d "$t/confluence-page.XXXXXX"
@@ -29,8 +34,10 @@ variables do not survive between tool calls.
   ```
 
   Only when it prints `safe`, run `rm -r -- '<recorded run_dir>'` with the
-  literal path, then delete the URL's entry. On any other output, keep the
-  folder and report the mismatch.
+  literal path, then delete the URL's entry. When the folder is already gone
+  (`test -e '<recorded run_dir>'` fails), delete the URL's entry without
+  removing anything; on any other output, keep the folder and report the
+  mismatch.
 
 ## Extraction request
 
