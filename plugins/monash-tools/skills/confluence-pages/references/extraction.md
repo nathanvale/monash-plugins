@@ -20,11 +20,19 @@ variables do not survive between tool calls.
 - To create a folder, print the temp root and run:
 
   ```sh
-  t="${TMPDIR:-/tmp}"; t="${t%/}"; echo "$t"; mktemp -d "$t/confluence-page.XXXXXX"
+  t="${TMPDIR:-/tmp}"; t="${t%/}"
+  out=$(printf '%s\n' "$t"; mktemp -d "$t/confluence-page.XXXXXX")
+  if [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 2 ]; then
+    printf '%s\n' "$out"
+  else
+    printf 'refuse: expected two lines, got:\n%s\n' "$out"
+  fi
   ```
 
   Record the two printed lines literally as `temp_root` and `run_dir` before
-  extraction. `${t%/}` strips the trailing `/` that macOS gives `TMPDIR`.
+  extraction. On `refuse:`, a path holds a newline: stop, report the literal
+  output and record nothing. `${t%/}` strips the trailing `/` that macOS gives
+  `TMPDIR`.
 - On `NEEDS_HUMAN`, keep the folder and its entry for the resume.
 - Clean up through the [fixed guard](#fixed-guard): `check`, then `remove`
   only after `check` printed `safe`. After `removed` or `gone`, delete the
