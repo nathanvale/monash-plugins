@@ -91,21 +91,22 @@ handle commands:
    runs with the new handle; otherwise restart at step 2. After
    `stale-source-revision` or `candidate-changed`, re-list and restart at
    step 1.
-7. **Test.** Run `bun run check` and `bun run build:finicky` from `PKG`. Then
-   run `bun --silent run link -- diagnose HANDLE --json` for every held
+7. **Test.** Run `bun run check` and `bun run build:finicky` from `PKG`.
+   Before judging a removal, ask Nathan: "Which profile should this link
+   open in once RULE_ID is removed?"
+   Run `bun --silent run link -- diagnose HANDLE --json` for every held
    handle: after an update, both the original link and the new-scope example.
-   Each diagnosis passes when its `source.destinationRole` equals that
-   handle's own `expected`, and, after an add or update, a `work-profile`
-   handle's `source.matchedRuleId` is the edited rule ID. A removal's original
-   link passes on `personal-profile`. When a removal holds no handle, or its
-   handle expects `work-profile`, ask Nathan: "Which profile should this link
-   open in once RULE_ID is removed?" This proves source routing only;
+   After an add or update, each diagnosis passes when its `source.destinationRole`
+   equals that handle's own `expected`, and a `work-profile` handle's
+   `source.matchedRuleId` is the edited rule ID. For a removal, compare
+   `source.destinationRole` with Nathan's explicitly approved post-removal role.
+   This proves source routing only;
    installed bytes, Finicky reload, and visible Chrome routing belong to
    **[Install](installation.md)**. A diagnosis then usually reports
    `install-differs-from-source`: the recheck still passes on its `source`
    fields, and its `nextAction` points to **[Install](installation.md)**, which keeps its own
-   approval. Done: every check green and every held handle passing, or
-   the failing output or unanswered question reported.
+   approval. Done: every check green and every held handle passing. Otherwise
+   report the failing output or unanswered question; this step stays incomplete.
 8. **Draft PR.** Stage named paths only, commit, push the task branch, and open
    a draft PR with `ghh`. Done: the draft PR link reported to Nathan for
    private diff review. A draft is not merged or installed. Then go to

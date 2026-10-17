@@ -370,8 +370,8 @@ describe("finicky-rules skill", () => {
   });
 
   // Wrong behaviour caught: after an add, update, or removal the skill finishes without rechecking
-  // every held link against its own expected role, or its pass condition names diagnose fields the
-  // real CLI does not return, so the recheck can never pass or fail honestly.
+  // every held link against the applicable expected role, or names diagnose fields the CLI does
+  // not return, so the recheck cannot pass or fail honestly.
   test("the Test step rechecks every held handle against fields diagnose really returns", async () => {
     const skill = await skillInstructions();
     const step = (skill.split("7. **Test.**")[1]?.split("8. **Draft PR.**")[0] ?? "").replace(
@@ -384,7 +384,7 @@ describe("finicky-rules skill", () => {
     // Independent oracle: the update and removal branches the recheck must cover.
     for (const phrase of [
       "both the original link and the new-scope example",
-      "passes on `personal-profile`",
+      "Nathan's explicitly approved post-removal role",
       "Which profile should this link open in once RULE_ID is removed?",
       "This proves source routing only",
     ]) {
