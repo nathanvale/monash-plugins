@@ -15,14 +15,32 @@ Resume an existing admitted unit without repeating admission.
 2. Resolve the accepted packet revision, base authority, immutable MRDS archive
    identity and host peer contract. Prove installed bytes against the admitted
    archive; matching version labels alone do not establish dependency custody.
-3. Resolve the caller's managed-project owner through installed `herdr` and
-   its control route. Create or reuse the extension's Herdr project through
-   that owner's current procedure. Pass the exact packet revision, roadmap,
-   code owner and first ready unit to its Stage Manager; verify actual
-   acknowledgement before dispatch. Preserve existing workers and queue.
-   Keep browser work with Codex. If the creation/adoption route is unavailable,
-   return the ready packet and missing capability. A packet without an adopted
-   task store needs no invented Task identity.
+3. Route dispatch by the commands installed `herdr-projects help` lists:
+   - **1.x board** (lists `add`, `delegate` and `details` as commands; check
+     this first): add one task per admitted unit with `herdr-projects add
+     "<unit>" --repo <code repo> --desc "<packet revision, unit, owned paths,
+     stop boundary>"`. Add `--delegate` only with dispatch authority and a
+     recorded repo-entry decision for that repo in the
+     [owner map](../../extension-delivery/references/owners.md) (`merge.pr`,
+     `merge.by`); without one, add without `--delegate` and return the
+     publication decision. Run a browser unit with `--worker.agent codex` on
+     the machine whose Chrome holds the signed-in session
+     ([native browser work](../../extension-delivery/references/browser.md));
+     otherwise return the bounded browser request. The
+     answer (`added` from `add`, `started` from `delegate`) plus
+     `herdr-projects details <id>` is the acknowledgement. The board owns the
+     worktree, review and merge; keep no second queue or claim. Inside a board
+     task, add tasks only when its description or a human explicitly says to.
+   - **0.2.x projects** (`new`, `thread`): resolve the caller's managed-project
+     owner through installed `herdr` and its control route. Create or reuse the
+     extension's Herdr project through that owner's current procedure. Pass the
+     exact packet revision, roadmap, code owner and first ready unit to its
+     Stage Manager; verify actual acknowledgement before dispatch. Preserve
+     existing workers and queue. Keep browser work with Codex.
+   - **Otherwise**, or when the chosen route is unavailable: return the ready
+     packet and the missing capability.
+
+   A packet without an adopted task store needs no invented Task identity.
 4. For each admitted unit record outcome, owned paths, verified base, source
    rows, open decisions and stop boundary. Give authorised parallel workers
    compatible scopes and one owner for shared modules and integration.
