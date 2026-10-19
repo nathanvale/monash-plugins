@@ -23,10 +23,10 @@ external write, present the exact target and change and obtain explicit
 approval before `--execute`. Preview proves no write occurred. After an
 interrupted write, inspect that same PR before retrying.
 
-Supply credentials through the existing process-scoped wrapper. Accepted token
-names are `BITBUCKET_API_TOKEN`, `BITBUCKET_TOKEN`, `BB_TOKEN`; pair with
-`BITBUCKET_EMAIL`, `BITBUCKET_USER`, `BB_USERNAME`. Discover Bearer/JWT modes
-through help. Keep values out of output.
+For 1Password-backed credentials or missing credential environment, read
+[credential injection](references/credentials.md) before execution. Bind the
+owner's scoped mapping and use `with-one-password-token`. Discover other
+credential modes through CLI help. Keep values out of output.
 
 Stop on auth, permission, ambiguous target or unknown write state and use the
 CLI repair hint. After an API compatibility error or for API health, run
