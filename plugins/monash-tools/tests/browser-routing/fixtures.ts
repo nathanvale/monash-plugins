@@ -17,11 +17,23 @@ export const positiveRoutingFixtures = [
   { expectedRuleId: "SHARED-PATH-01", url: "https://monashuni.okta.com" },
   { expectedRuleId: "SHARED-PATH-02", url: "https://monash.zoom.us/meeting#/upcoming" },
   { expectedRuleId: "SHARED-PATH-03", url: "https://servicedeskonline-myit.onbmc.com/" },
-  { expectedRuleId: "SHARED-PATH-04", url: "https://monash-esol.atlassian.net/jira" },
-  { expectedRuleId: "SHARED-PATH-05", url: "https://monash-esol.atlassian.net/wiki" },
   { expectedRuleId: "SHARED-PATH-06", url: "https://monash.csod.com/samldefault.aspx" },
   { expectedRuleId: "SHARED-PATH-07", url: "https://eservices.monash.edu.au/irj/portal/" },
   { expectedRuleId: "SHARED-PATH-08", url: "https://monash-esol.atlassian.net/browse/SMSTX-354" },
+  { expectedRuleId: "SHARED-PATH-09", url: "https://bitbucket.org/esol-monash" },
+  { expectedRuleId: "SHARED-PATH-10", url: "https://app.box.com/" },
+  {
+    expectedRuleId: "SHARED-PATH-11",
+    url: "https://smst-design-system-storybook-37vyk2eneq-ts.a.run.app/",
+  },
+  { expectedRuleId: "SHARED-PATH-12", url: "https://app.slack.com/client/T09V2RF5Z" },
+] as const;
+
+// Former tenant path routes remain work after consolidation into its host route.
+export const consolidatedTenantFixtures = [
+  { expectedRuleId: "SHARED-PATH-08", url: "https://monash-esol.atlassian.net/" },
+  { expectedRuleId: "SHARED-PATH-08", url: "https://monash-esol.atlassian.net/jira" },
+  { expectedRuleId: "SHARED-PATH-08", url: "https://monash-esol.atlassian.net/wiki" },
 ] as const;
 
 export const negativeSharedFixtures = [
@@ -45,18 +57,6 @@ export const negativeSharedFixtures = [
   },
   {
     expectedRuleId: "FALLBACK-01",
-    fixtureId: "NEG-SHARED-04",
-    positiveRuleId: "SHARED-PATH-04",
-    url: "https://monash-esol.atlassian.net/jira-personal-neighbour",
-  },
-  {
-    expectedRuleId: "FALLBACK-01",
-    fixtureId: "NEG-SHARED-05",
-    positiveRuleId: "SHARED-PATH-05",
-    url: "https://monash-esol.atlassian.net/wiki-personal-neighbour",
-  },
-  {
-    expectedRuleId: "FALLBACK-01",
     fixtureId: "NEG-SHARED-06",
     positiveRuleId: "SHARED-PATH-06",
     url: "https://monash.csod.com/samldefault.aspx-personal-neighbour",
@@ -71,7 +71,31 @@ export const negativeSharedFixtures = [
     expectedRuleId: "FALLBACK-01",
     fixtureId: "NEG-SHARED-08",
     positiveRuleId: "SHARED-PATH-08",
-    url: "https://monash-esol.atlassian.net/browse-personal-neighbour",
+    url: "https://another-tenant.atlassian.net/browse/SMSTX-354",
+  },
+  {
+    expectedRuleId: "FALLBACK-01",
+    fixtureId: "NEG-SHARED-09",
+    positiveRuleId: "SHARED-PATH-09",
+    url: "https://bitbucket.org/esol-monash-personal/repo",
+  },
+  {
+    expectedRuleId: "FALLBACK-01",
+    fixtureId: "NEG-SHARED-10",
+    positiveRuleId: "SHARED-PATH-10",
+    url: "https://app.box.com.example.invalid/",
+  },
+  {
+    expectedRuleId: "FALLBACK-01",
+    fixtureId: "NEG-SHARED-11",
+    positiveRuleId: "SHARED-PATH-11",
+    url: "https://other-storybook.a.run.app/",
+  },
+  {
+    expectedRuleId: "FALLBACK-01",
+    fixtureId: "NEG-SHARED-12",
+    positiveRuleId: "SHARED-PATH-12",
+    url: "https://app.slack.com/client/TOTHERWORKSPACE/",
   },
 ] as const;
 

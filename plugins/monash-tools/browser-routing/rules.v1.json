@@ -32,22 +32,6 @@
     },
     {
       "destinationRole": "work-profile",
-      "host": "monash-esol.atlassian.net",
-      "id": "SHARED-PATH-04",
-      "kind": "url-prefix",
-      "negativeFixtureId": "NEG-SHARED-04",
-      "pathPrefix": "/jira"
-    },
-    {
-      "destinationRole": "work-profile",
-      "host": "monash-esol.atlassian.net",
-      "id": "SHARED-PATH-05",
-      "kind": "url-prefix",
-      "negativeFixtureId": "NEG-SHARED-05",
-      "pathPrefix": "/wiki"
-    },
-    {
-      "destinationRole": "work-profile",
       "host": "monash.csod.com",
       "id": "SHARED-PATH-06",
       "kind": "url-prefix",
@@ -66,9 +50,38 @@
       "destinationRole": "work-profile",
       "host": "monash-esol.atlassian.net",
       "id": "SHARED-PATH-08",
+      "kind": "exact-host",
+      "negativeFixtureId": "NEG-SHARED-08"
+    },
+    {
+      "destinationRole": "work-profile",
+      "host": "bitbucket.org",
+      "id": "SHARED-PATH-09",
       "kind": "url-prefix",
-      "negativeFixtureId": "NEG-SHARED-08",
-      "pathPrefix": "/browse"
+      "negativeFixtureId": "NEG-SHARED-09",
+      "pathPrefix": "/esol-monash"
+    },
+    {
+      "destinationRole": "work-profile",
+      "host": "app.box.com",
+      "id": "SHARED-PATH-10",
+      "kind": "exact-host",
+      "negativeFixtureId": "NEG-SHARED-10"
+    },
+    {
+      "destinationRole": "work-profile",
+      "host": "smst-design-system-storybook-37vyk2eneq-ts.a.run.app",
+      "id": "SHARED-PATH-11",
+      "kind": "exact-host",
+      "negativeFixtureId": "NEG-SHARED-11"
+    },
+    {
+      "destinationRole": "work-profile",
+      "host": "app.slack.com",
+      "id": "SHARED-PATH-12",
+      "kind": "url-prefix",
+      "negativeFixtureId": "NEG-SHARED-12",
+      "pathPrefix": "/client/T09V2RF5Z"
     },
     {
       "destinationRole": "personal-profile",

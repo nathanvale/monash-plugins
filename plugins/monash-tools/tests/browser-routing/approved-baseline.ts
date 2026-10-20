@@ -9,11 +9,9 @@ export const approvedBaseline = [
   { id: "SHARED-PATH-01", kind: "exact-host", destinationRole: "work-profile" },
   { id: "SHARED-PATH-02", kind: "url-prefix", destinationRole: "work-profile" },
   { id: "SHARED-PATH-03", kind: "exact-host", destinationRole: "work-profile" },
-  { id: "SHARED-PATH-04", kind: "url-prefix", destinationRole: "work-profile" },
-  { id: "SHARED-PATH-05", kind: "url-prefix", destinationRole: "work-profile" },
   { id: "SHARED-PATH-06", kind: "url-prefix", destinationRole: "work-profile" },
   { id: "SHARED-PATH-07", kind: "url-prefix", destinationRole: "work-profile" },
-  { id: "SHARED-PATH-08", kind: "url-prefix", destinationRole: "work-profile" },
+  { id: "SHARED-PATH-08", kind: "exact-host", destinationRole: "work-profile" },
   { id: "FALLBACK-01", kind: "fallback", destinationRole: "personal-profile" },
 ] as const;
 
