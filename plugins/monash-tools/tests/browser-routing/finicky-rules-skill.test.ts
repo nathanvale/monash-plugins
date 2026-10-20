@@ -29,6 +29,7 @@ async function skillFiles(): Promise<string[]> {
 async function skillInstructions(): Promise<string> {
   const entry = await readFile(join(skillRoot, "SKILL.md"), "utf8");
   const procedures = [
+    "references/batch-links.md",
     "references/check-link.md",
     "references/change-route.md",
     "references/installation.md",
@@ -146,9 +147,9 @@ describe("finicky-rules skill", () => {
     const { literals, collidingPaths } = await privateLiterals();
     const files = [...(await skillFiles()), ...manifests];
     expect(literals.length >= 20).toBe(true);
-    // Independent oracle: one known generic rule path prefix collides with a package path.
-    // A new collision drops a path from the scan, so it must be a reviewed edit here.
-    expect(collidingPaths).toBe(1);
+    // The consolidated tenant route no longer has a generic path prefix.
+    // A new collision drops a path from the scan and needs review here.
+    expect(collidingPaths).toBe(0);
     expect(files.length >= 4).toBe(true);
     for (const file of files) {
       const text = await readFile(file, "utf8");

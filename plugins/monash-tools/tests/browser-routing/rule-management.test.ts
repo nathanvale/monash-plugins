@@ -97,10 +97,10 @@ describe("private rule document", () => {
     expect(schema).toEqual(z.toJSONSchema(ruleDocumentSchema));
   });
 
-  test("independent fixtures detect a plausible path regression", () => {
+  test("independent fixtures detect a plausible host regression", () => {
     const changed = JSON.parse(source);
     const issueRule = changed.rules.find((rule: { id: string }) => rule.id === "SHARED-PATH-08");
-    issueRule.pathPrefix = "/browse-disabled";
+    issueRule.host = "disabled.example.invalid";
     const parsed = parseRuleDocument(changed);
     expect(() => validateFixtureInventory(parsed.rules, inventory)).toThrow(
       "positive-fixture-regression",

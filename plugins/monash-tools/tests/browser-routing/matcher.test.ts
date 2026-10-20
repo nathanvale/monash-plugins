@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { decideRoute } from "../../browser-routing/index.ts";
 import { asRuleId, createRouteDecider, type RouteRule } from "../../browser-routing/matcher.ts";
 import {
+  consolidatedTenantFixtures,
   fallbackRuleFixture,
   negativeSharedFixtures,
   positiveRoutingFixtures,
@@ -10,7 +11,7 @@ import {
 } from "./fixtures.ts";
 
 describe("approved private routing fixtures", () => {
-  for (const fixture of positiveRoutingFixtures) {
+  for (const fixture of [...positiveRoutingFixtures, ...consolidatedTenantFixtures]) {
     test(`${fixture.expectedRuleId} selects the work role`, () => {
       expect(decideRoute({ url: fixture.url })).toEqual({
         destinationRole: "work-profile",
