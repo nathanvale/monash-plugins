@@ -8,7 +8,7 @@ description: "Inspect and change Bitbucket Cloud repositories, pull requests and
 Set `SKILL_DIR` to this skill directory and discover the packaged contract:
 
 ```bash
-bun --no-install "$SKILL_DIR/dist/cli.js" --help
+bun --no-install --no-env-file "$SKILL_DIR/dist/cli.js" --help
 ```
 
 Use `help <command>` or `commands --json` for discovery. Use `operations` for

@@ -2,7 +2,7 @@ import { afterEach, expect } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { accessSync, chmodSync, constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 // Process-level proof of the configured 1Password route. Every run spawns the
 // packaged entry (dist/cli.js) inside an isolated HOME with a fake service-account
@@ -112,10 +112,15 @@ export function createFixture(options: { wrapper: boolean }): Fixture {
 	return { home, path: `${bin}:/usr/bin:/bin`, cwd };
 }
 
-export function runBb(fixture: Fixture, argv: string[], extraEnvironment: Record<string, string> = {}): RunResult {
-	const result = spawnSync(process.execPath, ["--no-install", PACKAGED_CLI, ...argv], {
+// Public entries: the SKILL.md command, or the PATH `bb` bin through its shebang.
+export type PublicEntry = "skill-command" | "shebang";
+export const PUBLIC_ENTRIES: PublicEntry[] = ["skill-command", "shebang"];
+
+export function runBb(fixture: Fixture, argv: string[], extraEnvironment: Record<string, string> = {}, entry: PublicEntry = "skill-command"): RunResult {
+	const [command, ...prefix] = entry === "shebang" ? [PACKAGED_CLI] : [process.execPath, "--no-install", "--no-env-file", PACKAGED_CLI];
+	const result = spawnSync(command, [...prefix, ...argv], {
 		cwd: fixture.cwd,
-		env: { HOME: fixture.home, PATH: fixture.path, ...extraEnvironment },
+		env: { HOME: fixture.home, PATH: `${fixture.path}:${dirname(process.execPath)}`, ...extraEnvironment },
 		encoding: "utf8",
 		timeout: 30_000,
 	});

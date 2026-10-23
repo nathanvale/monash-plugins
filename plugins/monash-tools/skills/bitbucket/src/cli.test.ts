@@ -120,7 +120,9 @@ describe("bb command surface", () => {
 		const packageJson = JSON.parse(readFileSync(join(import.meta.dir, "..", "package.json"), "utf8"));
 		expect(packageJson.bin).toEqual({ bb: "./dist/cli.js" });
 		expect(packageJson.setup?.pathBin).toEqual({ bb: "./dist/cli.js" });
-		expect(packageJson.scripts?.bb).toBe("bun --no-install dist/cli.js");
+		expect(packageJson.scripts?.bb).toBe("bun --no-install --no-env-file dist/cli.js");
+		const skill = readFileSync(join(import.meta.dir, "..", "SKILL.md"), "utf8");
+		expect(skill).toContain('bun --no-install --no-env-file "$SKILL_DIR/dist/cli.js" --help');
 	});
 
 	test("renders command help in prose", async () => {
