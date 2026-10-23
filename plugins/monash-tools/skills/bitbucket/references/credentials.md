@@ -51,3 +51,12 @@ Caller credential variables take precedence over a saved mapping, and
 `auth_ambiguous` still rejects several modes. Workers never read, source or copy
 the wrapper's `.env`, or export its token. Auth or permission failure stays
 blocked; after an uncertain write, inspect the same target before retrying.
+
+## Test the credential route
+
+From `plugins/monash-tools/skills/bitbucket`, run `bun run test` for the
+self-contained suite. Run `bun run test:integration` for composition with the
+genuine executable at `~/code/dotfiles/bin/with-one-password-token`; this target
+fails its dependency preflight when the wrapper is missing. Integration uses
+isolated homes, fixture credentials and a fake `op`, without live secrets or
+Bitbucket requests.

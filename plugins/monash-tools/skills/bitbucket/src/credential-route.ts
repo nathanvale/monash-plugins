@@ -1,4 +1,4 @@
-import { accessSync, constants, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { accessSync, constants, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 
 /** Envelope value naming the configured 1Password route as the credential source. */
@@ -137,19 +137,35 @@ export function loadCredentialConfig(path: string | undefined): CredentialMappin
  * @returns Whether an existing mapping for the workspace is replaced
  */
 export function saveCredentialMapping(path: string, mapping: CredentialMapping, execute: boolean): { replaces: boolean } {
-	const existing = loadCredentialConfig(path) ?? [];
-	const replaces = existing.some((item) => item.workspace === mapping.workspace);
-	if (!execute) return { replaces };
-	const config: CredentialConfig = {
-		contract_id: CONFIG_CONTRACT_ID,
-		schema_version: CONFIG_SCHEMA_VERSION,
-		mappings: [...existing.filter((item) => item.workspace !== mapping.workspace), mapping],
-	};
+	if (!execute) return { replaces: (loadCredentialConfig(path) ?? []).some((item) => item.workspace === mapping.workspace) };
 	mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-	const temporary = `${path}.${process.pid}.tmp`;
-	writeFileSync(temporary, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600, flag: "wx" });
-	renameSync(temporary, path);
-	return { replaces };
+	const lock = `${path}.lock`;
+	try {
+		mkdirSync(lock, { mode: 0o700 });
+	} catch (error) {
+		if (!(error instanceof Error) || !("code" in error) || error.code !== "EEXIST") throw error;
+		throw new CredentialRouteError(
+			"credential_config_busy",
+			"Another configure transaction holds the credential mapping lock.",
+			`Inspect ${lock} and active bb configure processes. Retry after the writer finishes; remove an abandoned lock only after confirming no writer is active.`,
+		);
+	}
+	try {
+		// Keep the read, merge, and rename under the same cross-process lock.
+		const existing = loadCredentialConfig(path) ?? [];
+		const replaces = existing.some((item) => item.workspace === mapping.workspace);
+		const config: CredentialConfig = {
+			contract_id: CONFIG_CONTRACT_ID,
+			schema_version: CONFIG_SCHEMA_VERSION,
+			mappings: [...existing.filter((item) => item.workspace !== mapping.workspace), mapping],
+		};
+		const temporary = join(lock, "mapping.json");
+		writeFileSync(temporary, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600, flag: "wx" });
+		renameSync(temporary, path);
+		return { replaces };
+	} finally {
+		rmSync(lock, { recursive: true });
+	}
 }
 
 /** Select the mapping that serves a workspace; a workspace-free call needs exactly one mapping. */

@@ -246,7 +246,8 @@ function assertRoutedChildCustody(environment: Record<string, string | undefined
 }
 
 function workspaceFromApiPath(path: string): string | undefined {
-	return normalizeApiPath(path).match(/^\/(?:repositories|workspaces)\/([^/?]+)/)?.[1];
+	const workspace = normalizeApiPath(path).match(/^\/(?:repositories|workspaces)\/([^/?]+)/)?.[1];
+	return workspace === undefined ? undefined : decodeURIComponentSafe(workspace);
 }
 
 async function runConfiguredRoute(argv: string[], input: ParsedInput, dependencies: CliDependencies): Promise<number> {
