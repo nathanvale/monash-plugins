@@ -1,0 +1,41 @@
+name: Plugin checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test release and install verification
+        run: python3 -m unittest discover -s tests -v
+      - name: Check release metadata
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 scripts/plugin_checks.py release --base "$BASE"
+  monash-tools:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: plugins/monash-tools
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun run test
+      - name: Verify committed Bitbucket bundle
+        run: |
+          bun run build:bitbucket
+          git diff --exit-code -- skills/bitbucket/dist
