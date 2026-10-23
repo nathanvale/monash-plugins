@@ -23,9 +23,9 @@ external write, present the exact target and change and obtain explicit
 approval before `--execute`. Preview proves no write occurred. After an
 interrupted write, inspect that same PR before retrying.
 
-For 1Password-backed credentials or missing credential environment, read
-[credential injection](references/credentials.md) before execution. Bind the
-owner's scoped mapping and use `with-one-password-token`. Discover other
+For 1Password setup, `auth_missing` or any `credential_*` error, read
+[credential injection](references/credentials.md). A saved `bb configure`
+mapping lets plain `bb` calls run without caller credentials. Discover other
 credential modes through CLI help. Keep values out of output.
 
 Stop on auth, permission, ambiguous target or unknown write state and use the

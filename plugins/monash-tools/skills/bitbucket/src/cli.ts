@@ -6,6 +6,17 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { COMMANDS, type CommandDefinition, findCommand, renderHelp } from "./command-contract";
+import {
+	buildMapping,
+	CREDENTIAL_SOURCE,
+	CREDENTIAL_SOURCE_VARIABLE,
+	CredentialRouteError,
+	credentialConfigPath,
+	loadCredentialConfig,
+	runWithMappedCredentials,
+	saveCredentialMapping,
+	selectMapping,
+} from "./credential-route";
 import { type BitbucketRepository, resolveRepository } from "./git-remote";
 import { analyzeOpenApiDrift, BITBUCKET_OPENAPI_URL, type OpenApiBaseline, type OpenApiDriftAnalysis } from "./openapi-drift";
 
@@ -72,7 +83,7 @@ interface CommandResult {
 	data: unknown;
 	next_safe_action: string;
 	retry_safety: RetrySafety;
-	effect: "read" | "write";
+	effect: "read" | "write" | "local";
 	status?: "ok" | "attention";
 	exitCode?: number;
 	remediationClass?: "none" | "maintenance_review" | "approval_required" | "untrusted_baseline";
@@ -123,12 +134,17 @@ class CliError extends Error {
 	}
 }
 
-function buildErrorEnvelope(runId: string, cliError: CliError, exitCode: number): Record<string, unknown> {
+function credentialSourceField(environment: Record<string, string | undefined>): Record<string, string> {
+	return environment[CREDENTIAL_SOURCE_VARIABLE] === CREDENTIAL_SOURCE ? { credential_source: CREDENTIAL_SOURCE } : {};
+}
+
+function buildErrorEnvelope(dependencies: CliDependencies, cliError: CliError, exitCode: number): Record<string, unknown> {
 	return {
 		contract_id: ENVELOPE_CONTRACT_ID,
 		schema_version: ENVELOPE_SCHEMA_VERSION,
 		status: "error",
-		run_id: runId,
+		run_id: dependencies.runId,
+		...credentialSourceField(dependencies.environment),
 		error: { code: cliError.code, message: cliError.message },
 		retry_safety: cliError.retrySafety,
 		next_safe_action: cliError.nextSafeAction,
@@ -140,20 +156,20 @@ function buildErrorEnvelope(runId: string, cliError: CliError, exitCode: number)
 
 async function runDoctorCommand(input: ParsedInput, dependencies: CliDependencies): Promise<number> {
 	const response = await diagnoseOpenApi(input, dependencies);
-	dependencies.io.stdout(JSON.stringify(successEnvelope(dependencies.runId, input.command, BITBUCKET_OPENAPI_URL, response)));
+	dependencies.io.stdout(JSON.stringify(successEnvelope(dependencies, input.command, BITBUCKET_OPENAPI_URL, response)));
 	return response.exitCode ?? 0;
 }
 
 async function runOperationsCommand(input: ParsedInput, dependencies: CliDependencies): Promise<number> {
 	const response = await discoverOperations(input, dependencies);
-	dependencies.io.stdout(JSON.stringify(successEnvelope(dependencies.runId, input.command, BITBUCKET_OPENAPI_URL, response)));
+	dependencies.io.stdout(JSON.stringify(successEnvelope(dependencies, input.command, BITBUCKET_OPENAPI_URL, response)));
 	return 0;
 }
 
 async function runApiCommand(input: ParsedInput, authHeader: string, dependencies: CliDependencies): Promise<number> {
 	const response = await executeCommand(input, undefined, authHeader, dependencies);
 	const target = `${API_BASE_URL}${normalizeApiPath(input.positionals[0])}`;
-	dependencies.io.stdout(JSON.stringify(successEnvelope(dependencies.runId, input.command, target, response)));
+	dependencies.io.stdout(JSON.stringify(successEnvelope(dependencies, input.command, target, response)));
 	return 0;
 }
 
@@ -171,10 +187,9 @@ async function resolveTargetRepository(input: ParsedInput, dependencies: CliDepe
 	});
 }
 
-async function runRepositoryCommand(input: ParsedInput, authHeader: string, dependencies: CliDependencies): Promise<number> {
-	const repository = await resolveTargetRepository(input, dependencies);
+async function runRepositoryCommand(input: ParsedInput, repository: BitbucketRepository, authHeader: string, dependencies: CliDependencies): Promise<number> {
 	const response = await executeCommand(input, repository, authHeader, dependencies);
-	dependencies.io.stdout(JSON.stringify(successEnvelope(dependencies.runId, input.command, `${repository.workspace}/${repository.repo}`, response)));
+	dependencies.io.stdout(JSON.stringify(successEnvelope(dependencies, input.command, `${repository.workspace}/${repository.repo}`, response)));
 	return 0;
 }
 
@@ -186,10 +201,73 @@ async function dispatchCliCommand(argv: string[], dependencies: CliDependencies)
 	if (input.command.name === "doctor") return runDoctorCommand(input, dependencies);
 	if (input.command.name === "operations") return runOperationsCommand(input, dependencies);
 
+	if (input.command.name === "configure") return runConfigureCommand(input, dependencies);
+
+	if (!hasCallerCredentials(dependencies.environment)) return runConfiguredRoute(argv, input, dependencies);
 	const authHeader = resolveAuthHeader(dependencies.environment);
 	if (input.command.name === "api") return runApiCommand(input, authHeader, dependencies);
 
-	return runRepositoryCommand(input, authHeader, dependencies);
+	const repository = await resolveTargetRepository(input, dependencies);
+	return runRepositoryCommand(input, repository, authHeader, dependencies);
+}
+
+function runConfigureCommand(input: ParsedInput, dependencies: CliDependencies): number {
+	const path = credentialConfigPath(dependencies.environment);
+	if (!path) throw new CliError("credential_config_unavailable", "HOME is not set, so no credential-mapping file can be resolved.", "Run bb with HOME set to your account home directory.");
+	const mapping = buildMapping((name) => stringFlag(input.flags, name));
+	const execute = input.flags.has("--execute");
+	const { replaces } = saveCredentialMapping(path, mapping, execute);
+	dependencies.io.stdout(JSON.stringify(successEnvelope(dependencies, input.command, path, {
+		changed_state: execute ? "complete" : "preview",
+		data: { path, mapping, replaces_existing_mapping: replaces },
+		next_safe_action: execute
+			? `Run bb status in workspace ${mapping.workspace} to prove the route; auth or permission failure still needs the credential owner.`
+			: "Confirm these IDs match the owner-approved mapping, then rerun with --execute.",
+		retry_safety: "same_input_safe",
+		effect: "local",
+	})));
+	return 0;
+}
+
+const CALLER_CREDENTIAL_VARIABLES = [
+	"BITBUCKET_EMAIL", "BITBUCKET_USER", "BB_USERNAME", "BITBUCKET_API_TOKEN", "BITBUCKET_TOKEN", "BB_TOKEN",
+	"BITBUCKET_ACCESS_TOKEN", "BB_ACCESS_TOKEN", "BITBUCKET_JWT", "BB_JWT",
+];
+
+function hasCallerCredentials(environment: Record<string, string | undefined>): boolean {
+	return CALLER_CREDENTIAL_VARIABLES.some((name) => Boolean(environment[name]));
+}
+
+function assertRoutedChildCustody(environment: Record<string, string | undefined>): void {
+	if (environment[CREDENTIAL_SOURCE_VARIABLE] !== CREDENTIAL_SOURCE) return;
+	if (environment.OP_SERVICE_ACCOUNT_TOKEN || environment.OP_CONNECT_TOKEN || environment.BITBUCKET_API_TOKEN?.startsWith("ops_")) {
+		throw new CliError("credential_custody_violation", "A 1Password service credential reached the bb process.", "Stop and report this to the dotfiles owner; the wrapper must remove the service-account token before launch.");
+	}
+}
+
+function workspaceFromApiPath(path: string): string | undefined {
+	return normalizeApiPath(path).match(/^\/(?:repositories|workspaces)\/([^/?]+)/)?.[1];
+}
+
+async function runConfiguredRoute(argv: string[], input: ParsedInput, dependencies: CliDependencies): Promise<number> {
+	if (dependencies.environment[CREDENTIAL_SOURCE_VARIABLE] === CREDENTIAL_SOURCE) {
+		throw new CliError("credential_injection_failed", "The configured route launched bb without the API credential.", "Confirm the mapped credential field with the credential owner, then rerun bb.");
+	}
+	const mappings = loadCredentialConfig(credentialConfigPath(dependencies.environment));
+	if (!mappings) resolveAuthHeader(dependencies.environment);
+	const repository = input.command.name === "api" ? undefined : await resolveTargetRepository(input, dependencies);
+	const workspace = repository?.workspace ?? workspaceFromApiPath(input.positionals[0]);
+	return runWithMappedCredentials({
+		mapping: selectMapping(mappings ?? [], workspace),
+		environment: dependencies.environment,
+		cwd: dependencies.cwd,
+		argv,
+		repository,
+		executesWrite: resolveEffect(input) === "write" && input.flags.has("--execute"),
+		runtimePath: process.execPath,
+		cliPath: fileURLToPath(import.meta.url),
+		forwardStderr: dependencies.io.stderr,
+	});
 }
 
 /** Run the public bb CLI with injectable boundaries for focused proof. */
@@ -215,7 +293,7 @@ export async function runCli(
 	} catch (error: unknown) {
 		const cliError = normalizeError(error);
 		const exitCode = cliError.code === "usage_error" || cliError.code === "unknown_command" ? 2 : 1;
-		dependencies.io.stderr(JSON.stringify(buildErrorEnvelope(dependencies.runId, cliError, exitCode)));
+		dependencies.io.stderr(JSON.stringify(buildErrorEnvelope(dependencies, cliError, exitCode)));
 		return exitCode;
 	}
 }
@@ -278,8 +356,9 @@ const VALUE_FLAGS = new Set([
 	"--description", "--workspace", "--repo", "--query", "--method",
 	"--body-json", "--body", "--body-file", "--headers-json", "--accept",
 	"--content-type", "--baseline-file", "--cursor", "--body-sha256",
+	"--op-account", "--op-vault", "--op-item", "--op-username-field", "--op-credential-field", "--bitbucket-email",
 ]);
-const BOOLEAN_FLAGS = new Set(["--execute", "--close-source-branch"]);
+const BOOLEAN_FLAGS = new Set(["--execute", "--close-source-branch", "--draft"]);
 
 function consumeValueFlagToken(
 	command: CommandDefinition,
@@ -353,6 +432,7 @@ function describePositionalCount(minimum: number, maximum: number): string {
 }
 
 function resolveAuthHeader(environment: Record<string, string | undefined>): string {
+	assertRoutedChildCustody(environment);
 	const email = environment.BITBUCKET_EMAIL ?? environment.BITBUCKET_USER ?? environment.BB_USERNAME;
 	const token = environment.BITBUCKET_API_TOKEN ?? environment.BITBUCKET_TOKEN ?? environment.BB_TOKEN;
 	const accessToken = environment.BITBUCKET_ACCESS_TOKEN ?? environment.BB_ACCESS_TOKEN;
@@ -371,7 +451,7 @@ function resolveAuthHeader(environment: Record<string, string | undefined>): str
 		throw new CliError(
 			"auth_missing",
 			"Bitbucket credentials are required.",
-			"Invoke bb through the credential wrapper you already use. Run bb --help for accepted variable names.",
+			"Invoke bb with caller credentials, or save the owner-approved 1Password mapping with bb configure (see bb help configure).",
 		);
 	}
 	return `Basic ${btoa(`${email}:${token}`)}`;
@@ -531,7 +611,9 @@ function parseHeaders(flags: Map<string, string | true>): Record<string, string>
 }
 
 function resolveEffect(input: ParsedInput): "read" | "write" {
-	if (input.command.effect !== "dynamic") return input.command.effect;
+	if (input.command.effect === "read" || input.command.effect === "write") return input.command.effect;
+	// configure dispatches before any API request; treat any other local effect as a write.
+	if (input.command.effect === "local") return "write";
 	const method = (stringFlag(input.flags, "--method") ?? "GET").toUpperCase();
 	return READ_METHODS.has(method) ? "read" : "write";
 }
@@ -843,8 +925,10 @@ const REQUEST_BUILDERS: Record<string, RequestBuilder> = {
 			destination: { branch: { name: requiredFlag(input.flags, "--destination") } },
 			description: stringFlag(input.flags, "--description") ?? "",
 			close_source_branch: input.flags.has("--close-source-branch"),
+			...(input.flags.has("--draft") ? { draft: true } : {}),
 		},
 	}),
+	ready: ({ base, id }) => ({ path: `${base}/pullrequests/${id()}`, method: "PUT", body: { draft: false } }),
 	branches: ({ base, limit }) => ({ path: `${base}/refs/branches?pagelen=${limit()}` }),
 };
 
@@ -995,12 +1079,13 @@ function parseRetryAfter(value: string | null): number {
 	return Math.min(300, Math.max(1, Math.ceil((timestamp - Date.now()) / 1000)));
 }
 
-function successEnvelope(runId: string, command: CommandDefinition, target: string, result: CommandResult) {
+function successEnvelope(dependencies: CliDependencies, command: CommandDefinition, target: string, result: CommandResult) {
 	return {
 		contract_id: ENVELOPE_CONTRACT_ID,
 		schema_version: ENVELOPE_SCHEMA_VERSION,
 		status: result.status ?? "ok",
-		run_id: runId,
+		run_id: dependencies.runId,
+		...credentialSourceField(dependencies.environment),
 		command: command.name,
 		effect: result.effect,
 		target,
@@ -1078,6 +1163,9 @@ function usage(message: string): CliError {
 
 function normalizeError(error: unknown): CliError {
 	if (error instanceof CliError) return error;
+	if (error instanceof CredentialRouteError) {
+		return error.code === "usage_error" ? usage(error.message) : new CliError(error.code, error.message, error.nextSafeAction, error.retrySafety);
+	}
 	return new CliError("unexpected_failure", error instanceof Error ? error.message : String(error), "Run bb status. If it passes, rerun the read or preview; inspect state before retrying a write.", "inspect_before_retry");
 }
 
