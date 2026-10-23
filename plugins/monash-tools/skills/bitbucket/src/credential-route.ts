@@ -267,16 +267,22 @@ async function verifyAccount(context: RouteContext): Promise<void> {
 	}
 }
 
-function itemShapeFailure(record: Record<string, unknown>, mapping: CredentialMapping): string | undefined {
+/** The only field carrying a mapped ID, whatever its type; a duplicate ID yields none. */
+function soleField(fields: Array<Record<string, unknown>>, id: string, type: string): unknown {
+	const matches = fields.filter((field) => field?.id === id);
+	return matches.length === 1 && matches[0].type === type ? matches[0].value : undefined;
+}
+
+/** Validate the item and return the username from the same field that passed validation. */
+function validateItem(record: Record<string, unknown>, mapping: CredentialMapping): { failure: string } | { email: string } {
 	const fields = Array.isArray(record.fields) ? record.fields as Array<Record<string, unknown>> : [];
-	const users = fields.filter((field) => field?.id === mapping.op_username_field && field.type === "STRING");
-	const credentials = fields.filter((field) => field?.id === mapping.op_credential_field && field.type === "CONCEALED");
-	if (record.id !== mapping.op_item || (record.vault as Record<string, unknown> | undefined)?.id !== mapping.op_vault) return "item_identity";
-	if (record.category !== "API_CREDENTIAL") return "category";
-	if (users.length !== 1 || typeof users[0].value !== "string" || !EMAIL_SHAPE.test(users[0].value)) return "username_field";
-	const credential = credentials.length === 1 ? credentials[0].value : undefined;
-	if (typeof credential !== "string" || !credential || /\s/.test(credential) || credential.startsWith("ops_")) return "credential_field";
-	return undefined;
+	if (record.id !== mapping.op_item || (record.vault as Record<string, unknown> | undefined)?.id !== mapping.op_vault) return { failure: "item_identity" };
+	if (record.category !== "API_CREDENTIAL") return { failure: "category" };
+	const email = soleField(fields, mapping.op_username_field, "STRING");
+	if (typeof email !== "string" || !EMAIL_SHAPE.test(email)) return { failure: "username_field" };
+	const credential = soleField(fields, mapping.op_credential_field, "CONCEALED");
+	if (typeof credential !== "string" || !credential || /\s/.test(credential) || credential.startsWith("ops_")) return { failure: "credential_field" };
+	return { email };
 }
 
 /** Read the fixed item once, validate its declared shapes, and keep only the nonsecret username. */
@@ -291,15 +297,15 @@ async function readUsername(context: RouteContext): Promise<string> {
 		);
 	}
 	const record = parseJsonObject(result.stdout);
-	const failure = record ? itemShapeFailure(record, mapping) : "response";
-	if (failure || !record) {
+	const validation = record ? validateItem(record, mapping) : { failure: "response" };
+	if ("failure" in validation) {
 		throw new CredentialRouteError(
 			"credential_item_shape_invalid",
-			`The mapped 1Password item failed the ${failure} check.`,
-			"Return the mapping to the credential owner: the item must be an API_CREDENTIAL with an email STRING username and a single-line CONCEALED API credential.",
+			`The mapped 1Password item failed the ${validation.failure} check.`,
+			"Return the mapping to the credential owner: the item must be an API_CREDENTIAL with exactly one email STRING username field and exactly one single-line CONCEALED API credential field.",
 		);
 	}
-	const email = (record.fields as Array<Record<string, unknown>>).find((field) => field.id === mapping.op_username_field)?.value as string;
+	const { email } = validation;
 	if (mapping.bitbucket_email !== undefined && email !== mapping.bitbucket_email) {
 		throw new CredentialRouteError(
 			"credential_username_mismatch",

@@ -311,6 +311,38 @@ describe("configured credential mapping through the packaged entry", () => {
 		}
 	});
 
+	test("refuses a duplicate mapped field ID before injection, whatever its type", () => {
+		// Independent oracle: a concealed decoy that must never reach any stream or the bb child argv.
+		const concealedDecoy = "concealed-username-decoy-7Z";
+		const cases: Array<[unknown[], string]> = [
+			[[
+				{ id: USERNAME_FIELD, type: "CONCEALED", value: concealedDecoy },
+				{ id: USERNAME_FIELD, type: "STRING", value: EMAIL },
+				{ id: CREDENTIAL_FIELD, type: "CONCEALED", value: API_TOKEN },
+			], "username_field"],
+			[[
+				{ id: USERNAME_FIELD, type: "STRING", value: EMAIL },
+				{ id: CREDENTIAL_FIELD, type: "STRING", value: concealedDecoy },
+				{ id: CREDENTIAL_FIELD, type: "CONCEALED", value: API_TOKEN },
+			], "credential_field"],
+		];
+		for (const [fields, reason] of cases) {
+			const fixture = createFixture({ wrapper: true });
+			configure(fixture);
+			writeFileSync(join(fixture.home, "op-fixture", "item.json"), validItem({}, fields));
+			const result = runBb(fixture, DRAFT_CREATE_ARGV);
+			expect(result.status).toBe(1);
+			const envelope = errorEnvelope(result);
+			expect(envelope.error.code).toBe("credential_item_shape_invalid");
+			expect(envelope.error.message).toContain(reason);
+			// No `read` call means inject never ran, so no bb child received any argv.
+			expect(opCalls(fixture)).toEqual(EXPECTED_OP_CALLS.slice(0, 2));
+			expect(result.stdout).not.toContain(concealedDecoy);
+			expect(result.stderr).not.toContain(concealedDecoy);
+			expectNoSecrets(result);
+		}
+	});
+
 	test("classifies unreadable item and failed injection as blocked setup", () => {
 		const unreadable = createFixture({ wrapper: true });
 		configure(unreadable);
