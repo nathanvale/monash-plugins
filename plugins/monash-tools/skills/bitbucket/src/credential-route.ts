@@ -339,7 +339,8 @@ function childArguments(launch: CredentialLaunch, email: string): string[] {
 		// The wrapper scrubs the caller environment, so nonsecret context is set after injection.
 		"/usr/bin/env", `BITBUCKET_EMAIL=${email}`, `${CREDENTIAL_SOURCE_VARIABLE}=${CREDENTIAL_SOURCE}`,
 		...(repository ? [`BB_WORKSPACE=${repository.workspace}`, `BB_REPO_SLUG=${repository.repo}`] : []),
-		launch.runtimePath, "--no-install", launch.cliPath, ...launch.argv,
+		// Bun would otherwise reload the caller's cwd .env after the wrapper scrubbed it.
+		launch.runtimePath, "--no-install", "--no-env-file", launch.cliPath, ...launch.argv,
 	];
 }
 

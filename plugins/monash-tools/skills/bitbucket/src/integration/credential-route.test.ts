@@ -25,6 +25,19 @@ describe("configured credentials composed with the genuine dotfiles wrapper", ()
 		expect(savedConfig).not.toContain(EMAIL);
 	});
 
+	test("keeps a working directory .env out of the injected bb child", () => {
+		const fixture = createFixture({ wrapper: true });
+		configure(fixture);
+		// The dotfiles checkout holds the wrapper's .env with a service-account token.
+		const fromDotfiles = { ...fixture, cwd: join(fixture.home, "code", "dotfiles") };
+		const result = runBb(fromDotfiles, DRAFT_CREATE_ARGV);
+		expect(result.stderr).toBe("");
+		expect(result.status).toBe(0);
+		expect(JSON.parse(result.stdout).credential_source).toBe("one_password_mapping");
+		expect(opCalls(fixture)).toEqual(EXPECTED_OP_CALLS);
+		expectNoSecrets(result);
+	});
+
 	test("asserts the configured Bitbucket email before injection", () => {
 		const fixture = createFixture({ wrapper: true });
 		configure(fixture, ["--bitbucket-email", "other@example.test"]);
