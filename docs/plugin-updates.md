@@ -3,7 +3,8 @@
 Run `python3 scripts/plugin_checks.py release --base <destination-commit>` before
 publishing a change. CI checks both marketplace catalogs and native manifests.
 A change anywhere inside a published plugin requires a higher stable version.
-Bump every native manifest for that plugin together. Catalog entries that carry
+Bump every native manifest for that plugin together. Adding another native
+manifest still requires a version above every native version in the base commit. Catalog entries that carry
 a version must match; catalogs that derive it from the manifest stay unversioned.
 
 ## Update and verify on each machine
@@ -27,8 +28,22 @@ Use `update` for native refresh followed by mandatory verification. It fails if
 the native manager reports success but leaves stale files. Pass `--marketplace`
 with the configured marketplace name. Use `verify` alone for a read-only audit.
 
-Run it separately for each installed path returned by the native
-inventory, using a clean checkout of the intended release as the expected source:
+Claude `update` supports user-scoped installations. Before any update command,
+it requires exactly one `claude plugin list --json` record with the selected
+`name@marketplace` identity and `scope: user`. Its `installPath` must match
+`--installed`. Project-scoped and folder-backed `readFromFolder` installations
+require their native update route. After the update, the command queries the
+same user identity again, requires the expected version, and verifies the current
+`installPath`. Missing or ambiguous records fail verification.
+
+Codex `update` checks the identity, marketplace and version returned by
+`codex plugin add --json`, then verifies its `installedPath`. Both managers can
+select a new versioned cache directory while retaining the old one. The supplied
+`--installed` path identifies the previous install; verification follows the
+new native path. Invalid native JSON or metadata fails verification.
+
+Run the command for the selected installation, using a clean checkout of the
+intended release as the expected source:
 
 ```sh
 python3 scripts/plugin_checks.py update --marketplace monash-plugins \
@@ -41,7 +56,7 @@ python3 scripts/plugin_checks.py update --marketplace monash-plugins \
 
 The same verifier accepts other plugin sources with native manifests in other
 Git repositories. It checks the installed name, version, every tracked source
-file and executable mode. It ignores generated or untracked installation files;
+file and each executable permission bit. It ignores generated or untracked installation files;
 it does not attest absence of extra files or trust a directory's version label.
 Exit 1 means the installation is not verified. JSON output identifies the source
 commit, version, harness and number of checked files without reading credentials.

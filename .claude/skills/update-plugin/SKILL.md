@@ -1,52 +1,22 @@
 ---
 name: update-plugin
-description: "Bump monash-tools plugin version, commit, and push to GitHub. Auto-update handles the rest. Use after modifying plugin skills or agents."
+description: "Prepare a Monash plugin release and verify native updates. Use after changing plugin skills, agents or runtime files."
 argument-hint: "[patch|minor|major]"
 disable-model-invocation: true
-allowed-tools: "Read, Edit, Bash(git *), Bash(cd *)"
 ---
 
-# Update Plugin
+# Update plugin
 
-Publish changes to the monash-tools plugin. Bumps the version, commits, and pushes to GitHub. Claude Code's auto-update will pick up the new version automatically.
+Follow [release and update plugins](../../../docs/plugin-updates.md) from the task
+worktree. Use the selected plugin's actual source under `plugins/` and bump its
+native manifests together. Default an omitted bump type to patch; reject an
+unrecognized type.
 
-## Instructions
+Run the shared release check against the destination commit and the applicable
+package checks before publishing the task branch as a PR. Stage only intended
+files. Merge and release only within the user's authorization.
 
-### Step 1: Determine bump type
-
-Parse `$ARGUMENTS`. Valid values: `patch`, `minor`, `major`. Default to `patch` if empty or unrecognised.
-
-### Step 2: Read current version
-
-Read `~/code/monash-plugins/plugin/.claude-plugin/plugin.json` and extract the current `version` field.
-
-### Step 3: Bump version
-
-Apply semver bump:
-- **patch**: 1.0.0 → 1.0.1
-- **minor**: 1.0.0 → 1.1.0
-- **major**: 1.0.0 → 2.0.0
-
-Edit the `version` field in `plugin.json`. Do not change any other fields.
-
-### Step 4: Commit and push
-
-```bash
-cd ~/code/monash-plugins
-git add -A
-git commit -m "chore(plugin): bump monash-tools to <new-version>"
-git push
-```
-
-### Step 5: Report
-
-Print:
-- Previous version → new version
-- Bump type applied
-- Remind: "Auto-update will pick this up on next session start, or run `/plugin` > Update marketplace to pull now."
-
-## Done When
-
-- [ ] Version bumped in plugin.json
-- [ ] Changes committed and pushed to GitHub
-- [ ] Summary printed
+After an authorized release, use the shared update command for each selected
+harness on each machine. Report the verified source commit and installed version
+separately from activation in a fresh session. Native update success alone does
+not establish either state.

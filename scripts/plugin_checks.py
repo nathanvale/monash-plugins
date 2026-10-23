@@ -69,10 +69,14 @@ def release(root, base):
         relative = source.relative_to(root).as_posix()
         changed = bool(git(root, 'diff', base, '--', relative))
         # A newly published plugin has no previous version to increment.
-        old_file = f'{relative}/.{next(iter(manifests))}-plugin/plugin.json'
-        exists = subprocess.run(['git', '-C', str(root), 'cat-file', '-e', f'{base}:{old_file}'], capture_output=True).returncode == 0
-        if exists:
-            old = json.loads(git(root, 'show', f'{base}:{old_file}'))['version']
+        previous_versions = []
+        for harness in ('claude', 'codex'):
+            old_file = f'{relative}/.{harness}-plugin/plugin.json'
+            exists = subprocess.run(['git', '-C', str(root), 'cat-file', '-e', f'{base}:{old_file}'], capture_output=True).returncode == 0
+            if exists:
+                previous_versions.append(json.loads(git(root, 'show', f'{base}:{old_file}'))['version'])
+        if previous_versions:
+            old = max(previous_versions, key=version_tuple)
             if changed and version_tuple(version) <= version_tuple(old):
                 raise ValueError(f'{name}: shipped files changed; bump version above {old}')
         rows.append({'plugin': name, 'version': version, 'changed': changed})
@@ -101,7 +105,7 @@ def verify(source, installed, harness):
         else:
             match = target.is_file() and not target.is_symlink() and expected.read_bytes() == target.read_bytes()
             if match:
-                match = bool(expected.stat().st_mode & 0o111) == bool(target.stat().st_mode & 0o111)
+                match = (expected.stat().st_mode & 0o111) == (target.stat().st_mode & 0o111)
         if not match:
             mismatches.append(expected.relative_to(source).as_posix())
         checked += 1
@@ -114,25 +118,65 @@ def verify(source, installed, harness):
             'installed': str(installed), 'activation': 'not_verified'}
 
 
+def run_native(command, json_output=False):
+    result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    label = ' '.join(command)
+    if result.returncode:
+        raise ValueError(f'Native update failed: {label}; inspect it using the native CLI')
+    if json_output:
+        try:
+            return json.loads(result.stdout)
+        except ValueError:
+            raise ValueError(f'Native response is not valid JSON: {label}; inspect it using the native CLI') from None
+
+
+def claude_user_install(selector):
+    records = run_native(['claude', 'plugin', 'list', '--json'], json_output=True)
+    if not isinstance(records, list) or any(not isinstance(row, dict) for row in records):
+        raise ValueError('Native Claude inventory must be a JSON array; inspect claude plugin list --json')
+    matches = [row for row in records if row.get('id') == selector and row.get('scope') == 'user']
+    if len(matches) != 1:
+        raise ValueError(f'{selector}: expected exactly one user installation; inspect claude plugin list --json')
+    record = matches[0]
+    if record.get('readFromFolder'):
+        raise ValueError(f'{selector}: folder-backed user installation is unsupported; use its native folder refresh route')
+    path = record.get('installPath')
+    if not isinstance(path, str) or not path or not Path(path).is_absolute():
+        raise ValueError(f'{selector}: user installation lacks an absolute installPath; inspect claude plugin list --json')
+    return record
+
+
 def update(source, installed, harness, marketplace):
     # Native managers own install state. The verifier owns the success condition.
-    _, name, _ = metadata(source)
+    _, name, version = metadata(source)
     if git(source, 'status', '--porcelain', '--', '.'):
         raise ValueError('Expected source has uncommitted changes; commit or use a clean checkout')
     expected_commit = git(source, 'rev-parse', 'HEAD')
     selector = f'{name}@{marketplace}'
-    commands = ([['claude', 'plugin', 'marketplace', 'update', marketplace],
-                 ['claude', 'plugin', 'update', selector, '--scope', 'user', '--json']]
-                if harness == 'claude' else
-                [['codex', 'plugin', 'marketplace', 'upgrade', marketplace, '--json'],
-                 ['codex', 'plugin', 'add', selector, '--json']])
-    for command in commands:
-        result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True)
-        if result.returncode:
-            raise ValueError(f'Native update failed: {command[0]} {command[1]} {command[2]}; inspect it using the native CLI')
+    if harness == 'claude':
+        before = claude_user_install(selector)
+        if Path(before['installPath']).resolve() != installed:
+            raise ValueError(f'{selector}: user installation does not match --installed; supply its user-scoped installPath')
+        run_native(['claude', 'plugin', 'marketplace', 'update', marketplace])
+        run_native(['claude', 'plugin', 'update', selector, '--scope', 'user', '--json'])
+        current = claude_user_install(selector)
+        if current.get('version') != version:
+            raise ValueError(f'{selector}: user installation version differs from source {version}; inspect the native inventory')
+        current_path = Path(current['installPath']).resolve()
+    else:
+        run_native(['codex', 'plugin', 'marketplace', 'upgrade', marketplace, '--json'])
+        current = run_native(['codex', 'plugin', 'add', selector, '--json'], json_output=True)
+        if (not isinstance(current, dict) or current.get('pluginId') != selector
+                or current.get('name') != name or current.get('marketplaceName') != marketplace
+                or current.get('version') != version):
+            raise ValueError(f'{selector}: native add identity/version differs from source; inspect codex plugin add output')
+        path = current.get('installedPath')
+        if not isinstance(path, str) or not path or not Path(path).is_absolute():
+            raise ValueError(f'{selector}: native add lacks an absolute installedPath; inspect codex plugin add output')
+        current_path = Path(path).resolve()
     if git(source, 'rev-parse', 'HEAD') != expected_commit:
         raise ValueError('Expected source changed during update; use a clean checkout of the intended release')
-    return verify(source, installed, harness)
+    return verify(source, current_path, harness)
 
 
 def main():
