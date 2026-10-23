@@ -173,6 +173,11 @@ describe("bb command surface", () => {
 			merge: ["merge", "78"],
 			decline: ["decline", "78"],
 			create: ["create", "--title", "Fix", "--source", "feat/fix", "--destination", "main"],
+			ready: ["ready", "78"],
+			configure: [
+				"configure", "--workspace", "workspace", "--op-account", "FIXTUREACCOUNT000000000001", "--op-vault", "fixturevault00000000000001",
+				"--op-item", "fixtureitem000000000000001", "--op-username-field", "username", "--op-credential-field", "credential",
+			],
 			branches: ["branches"],
 			repo: ["repo"],
 		};
@@ -183,6 +188,7 @@ describe("bb command surface", () => {
 		};
 		for (const command of COMMANDS) {
 			const run = harness(fetcher);
+			run.dependencies.environment.HOME = mkdtempSync(join(tmpdir(), "bb-home-"));
 			const argv = examples[command.name];
 			expect(argv).toBeDefined();
 			if (!argv) throw new Error(`Missing runtime example for ${command.name}`);
@@ -723,6 +729,26 @@ describe("bb command surface", () => {
 		expect(await runCli(["ship"], run.dependencies)).toBe(2);
 		const result = JSON.parse(run.stderr[0]);
 		expect(result.error.code).toBe("unknown_command");
+	});
+
+	test("previews draft creation and draft readiness with the documented pull-request field", async () => {
+		const create = harness();
+		expect(await runCli(["create", "--title", "Fix", "--source", "feat/fix", "--destination", "main", "--draft"], create.dependencies)).toBe(0);
+		expect(JSON.parse(create.stdout[0]).data.request).toEqual(expect.objectContaining({
+			path: "/repositories/workspace/repo/pullrequests",
+			method: "POST",
+			body: { title: "Fix", source: { branch: { name: "feat/fix" } }, destination: { branch: { name: "main" } }, description: "", close_source_branch: false, draft: true },
+		}));
+
+		const plain = harness();
+		expect(await runCli(["create", "--title", "Fix", "--source", "feat/fix", "--destination", "main"], plain.dependencies)).toBe(0);
+		expect(JSON.parse(plain.stdout[0]).data.request.body).not.toHaveProperty("draft");
+
+		const ready = harness();
+		expect(await runCli(["ready", "78"], ready.dependencies)).toBe(0);
+		const readyResult = JSON.parse(ready.stdout[0]);
+		expect(readyResult.changed_state).toBe("preview");
+		expect(readyResult.data.request).toEqual(expect.objectContaining({ path: "/repositories/workspace/repo/pullrequests/78", method: "PUT", body: { draft: false } }));
 	});
 
 	test("keeps merge preview source branches open by default", async () => {

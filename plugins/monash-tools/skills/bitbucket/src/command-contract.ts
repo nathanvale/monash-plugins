@@ -1,5 +1,5 @@
 /** External effect produced by a Bitbucket command. */
-export type CommandEffect = "read" | "write" | "dynamic";
+export type CommandEffect = "read" | "write" | "dynamic" | "local";
 
 /** Maintainer-owned command metadata used by help, discovery, and dispatch tests. */
 export interface CommandDefinition {
@@ -9,7 +9,7 @@ export interface CommandDefinition {
 	summary: string;
 	/** Public invocation grammar. */
 	usage: string;
-	/** Whether the command can change Bitbucket. */
+	/** Whether the command can change Bitbucket, or only local configuration. */
 	effect: CommandEffect;
 	/** Accepted bare operands after the command name. */
 	positionals: { readonly minimum: number; readonly maximum: number };
@@ -23,6 +23,22 @@ export interface CommandDefinition {
 
 /** Public Bitbucket command catalog. */
 export const COMMANDS: readonly CommandDefinition[] = [
+	{
+		name: "configure",
+		summary: "Preview or save the nonsecret 1Password mapping for one workspace.",
+		usage: "bb configure --workspace <slug> --op-account <account-uuid> --op-vault <vault-id> --op-item <item-id> --op-username-field <field-id> --op-credential-field <field-id> [--bitbucket-email <email>] [--execute]",
+		effect: "local",
+		positionals: { minimum: 0, maximum: 0 },
+		flags: ["--workspace", "--op-account", "--op-vault", "--op-item", "--op-username-field", "--op-credential-field", "--bitbucket-email", "--execute"],
+		guidance: [
+			"Records exact IDs only. Never pass a secret, field value, or op:// reference; bb never lists 1Password to discover IDs.",
+			"--op-account is the account_uuid that op whoami reports for the scoped service account.",
+			"--bitbucket-email, when given, must equal the mapped item's username before any credential is injected.",
+			"With no caller credentials, later commands in that workspace read the mapped item through ~/code/dotfiles/bin/with-one-password-token and inject only the API credential.",
+			"Saving again for the same workspace replaces its mapping. The file lives under $XDG_CONFIG_HOME or ~/.config at monash-tools/bitbucket/credential-mappings.json.",
+		],
+		examples: ["bb configure --workspace example-workspace --op-account <account-uuid> --op-vault <vault-id> --op-item <item-id> --op-username-field username --op-credential-field credential"],
+	},
 	{
 		name: "doctor",
 		summary: "Diagnose the live Bitbucket OpenAPI contract.",
@@ -221,12 +237,25 @@ export const COMMANDS: readonly CommandDefinition[] = [
 	{
 		name: "create",
 		summary: "Preview or create a pull request.",
-		usage: "bb create --title <title> --source <branch> --destination <branch> [--description <text>] [--close-source-branch] [--execute]",
+		usage: "bb create --title <title> --source <branch> --destination <branch> [--description <text>] [--draft] [--close-source-branch] [--execute]",
 		effect: "write",
 		positionals: { minimum: 0, maximum: 0 },
-		flags: ["--title", "--source", "--destination", "--description", "--close-source-branch", "--execute", "--workspace", "--repo"],
-		guidance: ["Preview the exact title, branches, description, and close-branch policy before execution."],
-		examples: ["bb create --title 'Fix auth' --source feat/auth --destination main"],
+		flags: ["--title", "--source", "--destination", "--description", "--draft", "--close-source-branch", "--execute", "--workspace", "--repo"],
+		guidance: [
+			"Preview the exact title, branches, description, draft state, and close-branch policy before execution.",
+			"--draft opens the pull request as a draft; mark it ready later with bb ready.",
+		],
+		examples: ["bb create --title 'Fix auth' --source feat/auth --destination main", "bb create --title 'Fix auth' --source feat/auth --destination main --draft"],
+	},
+	{
+		name: "ready",
+		summary: "Preview or mark a draft pull request ready for review.",
+		usage: "bb ready <pr-id> [--execute]",
+		effect: "write",
+		positionals: { minimum: 1, maximum: 1 },
+		flags: ["--execute", "--workspace", "--repo"],
+		guidance: ["Sends draft: false through the pull-request update operation. Inspect the pull request and checks first."],
+		examples: ["bb ready 78"],
 	},
 	{
 		name: "branches",
@@ -264,7 +293,9 @@ export function renderHelp(commandName?: string): string {
 			? "External write. Preview unless --execute is present."
 			: command.effect === "dynamic"
 				? "Method-dependent. GET, HEAD, and OPTIONS are read-only; all other methods preview unless --execute is present."
-				: "Read-only.";
+				: command.effect === "local"
+					? "Local configuration write. Preview unless --execute is present. Never contacts Bitbucket or 1Password."
+					: "Read-only.";
 		return [
 			command.summary,
 			"",
@@ -280,6 +311,7 @@ export function renderHelp(commandName?: string): string {
 
 	const reads = COMMANDS.filter((command) => command.effect === "read" || command.effect === "dynamic").map((command) => `  ${command.name.padEnd(12)} ${command.summary}`);
 	const writes = COMMANDS.filter((command) => command.effect === "write").map((command) => `  ${command.name.padEnd(12)} ${command.summary}`);
+	const setup = COMMANDS.filter((command) => command.effect === "local").map((command) => `  ${command.name.padEnd(12)} ${command.summary}`);
 	return [
 		"bb is a thin client for the Bitbucket Cloud REST API.",
 		"",
@@ -292,6 +324,9 @@ export function renderHelp(commandName?: string): string {
 		"Write commands:",
 		...writes,
 		"",
+		"Setup commands:",
+		...setup,
+		"",
 		"Discovery:",
 		"  bb commands --json",
 		"  bb help <command>",
@@ -300,6 +335,8 @@ export function renderHelp(commandName?: string): string {
 		"  Provide exactly one credential mode through a process-scoped wrapper.",
 		"  API token: BITBUCKET_API_TOKEN, BITBUCKET_TOKEN, or BB_TOKEN; pair with BITBUCKET_EMAIL, BITBUCKET_USER, or BB_USERNAME.",
 		"  Bearer: BITBUCKET_ACCESS_TOKEN or BB_ACCESS_TOKEN. JWT: BITBUCKET_JWT or BB_JWT.",
+		"  Configured: with no caller credential variables, bb uses the workspace mapping saved by `bb configure`",
+		"  and injects its API credential through ~/code/dotfiles/bin/with-one-password-token.",
 		"",
 		"Repository selection:",
 		"  Detect from a Bitbucket Git remote, or pass --workspace and --repo together.",

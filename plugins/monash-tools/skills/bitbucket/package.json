@@ -16,6 +16,7 @@
 		"lint": "bun run --cwd ../.. lint",
 		"test": "bun test src/*.test.ts",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
-		"build:bundle": "NODE_ENV=production bun build --target bun --minify-whitespace src/cli.ts src/generate-openapi-baseline.ts --outdir dist"
+		"build:bundle": "NODE_ENV=production bun build --target bun --minify-whitespace src/cli.ts src/generate-openapi-baseline.ts --outdir dist",
+		"test:integration": "bun test src/integration"
 	}
 }
