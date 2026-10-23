@@ -11,7 +11,7 @@
 		}
 	},
 	"scripts": {
-		"bb": "bun --no-install dist/cli.js",
+		"bb": "bun --no-install --no-env-file dist/cli.js",
 		"generate-openapi-baseline": "bun --no-install dist/generate-openapi-baseline.js",
 		"lint": "bun run --cwd ../.. lint",
 		"test": "bun test src/*.test.ts",

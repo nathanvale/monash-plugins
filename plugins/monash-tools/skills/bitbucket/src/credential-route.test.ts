@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { ACCOUNT, CONFIGURE_ARGV, CREDENTIAL_FIELD, configPath, configure, createFixture, DRAFT_CREATE_ARGV, EMAIL, errorEnvelope, ITEM, opCalls, runBb, SERVICE_TOKEN, USERNAME_FIELD, VAULT, WORKSPACE } from "./credential-fixture.ts";
+import { join } from "node:path";
+import { ACCOUNT, API_TOKEN, CONFIGURE_ARGV, CREDENTIAL_FIELD, configPath, configure, createFixture, DRAFT_CREATE_ARGV, EMAIL, errorEnvelope, expectNoSecrets, ITEM, opCalls, PUBLIC_ENTRIES, runBb, SERVICE_TOKEN, USERNAME_FIELD, VAULT, WORKSPACE } from "./credential-fixture.ts";
 
 describe("configured credential mapping through the packaged entry", () => {
 	test("previews, then saves only the declared nonsecret mapping", () => {
@@ -139,5 +140,31 @@ describe("API workspace mapping selection", () => {
 		expect(errorEnvelope(result).error.code).toBe("usage_error");
 		expect(errorEnvelope(result).error.message).toContain("invalid percent encoding");
 		expect(opCalls(fixture)).toEqual([]);
+	});
+});
+
+describe("public entry environment", () => {
+	test("ignores a working directory .env before routing at every public entry", () => {
+		for (const entry of PUBLIC_ENTRIES) {
+			const fixture = createFixture({ wrapper: false });
+			writeFileSync(join(fixture.cwd, ".env"), `BITBUCKET_EMAIL=${EMAIL}\nBITBUCKET_API_TOKEN=${API_TOKEN}\nOP_SERVICE_ACCOUNT_TOKEN=${SERVICE_TOKEN}\n`);
+			const result = runBb(fixture, DRAFT_CREATE_ARGV, {}, entry);
+			expect(result.status).toBe(1);
+			expect(errorEnvelope(result).error.code).toBe("auth_missing");
+			expectNoSecrets(result);
+			expect(opCalls(fixture)).toEqual([]);
+		}
+	});
+
+	test("keeps caller-supplied API credentials at every public entry", () => {
+		for (const entry of PUBLIC_ENTRIES) {
+			const fixture = createFixture({ wrapper: false });
+			const result = runBb(fixture, DRAFT_CREATE_ARGV, { BITBUCKET_EMAIL: EMAIL, BITBUCKET_API_TOKEN: API_TOKEN }, entry);
+			expect(result.status).toBe(0);
+			const envelope = JSON.parse(result.stdout);
+			expect(envelope.changed_state).toBe("preview");
+			expect(envelope.credential_source).toBeUndefined();
+			expectNoSecrets(result);
+		}
 	});
 });
