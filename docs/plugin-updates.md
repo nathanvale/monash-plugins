@@ -42,6 +42,12 @@ select a new versioned cache directory while retaining the old one. The supplied
 `--installed` path identifies the previous install; verification follows the
 new native path. Invalid native JSON or metadata fails verification.
 
+Each native command has a 300-second timeout. Set `--timeout-seconds` to a
+positive finite number to change it. A timeout stops the sequence and returns a
+JSON failure. Its update outcome is unknown. Inspect the selected plugin and
+marketplace through the native CLI before retrying; do not assume the timed-out
+command had no effect.
+
 Run the command for the selected installation, using a clean checkout of the
 intended release as the expected source:
 

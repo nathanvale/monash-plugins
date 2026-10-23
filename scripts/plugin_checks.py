@@ -2,10 +2,13 @@
 """Release metadata checks and read-only installation verification for native plugins."""
 import argparse
 import json
+import math
 from pathlib import Path
 import re
 import subprocess
 import sys
+
+DEFAULT_NATIVE_TIMEOUT_SECONDS = 300
 
 
 def git(root, *args):
@@ -118,9 +121,14 @@ def verify(source, installed, harness):
             'installed': str(installed), 'activation': 'not_verified'}
 
 
-def run_native(command, json_output=False):
-    result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+def run_native(command, json_output=False, timeout_seconds=DEFAULT_NATIVE_TIMEOUT_SECONDS):
     label = ' '.join(command)
+    try:
+        result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                timeout=timeout_seconds)
+    except subprocess.TimeoutExpired:
+        raise ValueError(f'Native update timed out after {timeout_seconds:g} seconds: {label}; '
+                         'outcome is unknown. Inspect native state before retrying.') from None
     if result.returncode:
         raise ValueError(f'Native update failed: {label}; inspect it using the native CLI')
     if json_output:
@@ -130,8 +138,8 @@ def run_native(command, json_output=False):
             raise ValueError(f'Native response is not valid JSON: {label}; inspect it using the native CLI') from None
 
 
-def claude_user_install(selector):
-    records = run_native(['claude', 'plugin', 'list', '--json'], json_output=True)
+def claude_user_install(selector, timeout_seconds):
+    records = run_native(['claude', 'plugin', 'list', '--json'], json_output=True, timeout_seconds=timeout_seconds)
     if not isinstance(records, list) or any(not isinstance(row, dict) for row in records):
         raise ValueError('Native Claude inventory must be a JSON array; inspect claude plugin list --json')
     matches = [row for row in records if row.get('id') == selector and row.get('scope') == 'user']
@@ -146,7 +154,7 @@ def claude_user_install(selector):
     return record
 
 
-def update(source, installed, harness, marketplace):
+def update(source, installed, harness, marketplace, timeout_seconds=DEFAULT_NATIVE_TIMEOUT_SECONDS):
     # Native managers own install state. The verifier owns the success condition.
     _, name, version = metadata(source)
     if git(source, 'status', '--porcelain', '--', '.'):
@@ -154,18 +162,18 @@ def update(source, installed, harness, marketplace):
     expected_commit = git(source, 'rev-parse', 'HEAD')
     selector = f'{name}@{marketplace}'
     if harness == 'claude':
-        before = claude_user_install(selector)
+        before = claude_user_install(selector, timeout_seconds)
         if Path(before['installPath']).resolve() != installed:
             raise ValueError(f'{selector}: user installation does not match --installed; supply its user-scoped installPath')
-        run_native(['claude', 'plugin', 'marketplace', 'update', marketplace])
-        run_native(['claude', 'plugin', 'update', selector, '--scope', 'user', '--json'])
-        current = claude_user_install(selector)
+        run_native(['claude', 'plugin', 'marketplace', 'update', marketplace], timeout_seconds=timeout_seconds)
+        run_native(['claude', 'plugin', 'update', selector, '--scope', 'user', '--json'], timeout_seconds=timeout_seconds)
+        current = claude_user_install(selector, timeout_seconds)
         if current.get('version') != version:
             raise ValueError(f'{selector}: user installation version differs from source {version}; inspect the native inventory')
         current_path = Path(current['installPath']).resolve()
     else:
-        run_native(['codex', 'plugin', 'marketplace', 'upgrade', marketplace, '--json'])
-        current = run_native(['codex', 'plugin', 'add', selector, '--json'], json_output=True)
+        run_native(['codex', 'plugin', 'marketplace', 'upgrade', marketplace, '--json'], timeout_seconds=timeout_seconds)
+        current = run_native(['codex', 'plugin', 'add', selector, '--json'], json_output=True, timeout_seconds=timeout_seconds)
         if (not isinstance(current, dict) or current.get('pluginId') != selector
                 or current.get('name') != name or current.get('marketplaceName') != marketplace
                 or current.get('version') != version):
@@ -177,6 +185,16 @@ def update(source, installed, harness, marketplace):
     if git(source, 'rev-parse', 'HEAD') != expected_commit:
         raise ValueError('Expected source changed during update; use a clean checkout of the intended release')
     return verify(source, current_path, harness)
+
+
+def positive_timeout(value):
+    try:
+        seconds = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError('timeout must be a positive finite number') from None
+    if not math.isfinite(seconds) or seconds <= 0:
+        raise argparse.ArgumentTypeError('timeout must be a positive finite number')
+    return seconds
 
 
 def main():
@@ -192,12 +210,14 @@ def main():
         install.add_argument('--harness', choices=['claude', 'codex'], required=True)
         if mode == 'update':
             install.add_argument('--marketplace', required=True)
+            install.add_argument('--timeout-seconds', type=positive_timeout, default=DEFAULT_NATIVE_TIMEOUT_SECONDS,
+                                 help='per-native-command timeout in seconds (default: %(default)s)')
     args = parser.parse_args()
     try:
         if args.command == 'release':
             result = release(args.repo.resolve(), args.base)
         elif args.command == 'update':
-            result = update(args.source.resolve(), args.installed.resolve(), args.harness, args.marketplace)
+            result = update(args.source.resolve(), args.installed.resolve(), args.harness, args.marketplace, args.timeout_seconds)
         else:
             result = verify(args.source.resolve(), args.installed.resolve(), args.harness)
         print(json.dumps(result))

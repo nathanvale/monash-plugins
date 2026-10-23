@@ -114,6 +114,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import time
 plan = json.loads(Path(os.environ['NATIVE_PLAN']).read_text())
 log = Path(os.environ['NATIVE_LOG'])
 index = len(log.read_text().splitlines())
@@ -122,6 +123,7 @@ with log.open('a') as output:
 if index >= len(plan) or sys.argv[1:] != plan[index]['args']:
     sys.exit(97)
 step = plan[index]
+time.sleep(step.get('sleep', 0))
 print(step.get('stdout', ''))
 sys.exit(step.get('code', 0))
 """)
@@ -130,10 +132,10 @@ sys.exit(step.get('code', 0))
                            'NATIVE_PLAN': str(plan), 'NATIVE_LOG': str(log)}
         self.native_log = log
 
-    def update(self, harness):
+    def update(self, harness, *extra):
         argv = [sys.executable, str(CLI), 'update', '--source', str(self.source),
-                '--installed', str(self.installed), '--harness', harness, '--marketplace', 'fixture']
-        result = subprocess.run(argv, env=self.native_env, capture_output=True, text=True)
+                '--installed', str(self.installed), '--harness', harness, '--marketplace', 'fixture', *extra]
+        result = subprocess.run(argv, env=self.native_env, capture_output=True, text=True, timeout=3)
         self.assertEqual(result.stderr, '')
         return result.returncode, json.loads(result.stdout)
 
@@ -285,6 +287,37 @@ sys.exit(step.get('code', 0))
                     self.assertIn('Native update failed', result['error'])
                     self.assertIn(' '.join(steps[index]['args'][:3]), result['error'])
                     self.assertEqual(self.recorded_commands(), [step['args'] for step in steps[:index + 1]])
+
+    def test_native_timeout_reports_unknown_outcome_and_stops_next_command(self):
+        for harness in ('codex', 'claude'):
+            steps = self.native_steps(harness)
+            for index in range(len(steps)):
+                with self.subTest(harness=harness, stage=index):
+                    slow_steps = [dict(step) for step in steps]
+                    slow_steps[index]['sleep'] = 2
+                    self.native(harness, slow_steps)
+                    code, result = self.update(harness, '--timeout-seconds', '0.5')
+                    self.assertEqual(code, 1)
+                    self.assertEqual(result['status'], 'failed')
+                    self.assertIn('Native update timed out', result['error'])
+                    self.assertIn(' '.join([harness, *steps[index]['args']]), result['error'])
+                    self.assertIn('outcome is unknown', result['error'])
+                    self.assertIn('Inspect native state before retrying', result['error'])
+                    self.assertEqual(self.recorded_commands(), [step['args'] for step in steps[:index + 1]])
+
+    def test_update_rejects_nonfinite_or_nonpositive_timeout_before_native_commands(self):
+        self.native('codex', self.native_steps('codex'))
+        for value in ('nan', 'inf', '-inf', '0', '-1', 'not-a-number'):
+            with self.subTest(timeout=value):
+                result = subprocess.run(
+                    [sys.executable, str(CLI), 'update', '--source', str(self.source),
+                     '--installed', str(self.installed), '--harness', 'codex',
+                     '--marketplace', 'fixture', f'--timeout-seconds={value}'],
+                    env=self.native_env, capture_output=True, text=True, timeout=3)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn('timeout must be a positive finite number', result.stderr)
+                self.assertEqual(result.stdout, '')
+                self.assertEqual(self.recorded_commands(), [])
 
     def test_update_rejects_invalid_native_json_and_identity(self):
         codex = json.loads(self.native_steps('codex')[-1]['stdout'])
