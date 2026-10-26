@@ -105,7 +105,7 @@ FAIL as FAIL.
     verification, steps 1 to 9, and hands back its receipts. One independent
     reviewer audits those receipts, then repeats a targeted critical lifecycle
     in its own fresh admitted worktree, session, port, browser and context
-    against the same candidate: bootstrap, Doctor start, readiness, the
+    against the same candidate: qualify bootstrap, Doctor start, readiness, the
     critical story and Docs renders with original screenshots, and teardown.
     The reviewer compares observations rather than trusting the author's
     server or screenshots, and reruns a full suite only for a gap the receipts
@@ -135,8 +135,9 @@ route run from plugin source:
 - Concurrent isolation on that candidate: two actors in separate worktrees,
   ports, Doctor sessions, browser processes and profiles kept live servers
   overlapping, and left no owned or sentinel port, tmux or process residue
-  after cleanup. An independent observer sampled the server and tmux overlap
-  and the separate browser processes; it did not witness simultaneous browser
+  after cleanup. An independent observer saw the separate browser processes
+  and profiles at the start barrier, then sampled server and tmux overlap;
+  it did not sample browsers continuously or witness simultaneous browser
   interactions. An earlier concurrent attempt failed a focus probe; that
   failure stays recorded.
 - The lean review split of step 10 on that candidate: one independent
