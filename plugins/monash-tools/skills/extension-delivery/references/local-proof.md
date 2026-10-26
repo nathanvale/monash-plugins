@@ -6,6 +6,17 @@ step ends on an observation bound to the candidate; a green process, HTTP
 response or index closes only its own row. Keep probe scripts and evidence
 outside the repository, with the private runtime evidence owner.
 
+## Task contract
+
+The lifecycle writes legitimate ignored runtime outputs into the proving
+worktree: installed dependencies, a Doctor-built `dist`, Storybook and
+optimizer caches and the Doctor session ledger. Run it as an ordinary
+verification task that admits those outputs; a research or report-only task
+whose contract forbids new files cannot host it. Keep authored source inside
+the task's own edit boundary. Report task completion and cleanup separately
+from the review verdict: a finished, cleaned-up task keeps a recorded review
+FAIL as FAIL.
+
 ## Start and read readiness
 
 1. Record the candidate (`git rev-parse HEAD` in the proving worktree) and the
@@ -90,23 +101,50 @@ outside the repository, with the private runtime evidence owner.
 9. Traces, HAR files and screenshots carry page content. Keep them with the
    private runtime evidence owner; put candidate, lockfile hash, story ID, URL,
    conditions, decoded dimensions and verdict in the handback.
-10. An independent reviewer repeats the full lifecycle, steps 1 to 9, in its
-    own admitted worktree, session, port, browser and context against the same
-    candidate, and compares observations rather than trusting the author's
-    server or screenshots.
+10. Split the proof between author and reviewer. The author runs the full
+    verification, steps 1 to 9, and hands back its receipts. One independent
+    reviewer audits those receipts, then repeats a targeted critical lifecycle
+    in its own fresh admitted worktree, session, port, browser and context
+    against the same candidate: bootstrap, Doctor start, readiness, the
+    critical story and Docs renders with original screenshots, and teardown.
+    The reviewer compares observations rather than trusting the author's
+    server or screenshots, and reruns a full suite only for a gap the receipts
+    leave open.
 
 ## Qualification limits
 
-This route has proved, against one SDK candidate with receipts held privately:
-Doctor-owned startup on an explicit port, refusal of a foreign non-Storybook
-port with that process preserved, separate author and reviewer browsers on a
-real indexed story, DOM visibility, focusability and geometry, isolated
-storage, PNG signature and decoded viewport × DPR dimensions, ARIA snapshots
-and traces, browser teardown, exact session, port and ledger cleanup with other
-sessions preserved, and the same cleanup after a deliberate failure thrown once
-one browser was open. A manifest-readiness failure after a ready start was
-observed separately and stopped with cleanup. Still open, and reported as gaps
-rather than assumed: Doctor's build-gated start followed by rendered proof
-and teardown on a fresh bootstrapped worktree, signal or interruption cleanup,
-concurrent worktree isolation, all-pages consistency, axe coverage, true browser zoom, hosted
-behaviour and manual or recipient acceptance.
+This route has proved the following, with receipts held privately and the
+route run from plugin source:
+
+- On one SDK candidate: Doctor-owned startup on an explicit port, refusal of a
+  foreign non-Storybook port with that process preserved, separate author and
+  reviewer browsers on a real indexed story, DOM visibility, focusability and
+  geometry, isolated storage, PNG signature and decoded viewport × DPR
+  dimensions, ARIA snapshots and traces, browser teardown, exact session, port
+  and ledger cleanup with other sessions preserved, and the same cleanup after
+  a deliberate failure thrown once one browser was open. A manifest-readiness
+  failure after a ready start was observed separately and stopped with
+  cleanup.
+- On a later candidate, from fresh bootstrapped worktrees whose MRDS `dist`
+  was absent before start: Doctor's build-gated start
+  (`workspace_dependency_built`), foreign-port refusal, the components
+  manifest read before any browser, visible story and Docs renders with
+  optimized dependency requests returning 200, real Tab focus, original
+  device-scale PNGs, traces, and teardown after both a normal finish and a
+  deliberate ordinary thrown error.
+- Concurrent isolation on that candidate: two actors in separate worktrees,
+  ports, Doctor sessions, browser processes and profiles kept live servers
+  overlapping, and left no owned or sentinel port, tmux or process residue
+  after cleanup. An independent observer sampled the server and tmux overlap
+  and the separate browser processes; it did not witness simultaneous browser
+  interactions. An earlier concurrent attempt failed a focus probe; that
+  failure stays recorded.
+- The lean review split of step 10 on that candidate: one independent
+  reviewer audited both actors' receipts and repeated the targeted lifecycle
+  in its own fresh worktree, port and browser with no failures, and its
+  original images were inspected.
+
+Still open, and reported as gaps rather than assumed: signal or interruption
+cleanup, all-pages consistency, axe coverage, true browser zoom, hosted or
+signed-in behaviour, manual or recipient acceptance, a successful native
+Projects task lifecycle, and any installed or released plugin copy.

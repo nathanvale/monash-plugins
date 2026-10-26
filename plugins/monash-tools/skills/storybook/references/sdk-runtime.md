@@ -53,6 +53,11 @@ URL or changing a session. Standalone targets use their owning runtime procedure
    current help and record that preparation. A manager or `/index.json` reached after a manual
    workspace build or resolver alias proves that prepared candidate, not a
    repaired start; the handback names the preparation that ran.
+   Each worktree builds its own `dist`, so concurrent actors in separate
+   worktrees each run their own build-gated start; the session rules in
+   [SKILL Run step 3](../SKILL.md#run) still apply. What the build-gated start
+   has proved through rendered proof and teardown is listed under
+   [qualification limits](../../extension-delivery/references/local-proof.md#qualification-limits).
 5. For collisions, stale sessions or manager/theme changes, follow the named
    diagnostic repair through the actual owner under the
    [common session and candidate rules](../SKILL.md#run), Run step 3. Re-run
