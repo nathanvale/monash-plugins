@@ -9,7 +9,12 @@ outside the repository, with the private runtime evidence owner.
 ## Start and read readiness
 
 1. Record the candidate (`git rev-parse HEAD` in the proving worktree) and the
-   lockfile hash. Resolve the pinned Playwright and browser from that worktree:
+   lockfile hash. Prove from a worktree at its admitted `~/code` path and
+   complete the SDK's qualified fresh-worktree bootstrap there first; the
+   pinned Playwright and workspace packages resolve only from an installed
+   worktree, and a clone under a private temporary directory stops Doctor's
+   tmux start at the tool-trust prompt. Resolve the pinned Playwright and
+   browser from that worktree:
    `pnpm -C packages/portal-ui exec playwright --version` and
    `pnpm -C packages/portal-ui exec playwright install --dry-run chromium`
    report the version and install location without downloading. A missing
@@ -22,7 +27,10 @@ outside the repository, with the private runtime evidence owner.
    `used_tmux: false`) and otherwise returns `blocked` with
    `storybook_port_occupied`, leaving that process running. A reused service
    grants no ownership without the exact worktree, task, start identity and
-   ledger evidence; for an owned proof choose another port.
+   ledger evidence; for an owned proof choose another port. Workspace
+   prerequisites follow that selection's start rule: record a prerequisite
+   refusal, an informational `workspace_dependency_built`, or any manual
+   workspace preparation that preceded the start, as its own row.
 3. Readiness has two parts: Doctor's `doctor --url <started url>` status and
    findings, and the real `/index.json` containing the exact story or Docs ID.
    Disclose optional findings such as `storybook_manifests_unavailable`,
@@ -83,7 +91,7 @@ outside the repository, with the private runtime evidence owner.
    private runtime evidence owner; put candidate, lockfile hash, story ID, URL,
    conditions, decoded dimensions and verdict in the handback.
 10. An independent reviewer repeats the full lifecycle, steps 1 to 9, in its
-    own worktree, session, port, browser and context against the same
+    own admitted worktree, session, port, browser and context against the same
     candidate, and compares observations rather than trusting the author's
     server or screenshots.
 
@@ -98,6 +106,7 @@ and traces, browser teardown, exact session, port and ledger cleanup with other
 sessions preserved, and the same cleanup after a deliberate failure thrown once
 one browser was open. A manifest-readiness failure after a ready start was
 observed separately and stopped with cleanup. Still open, and reported as gaps
-rather than assumed: signal or interruption cleanup, concurrent worktree
-isolation, all-pages consistency, axe coverage, true browser zoom, hosted
+rather than assumed: Doctor's build-gated start followed by rendered proof
+and teardown on a fresh bootstrapped worktree, signal or interruption cleanup,
+concurrent worktree isolation, all-pages consistency, axe coverage, true browser zoom, hosted
 behaviour and manual or recipient acceptance.
