@@ -145,8 +145,16 @@ route run from plugin source:
   its final attempt passed in its own fresh worktree, port and browser, and
   its original images were inspected. An earlier reviewer attempt failed on a
   probe capture fault; that failure stays recorded.
+- A successful native Projects lifecycle on that candidate: a later ordinary
+  native task, with runtime outputs allowed, used a Pi worker for the actual
+  browser lifecycle. Its targeted native Pi review audited that task's
+  receipts and carried the same-source independent browser proof above; it
+  did not repeat browser actions itself. The normal native check and review
+  passed, then Projects removed the task worktree, as independently read back.
+  An earlier native task's review FAIL and an earlier worker run's recorder
+  defect stay recorded.
 
 Still open, and reported as gaps rather than assumed: signal or interruption
 cleanup, all-pages consistency, axe coverage, true browser zoom, hosted or
-signed-in behaviour, manual or recipient acceptance, a successful native
-Projects task lifecycle, and any installed or released plugin copy.
+signed-in behaviour, manual or recipient acceptance, and any installed or
+released plugin copy.
