@@ -141,9 +141,10 @@ route run from plugin source:
   interactions. An earlier concurrent attempt failed a focus probe; that
   failure stays recorded.
 - The lean review split of step 10 on that candidate: one independent
-  reviewer audited both actors' receipts and repeated the targeted lifecycle
-  in its own fresh worktree, port and browser with no failures, and its
-  original images were inspected.
+  reviewer audited both actors' receipts and repeated the targeted lifecycle;
+  its final attempt passed in its own fresh worktree, port and browser, and
+  its original images were inspected. An earlier reviewer attempt failed on a
+  probe capture fault; that failure stays recorded.
 
 Still open, and reported as gaps rather than assumed: signal or interruption
 cleanup, all-pages consistency, axe coverage, true browser zoom, hosted or
