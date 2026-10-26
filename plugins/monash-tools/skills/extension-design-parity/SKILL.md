@@ -20,8 +20,10 @@ per-row evidence to the frontend or verification coordinator.
 3. Figma owns composition, content, spacing and placement; canonical Portal UI
    stories own shared appearance/behaviour. Return source conflicts to their
    owner. Read exact Figma/native assets via [owners](../extension-delivery/references/owners.md)
-   and use [native browser work](../extension-delivery/references/browser.md).
-   An unequipped actor returns a bounded request to Codex.
+   and route rendered observation through
+   [browser proof routing](../extension-delivery/references/browser.md): the
+   comparing actor observes a local candidate headlessly; hosted candidates
+   return a bounded request to the native signed-in owner.
 
 ## Measure and attribute
 

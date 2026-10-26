@@ -55,8 +55,9 @@ caller services. Independent Figma presentation and fixtures remain with
    integration examples. Simulated submission proves the callback path only.
 9. Run focused checks for validation, conditional/step transitions, retention,
    pending/error/success and callbacks; inspect names, error association, focus
-   and keyboard use. For live proof, read [browser routing](../extension-delivery/references/browser.md)
-   and use its one native Codex owner on the selected local or signed-in host.
+   and keyboard use. For rendered proof, read [browser proof routing](../extension-delivery/references/browser.md):
+   this unit proves fixture-backed states headlessly; signed-in host proof
+   keeps its one native owner.
 10. Prove real presentation accepts supplied values/callbacks without fixture
     controllers or backend imports.
 

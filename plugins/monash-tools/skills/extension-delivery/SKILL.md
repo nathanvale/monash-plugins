@@ -41,9 +41,10 @@ source boundary. Select the skill that owns the requested result:
 | Explicitly requested session retrospective | [extension-retro](../extension-retro/SKILL.md) |
 
 Forms and live data hold only their dependent integration; admitted presentation
-and fixtures can continue. Read [native browser work](references/browser.md)
-when live proof is needed. An unequipped actor returns a bounded proof request
-to the equipped Codex owner.
+and fixtures can continue. Read [browser proof routing](references/browser.md)
+when rendered proof is needed: local unauthenticated proof runs headlessly from
+the proving actor's own worktree; signed-in and hosted proof returns a bounded
+request to the equipped native owner.
 
 ## Continue and finish the phase
 
@@ -61,7 +62,7 @@ resolve BA, UX/UI contributors and delivery squad from evidence.
 
 Use the caller's repository, vault and coordination rules. Planning and retros
 stay read-only unless changes were requested. Delegate only with authority and
-compatible scopes; browser work stays with the equipped Codex owner. Carry
+compatible scopes; signed-in browser work stays with the equipped Codex owner. Carry
 existing scoped deployment/release authority and keep publication in foreground.
 
 Finish when the requested phase produces its result. Return candidate, evidence

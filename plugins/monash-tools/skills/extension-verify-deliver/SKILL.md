@@ -29,17 +29,19 @@ and [proof boundaries](references/proof.md) when qualifying or packaging.
    and diagnose their cause before repair/retry. When changing shared source
    pins or bootstrap, include affected consumers and the actual shared
    build graph/toolchain in the scoped proof.
-4. Follow [native browser work](../extension-delivery/references/browser.md)
-   with one equipped Codex owner. Persistent hosted work uses existing signed-in
-   Monash Chrome; local proof uses its selected native surface. Keep missing
-   capability explicit. Storybook proof consumes [storybook](../storybook/SKILL.md)
+4. Follow [browser proof routing](../extension-delivery/references/browser.md).
+   Local unauthenticated proof runs headlessly from the qualifying actor's own
+   worktree, process and port; persistent hosted work uses existing signed-in
+   Monash Chrome through its one equipped owner. Keep missing capability
+   explicit. Storybook proof consumes [storybook](../storybook/SKILL.md)
    handback and revalidates target/URL/candidate; hosted proof has its own target.
 5. Exercise callbacks, visible outcomes, connected journeys and real navigation.
    Record source frame, fixture/tier, actual viewport, zoom and capture scale
    with screenshots and measurements. Check responsive fit, keyboard order,
    focus, names, labels, errors and axe.
 6. Obtain real observations and reviewer identity separately for manual
-   screen-reader speech, hosted Experience behaviour and recipient acceptance.
+   screen-reader speech, native OS dialogs, authentication or device trust,
+   hosted Experience behaviour and recipient acceptance.
    Preserve source conflicts and measured residuals with their owners. A green
    build, HTTP response or axe check closes only its own scope.
 

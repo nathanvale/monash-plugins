@@ -23,25 +23,30 @@ publication, apply [page consistency](references/page-consistency.md).
    only task-owned sessions; attached/unowned sessions, including other humans'
    or agents', stay running.
    Prove rendered candidate separately from process tracking. After restart,
-   absent or unproved hot reload, have the browser owner reload through the
-   native API and verify the rendered candidate.
-4. Give the equipped Codex owner candidate, URL/story, state, viewport, action
-   and expected observation through [native browser work](../extension-delivery/references/browser.md).
-   Honour `@Chrome` locally and preserve its signed-in session; otherwise
-   suitable local work can use native in-app browsing. One browser operator
-   sequences actions while source workers use owned ports independently.
+   absent or unproved hot reload, reload the page in the proving browser and
+   verify the rendered candidate.
+4. Route rendered inspection through [browser proof routing](../extension-delivery/references/browser.md).
+   Local manager, Docs, sidebar, copy and interaction inspection of an
+   unauthenticated candidate runs with the repository-pinned headless
+   Playwright from this task's worktree, process and port under
+   [local headless proof](../extension-delivery/references/local-proof.md):
+   actual index IDs, explicit URLs, own browser context. Health or
+   `/index.json` alone proves no rendered page. Honour `@Chrome` and signed-in
+   or hosted targets through their native owner, who sequences that browser
+   while source workers use owned ports independently.
 5. Discover optional native Storybook MCP tools/schemas before calls; SDK
    `mcp-call` provides serial transport. Inspect actual index/docs. Missing
    `/mcp` may leave usable `data.session`; missing addon/config may return
-   `session: null`. Then observe the exact target natively and retain the
-   MCP failure and actual Doctor status. Install MCP only when in scope.
+   `session: null`. Then observe the exact target through step 4 and retain
+   the MCP or manifest finding beside the actual Doctor status as its own row.
+   Install MCP only when in scope.
 6. Run requested focused interaction/accessibility/registry checks. In SDK,
    discover `run-storybook-tests --help` and `check-agent-registry --help`
    through the Portal UI front door and actual package runner.
-7. Retain sessions for review or close only task-owned sessions when done.
-   Inside a herdr-projects board task, close task-owned sessions before the turn
-   ends unless a review is explicitly in progress: a running session keeps the
-   task's space and worktree from being cleaned up.
+7. Close task-owned sessions and proof browsers when done; retain a session
+   only while a review explicitly keeps it, naming who closes it. Inside a
+   herdr-projects board task, close them before the turn ends: a running
+   session keeps the task's space and worktree from being cleaned up.
    File Doctor `issue` friction only when its destination is in scope;
    otherwise return the finding.
 
