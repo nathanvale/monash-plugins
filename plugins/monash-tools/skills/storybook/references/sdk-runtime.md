@@ -36,8 +36,9 @@ URL or changing a session. Standalone targets use their owning runtime procedure
    resolved, workspace install and the EN02 consumer's separate install)
    before the first start. Report an unresolved tool-trust prompt as a
    prerequisite gap and leave global trust settings as found. `start` then
-   gates in order, and every refusal is `blocked` with `started: false`, no
-   session and no ledger row: port inspection
+   gates in order; each listed prerequisite refusal is `blocked` with
+   `started: false` and creates no new session or ledger row, preserving
+   existing rows and processes: port inspection
    (`port_inspection_unavailable`, every start), the occupied-port rule
    above, tmux, then the workspace build for targets linking
    `@monash/react-design-system` through `workspace:` when its declared
@@ -48,8 +49,8 @@ URL or changing a session. Standalone targets use their owning runtime procedure
    owners from `help start`. Because a start may run that build, give it the
    host's existing long-operation handling; a reused healthy port and
    standalone targets skip the build. Read `help start` on the proving
-   candidate: an older candidate lacks these gates and fails without naming
-   the prerequisite. A manager or `/index.json` reached after a manual
+   candidate: older candidates may require manual preparation; read their
+   current help and record that preparation. A manager or `/index.json` reached after a manual
    workspace build or resolver alias proves that prepared candidate, not a
    repaired start; the handback names the preparation that ran.
 5. For collisions, stale sessions or manager/theme changes, follow the named

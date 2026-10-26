@@ -9,12 +9,12 @@ outside the repository, with the private runtime evidence owner.
 ## Start and read readiness
 
 1. Record the candidate (`git rev-parse HEAD` in the proving worktree) and the
-   lockfile hash. Prove from a worktree at its admitted `~/code` path and
-   complete the SDK's qualified fresh-worktree bootstrap there first; the
-   pinned Playwright and workspace packages resolve only from an installed
-   worktree, and a clone under a private temporary directory stops Doctor's
-   tmux start at the tool-trust prompt. Resolve the pinned Playwright and
-   browser from that worktree:
+   lockfile hash. Prove from an admitted worktree and complete the SDK's
+   qualified fresh-worktree bootstrap there first; the pinned Playwright and
+   workspace packages resolve only from an installed worktree, and a
+   temporary clone may trigger the host's tool-trust prompt, resolved through
+   the repository bootstrap owner. Resolve the pinned Playwright and browser
+   from that worktree:
    `pnpm -C packages/portal-ui exec playwright --version` and
    `pnpm -C packages/portal-ui exec playwright install --dry-run chromium`
    report the version and install location without downloading. A missing
