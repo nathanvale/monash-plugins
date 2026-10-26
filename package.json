@@ -1,0 +1,9 @@
+{
+  "name": "@monash-plugins/pi-monash-tools",
+  "private": true,
+  "pi": {
+    "skills": [
+      "./plugins/monash-tools/skills/bitbucket"
+    ]
+  }
+}
