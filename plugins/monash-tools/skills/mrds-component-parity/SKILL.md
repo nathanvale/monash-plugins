@@ -45,15 +45,18 @@ both real components with equivalent inputs. Cover required default, interactive
 disabled, loading and responsive states; simulated pseudo-states prove visuals only.
 
 Compare screenshots, rendered bounds and computed styles for every specimen.
-For overlays, portals, responsive matrices or near-match reports, apply
-[state and geometry proof](references/state-geometry.md). Declare one symmetric
-tolerance and retain both whole-matrix and affected-state evidence.
+Apply [spacing measurements](references/state-geometry.md#spacing-measurements)
+to every comparison before judging parity. For overlays, portals, responsive
+matrices or near-match reports, also apply the state evidence in that reference.
+Retain both whole-matrix and affected-state evidence.
 
 ## Return readiness
 
 Return component/story identities, versions/bytes, state verdicts, public API
-and override proof, evidence, constrained accepted differences, unresolved
-findings and owners. Distinguish visual fit, behaviour, supported host proof
+and override proof, spacing rows with signed deltas and agreed tolerances,
+evidence, constrained accepted differences, unresolved findings and owners.
+Keep missing measurements or undecided tolerances incomplete.
+Distinguish visual fit, behaviour, supported host proof
 and packaged-consumer readiness.
 
 Shared failures go through MRDS feedback with minimal reproduction, expected
