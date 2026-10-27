@@ -28,6 +28,8 @@ per-row evidence to the frontend or verification coordinator.
 4. Match content, state and responsive conditions. Record source dimensions,
    actual viewport, zoom and capture scale separately. Resolve Storybook URL
    through its runtime owner and confirm loaded fonts/assets before capture.
+   Before judging parity, apply [spacing measurements](../mrds-component-parity/references/state-geometry.md#spacing-measurements)
+   for agreed tolerances, typography, nested gaps and cumulative vertical drift.
 5. Inspect screenshots and DOM-backed geometry/styles for layout, wrapping,
    typography, assets, copy and destinations. Exercise required outcomes and
    connected return/edit/resume paths. Keep keyboard/accessibility observations
@@ -48,8 +50,10 @@ per-row evidence to the frontend or verification coordinator.
 
 Return packet/reference/candidate/dependency identities and route/story, each
 state's conditions and evidence, passing/failed/partial/unobserved criteria,
-measured residuals and each finding's owner/repair/next proof. Store readable
-conclusions through the packet write route and raw receipts privately. Preserve
+measurement rows with signed deltas and agreed tolerances, measured residuals
+and each finding's owner/repair/next proof. Keep missing measurements or undecided
+tolerances incomplete. Store readable conclusions through the packet write route
+and raw receipts privately. Preserve
 prior findings/proof across successor candidates.
 
 End with comparison evidence. Required review, commit, packaging and acceptance
