@@ -13,10 +13,11 @@ and [proof boundaries](references/proof.md) when qualifying or packaging.
 
 1. Refresh packet criteria, source/diff, dependency archive hash, runtime
    versions and destinations. Carry existing scoped publication authority.
-   Final qualification/delivery needs retained passing whole-packet
+   Final qualification/delivery needs retained passing scoped
    [preparation readiness](../extension-packet/SKILL.md#preparation-readiness)
    for this revision/scope. Without it, final verdict stays incomplete;
-   already authorised bounded checks or preview packaging/deployment may
+   open questions excluded from this iteration remain visible and do not
+   invalidate its supported handover. Already authorised bounded checks or preview packaging/deployment may
    proceed with the gap disclosed.
 2. Discover actual generators, package commands, browser capability and
    deployment contracts. Reuse these owners. Bind all states, responsive tiers,
@@ -56,6 +57,8 @@ an authorised preview's open acceptance rows explicit.
 For requested deployment/publication, read [publication custody](references/publication.md)
 before preparing the approval decision or performing a remote effect. Keep
 publication within the caller's existing scoped authority and foreground owner.
+For Slack handover, follow
+[delivery communications](../extension-delivery/references/communications.md#prepare-and-send).
 
 Finish at the requested boundary: evidence verdict for verification, prepared
 archives for packaging, receipts for performed publication. Report prepared,

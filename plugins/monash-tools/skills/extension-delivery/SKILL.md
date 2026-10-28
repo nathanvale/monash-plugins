@@ -9,17 +9,59 @@ Start with the named extension and Figma source, or continue the existing
 packet at the requested phase. EN01 counts, models and release approvals are
 historical examples.
 
-For a bare invocation, ask: "Which extension are we starting (name or ID), and
-what is its Figma link? Meeting notes, a recording or transcript, and a handover
-deadline are optional." Reuse supplied answers; ask only for missing required
-inputs. For a continuation, resolve its retained packet and sources. Confirm
-the target if unrelated session context leaves it ambiguous.
+## Reconcile new or existing work
 
-For a new delivery, invoke `extension-packet` and retain its
-[preparation readiness](../extension-packet/SKILL.md#preparation-readiness).
-End there when preparation alone was requested. Before authorised implementation,
-complete [frontend admission](../extension-frontend/SKILL.md#admit-the-unit),
-including its version-gated dispatch route.
+Resolve these inputs from the request and existing sources:
+
+| Input | Resolve |
+| --- | --- |
+| Extension | Name/ID or existing packet; confirm ambiguity before effects |
+| Requested outcome | Build, change, verify or deliver, and the intended boundary |
+| Source evidence | Relevant Jira/ACs, Figma, complete meeting, screenshots or decisions |
+| Handover target | Deadline and audience/destinations when supplied or already agreed |
+
+For a new extension, establish canonical design/source identity before its
+source-dependent work. For an existing extension, find its packet, accepted
+decisions, code, task owners and delivered proof yourself; do not ask Nathan
+to supply them again. Reconcile incoming evidence against that baseline and
+reuse unchanged evidence after identity checks. Ask only for missing inputs
+that affect the requested outcome. Record other gaps as open questions and
+continue independently supported work.
+
+Invoke `extension-packet` for a new packet or a scoped revision. Keep unanswered
+requirements as open questions with source, affected behaviour and an owner.
+Continue supported Storybook and handover work with explicit exclusions; an
+answer can enter a later iteration. Hold only a dependent behaviour whose
+contract cannot yet be defined, rather than inventing policy.
+
+Use installed `to-tickets` to present new scope and its outcome-based DAG once:
+numbered slices, acceptance, actual blocking edges, path ownership, open
+questions and handover boundary. Reconcile existing tasks before proposing new
+ones. Obtain approval before publishing or dispatching new scope. Preserve that
+approval and keep ready work moving through existing owners within its actual
+authority and expiry. Routine repairs, checks, dependency reconciliation and
+review corrections do not require another scope decision. Return only material
+product changes, added scope, changed publication commitments or missing
+authority for a new decision.
+
+For authorised implementation, complete
+[frontend admission](../extension-frontend/SKILL.md#admit-the-unit), including its
+version-gated dispatch route. End at preparation when that is the request.
+
+## Set the delivery boundary
+
+Unless the request sets another boundary, propose a qualified frontend handover:
+independently reviewed source, source-bound Storybook, deterministic ZIP,
+manifest, receipt and migration guide, and clean documented npm
+install/build/render/copy proof. Keep backend, live host and named-recipient
+acceptance separate unless included. Finish Slack handover through
+[delivery communications](references/communications.md#prepare-and-send),
+including exact-message approval and persisted send proof.
+
+Keep one critical-path forecast with the existing coordinator. If the agreed
+scope becomes infeasible by the deadline, present the smallest qualified
+handover and explicit exclusions early. Nathan decides a scope reduction;
+preserve unfinished work and open questions for the next iteration.
 
 ## Route the work
 
@@ -38,7 +80,7 @@ source boundary. Select the skill that owns the requested result:
 | Accepted form state and action bindings | [extension-forms](../extension-forms/SKILL.md) |
 | Contracted live transport and query state | [extension-data](../extension-data/SKILL.md) |
 | Shared component public-contract and visual proof | [mrds-component-parity](../mrds-component-parity/SKILL.md) |
-| Explicitly requested session retrospective | [extension-retro](../extension-retro/SKILL.md) |
+| Requested session or completion retrospective | [extension-retro](../extension-retro/SKILL.md) |
 
 Forms and live data hold only their dependent integration; admitted presentation
 and fixtures can continue. Read [native browser work](references/browser.md)
@@ -63,6 +105,9 @@ Use the caller's repository, vault and coordination rules. Planning and retros
 stay read-only unless changes were requested. Delegate only with authority and
 compatible scopes; browser work stays with the equipped Codex owner. Carry
 existing scoped deployment/release authority and keep publication in foreground.
+
+Use authorised completion retros on real work to improve the existing owners;
+a separate replay campaign or benchmark is not a delivery prerequisite.
 
 Finish when the requested phase produces its result. Return candidate, evidence
 verdict, remaining rows and next owner; distinguish implemented, tested,
