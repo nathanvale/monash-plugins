@@ -34,9 +34,10 @@ reference owns the procedure, not a permanent roster.
 6. Use the requested review surface. When Storybook Docs are canonical, keep
    the announcement and review links there; introduce an Experience/MATest
    deployment only when it is part of the requested delivery scope.
-7. Show exact final Slack text with verified current artifact, preview and guide
-   links for message approval. Reuse an existing approval when that exact text,
-   links and destination still match; changed content returns for approval.
+7. Show exact final Slack text with verified current links relevant to the
+   requested checkpoint for message approval. Reuse an existing approval when
+   that exact text, links and destination still match; changed content returns
+   for approval.
    Apply scoped message authority through the supported messaging owner. Keep external messages in the foreground. On authentication or
    capability failure, preserve the prepared text and exact unresolved
    destination, report the repair and continue independent delivery work.

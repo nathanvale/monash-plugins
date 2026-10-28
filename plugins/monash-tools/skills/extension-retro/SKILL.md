@@ -12,8 +12,10 @@ its relevant reviewer sessions once, keyed by task, final candidate and review
 history. Reuse prior analysis and inspect only new deltas; keep pending items
 with the existing monitor. Learning must not hold qualified delivery. Resolve and
 read Matt Pocock's installed `retro` via [owners](../extension-delivery/references/owners.md).
-Its installation remains under `npx skills`; apply upstream guidance directly
-if this harness cannot invoke it.
+If the installed guidance is unavailable, return a bounded handback and continue
+independent delivery. Installation remains a separate action through the caller's
+`npx skills` owner and authority. If this harness cannot invoke the skill, apply
+the available installed guidance directly.
 
 1. Locate named session logs, packet Git history, implementation and exact
    delivery receipts. Stream relevant records from large logs. Exclude
