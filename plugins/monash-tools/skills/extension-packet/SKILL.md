@@ -15,7 +15,10 @@ packet material belongs in the configured vault; implementation belongs in code.
 1. Read [owners](../extension-delivery/references/owners.md), configured vault
    entry and workflow governance. Find the existing extension packet before
    proposing another owner.
-2. Record identity, Figma file, intended outcome and supplied material. Read the
+2. For an existing extension, reconcile the retained packet, accepted decisions,
+   current code and delivered proof with the new evidence. Preserve history and
+   revise only affected coverage and slices; do not restart completed intake.
+   Record identity, Figma file, intended outcome and supplied material. Read the
    complete relevant meeting if supplied; separate spoken decisions from open
    questions. Missing meetings hold only requirements that need them.
 3. Reuse retained evidence before new source reads. Use installed
@@ -55,6 +58,10 @@ has scope, source disposition, acceptance criteria, dependencies and ownership,
 and required preparation checks/reviews pass. Bind the verdict to the exact
 packet revision and name the first unit whose prerequisites pass.
 
+Judge readiness for the proposed iteration and its explicit exclusions. Keep
+unanswered requirements as source-linked open questions with owners for later
+iterations. They do not hold supported Storybook or handover slices.
+
 A later dependency hold may be specified in the roadmap. Missing slice
 definitions, source uncertainty preventing a required slice definition, or
 unmet first-unit prerequisites leave preparation incomplete. Return the held
@@ -67,7 +74,10 @@ Use installed `my-second-brain-playground:vault-steward` for exact paths:
 apply. If unavailable, return proposed changes and the limitation.
 
 Return revision, source/release identities, coverage/slice inventory, checks,
-prerequisites and next admitted unit. End at preparation unless implementation
+prerequisites and next admitted unit. Return new scope and the DAG through
+[extension-delivery](../extension-delivery/SKILL.md#reconcile-new-or-existing-work)
+for the one scope approval; reuse an existing approval when its scope and
+authority still match. End at preparation unless implementation
 is already authorised. A passing preparation result can enter
 `monash-tools:extension-frontend`; incomplete preparation returns its gaps
 without dispatch. Keep preparation, implementation and acceptance distinct.

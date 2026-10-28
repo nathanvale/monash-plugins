@@ -6,7 +6,11 @@ disable-model-invocation: true
 
 # Review a delivery session
 
-Run only on an explicit user request for a bounded retrospective. Resolve and
+Run on an explicit bounded retrospective request or a user-authorised
+completion loop. In a completion loop, inspect each newly completed author and
+its relevant reviewer sessions once, keyed by task, final candidate and review
+history. Reuse prior analysis and inspect only new deltas; keep pending items
+with the existing monitor. Learning must not hold qualified delivery. Resolve and
 read Matt Pocock's installed `retro` via [owners](../extension-delivery/references/owners.md).
 Its installation remains under `npx skills`; apply upstream guidance directly
 if this harness cannot invoke it.
@@ -32,5 +36,9 @@ if this harness cannot invoke it.
    Monash skills and executable owners.
 
 Finish with the reconstruction, ranked change proposals and unresolved evidence.
-Keep this analysis read-only until changes are requested. Authorised durable
+With existing scoped messaging authority, relay actionable lessons once to the
+existing owning coordinator; otherwise return the proposed handback. Distinguish
+proposed, acknowledged, implemented and verified adoption. Observe the recurrence
+check on the next comparable real task, without a separate replay campaign or
+unsupported speedup claim. Keep this analysis read-only until changes are requested. Authorised durable
 synthesis uses Vault Steward; raw session records stay in their private owner.

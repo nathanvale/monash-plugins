@@ -8,7 +8,7 @@ Claude installation: `/plugin install monash-tools --marketplace nathanvale/mona
 ## Extension handovers
 
 Start with [extension-delivery](skills/extension-delivery/SKILL.md). It routes
-Figma and optional meeting evidence into the existing vault packet, frontend,
+new or changed Jira, Figma and meeting evidence into the existing vault packet, frontend,
 Storybook, verification and delivery owners. Invoke a phase directly when its
 input already exists.
 
@@ -63,7 +63,8 @@ flowchart LR
   J -->|Exact released repair| C
 ```
 
-Invoke `extension-retro` when the user requests session mining. Delivery and
+Invoke `extension-retro` for requested session mining or an authorised completion
+loop. Improve through real work; no separate replay campaign is required. Delivery and
 acceptance retain their candidate-specific approval and evidence boundaries.
 
 ## Rebuilt integration skills

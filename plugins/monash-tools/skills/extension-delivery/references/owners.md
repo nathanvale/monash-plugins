@@ -17,6 +17,7 @@ routes work; each owner retains its procedure and executable contracts.
 | Storybook runtime | [storybook](../../storybook/SKILL.md) | Doctor diagnostics, owned parallel sessions, actual URL and affected checks |
 | Form behaviour | [extension-forms](../../extension-forms/SKILL.md) | Accepted validation, caller actions and public presentation composition |
 | Live data integration | [extension-data](../../extension-data/SKILL.md) | Admitted request contracts, query state and live integration proof |
+| Scope breakdown | Matt Pocock `to-tickets` | Present outcome slices and blocking edges for scope approval; use the configured tracker and existing task owners |
 | Herdr coordination | `herdr` and the caller's Herdr routing owner; on herdr-projects 1.x the machine's board is the scheduler | Revalidate existing actor identity, send only within authority, verify acknowledgement; on 1.x, check [board repo entries](#board-repo-entries) before dispatch |
 | Monash provider/model launch | `monash:monash-foundry` | Launcher capability only; retains its separately versioned source owner |
 | Browser proof | [Native browser work](browser.md) and Codex's current harness | Existing signed-in Monash Chrome for persistence; documented Playwright and DOM-backed observations |
