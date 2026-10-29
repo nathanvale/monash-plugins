@@ -5,6 +5,12 @@ description: "Start or resume a Monash extension delivery and route its next req
 
 # Coordinate an extension delivery
 
+## Next safe actions
+
+With no arguments, recover the extension and phase from the current request and
+existing packet. Ask for the extension identity only when it remains ambiguous.
+Default to source preparation until implementation is authorised.
+
 Start with the named extension and Figma source, or continue the existing
 packet at the requested phase. EN01 counts, models and release approvals are
 historical examples.
@@ -27,6 +33,11 @@ to supply them again. Reconcile incoming evidence against that baseline and
 reuse unchanged evidence after identity checks. Ask only for missing inputs
 that affect the requested outcome. Record other gaps as open questions and
 continue independently supported work.
+
+For Jira-backed intake, route the driver through `extension-packet` and its
+[Jira mining workflow](../extension-packet/references/jira-mining.md). Reconcile
+all relevant version and theming roots, child ACs and decision history with the
+meeting and exact designs before proposing scope; report retrieval gaps.
 
 Invoke `extension-packet` for a new packet or a scoped revision. Keep unanswered
 requirements as open questions with source, affected behaviour and an owner.
