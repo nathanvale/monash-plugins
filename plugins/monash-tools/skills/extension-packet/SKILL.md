@@ -18,13 +18,16 @@ packet material belongs in the configured vault; implementation belongs in code.
 2. For an existing extension, reconcile the retained packet, accepted decisions,
    current code and delivered proof with the new evidence. Preserve history and
    revise only affected coverage and slices; do not restart completed intake.
+   Compare new Figma evidence with the retained record through the
+   [re-intake steps](references/figma-intake.md#re-intake).
    Record identity, Figma file, intended outcome and supplied material. Read the
    complete relevant meeting if supplied; separate spoken decisions from open
    questions. Missing meetings hold only requirements that need them.
 3. Reuse retained evidence before new source reads. Use installed
-   `connectors:figma` for new reads. Preserve supplied images with original
-   provenance, stable names and hashes in their private source owner. Raw
-   provider replies stay in private runtime state.
+   `connectors:figma` for new reads and record each consumed read as a
+   [Figma intake record](references/figma-intake.md). Preserve supplied images
+   with original provenance, stable names and hashes in their private source
+   owner. Raw provider replies stay in private runtime state.
 4. Inventory journeys, states, cohorts, responsive variants, copy, destinations,
    assets and accessibility annotations. Bind every coverage row to exact
    frame/instance identities and retained source evidence or a named gap.
