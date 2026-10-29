@@ -23,7 +23,7 @@ Resolve these inputs from the request and existing sources:
 | --- | --- |
 | Extension | Name/ID or existing packet; confirm ambiguity before effects |
 | Requested outcome | Build, change, verify or deliver, and the intended boundary |
-| Source evidence | Relevant Jira/ACs, Figma, complete meeting, screenshots or decisions |
+| Source evidence | Jira/ACs, complete meeting notes, exact Figma and relevant Slack channels |
 | Handover target | Deadline and audience/destinations when supplied or already agreed |
 
 For a new extension, establish canonical design/source identity before its
@@ -34,10 +34,11 @@ reuse unchanged evidence after identity checks. Ask only for missing inputs
 that affect the requested outcome. Record other gaps as open questions and
 continue independently supported work.
 
-For Jira-backed intake, route the driver through `extension-packet` and its
-[Jira mining workflow](../extension-packet/references/jira-mining.md). Reconcile
-all relevant version and theming roots, child ACs and decision history with the
-meeting and exact designs before proposing scope; report retrieval gaps.
+On intake and resume, route the driver through `extension-packet` and its
+[source reconciliation workflow](../extension-packet/references/jira-mining.md).
+Account for Jira, meeting notes, exact Figma and Slack before proposing or
+revising scope. Reuse unchanged evidence after identity checks; refresh changed
+sources and record unavailable sources as gaps.
 
 Invoke `extension-packet` for a new packet or a scoped revision. Keep unanswered
 requirements as open questions with source, affected behaviour and an owner.

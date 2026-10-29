@@ -13,7 +13,8 @@ preparation and return source gaps without dispatching implementation.
 
 Turn the extension identity, canonical Figma and intended handover into an
 implementation contract with complete coverage and independently finishable
-slices. Meeting evidence and supplied images are optional inputs. Readable
+slices. Account for Jira, meeting notes, Figma and Slack; record unavailable
+sources as gaps. Preserve supplied images as supporting evidence. Readable
 packet material belongs in the configured vault; implementation belongs in code.
 
 ## Resolve and admit sources
@@ -24,8 +25,8 @@ packet material belongs in the configured vault; implementation belongs in code.
 2. For an existing extension, reconcile the retained packet, accepted decisions,
    current code and delivered proof with the new evidence. Preserve history and
    revise only affected coverage and slices; do not restart completed intake.
-   For Jira-backed work, complete [Jira mining](references/jira-mining.md),
-   including source completeness and per-criterion reconciliation.
+   Complete [source reconciliation](references/jira-mining.md), including
+   Jira retrieval, Slack channel/thread coverage and per-criterion comparison.
    Record identity, Figma file, intended outcome and supplied material. Read the
    complete relevant meeting if supplied; separate spoken decisions from open
    questions. Missing meetings hold only requirements that need them.
