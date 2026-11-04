@@ -20,7 +20,7 @@ routes work; each owner retains its procedure and executable contracts.
 | Scope breakdown | Matt Pocock `to-tickets` | Present outcome slices and blocking edges for scope approval; use the configured tracker and existing task owners |
 | Herdr coordination | `herdr` and the caller's Herdr routing owner; on herdr-projects 1.x the machine's board is the scheduler | Revalidate existing actor identity, send only within authority, verify acknowledgement; on 1.x, check [board repo entries](#board-repo-entries) before dispatch |
 | Monash provider/model launch | `monash:monash-foundry` | Launcher capability only; retains its separately versioned source owner |
-| Browser proof | [Native browser work](browser.md) and Codex's current harness | Existing signed-in Monash Chrome for persistence; documented Playwright and DOM-backed observations |
+| Browser proof | [Browser proof routing](browser.md) | Repository-pinned headless Playwright for local unauthenticated candidates; existing signed-in Monash Chrome through Codex for persistence and hosted proof |
 | Coding environment retrospective | Matt Pocock `retro` | Global `npx skills` installation; preserve upstream ownership |
 | Skill prose and review | `writing-for-agents` | Lean steps, checkable completion and conditional references |
 
@@ -81,6 +81,7 @@ dispatch there:
 The old `extension-qa-session` and Okta recipes are migration evidence. Their
 cookie injection, profile copies, fixed ports or obsolete browser transports
 do not establish today's supported route. Inspect current capability and use
-the existing signed-in browser owner. Repository Playwright test suites may supply isolated local automated proof
-where authorised. Interactive browser work follows [native browser work](browser.md);
+the existing signed-in browser owner. Repository Playwright test suites and
+[local headless proof](local-proof.md) supply isolated local automated proof.
+Interactive and signed-in browser work follows [browser proof routing](browser.md);
 local automated checks do not establish native Monash host proof.

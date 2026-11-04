@@ -50,9 +50,12 @@ qualifying a Storybook publication. Cover library and extension pages.
    repeatable consistency checks to their existing owner rather than creating
    a second tracker or command route. Instructions alone are not an automated
    regression gate.
-2. Have the equipped Codex browser owner open each affected Docs route through
-   the documented native browser contract. Wait for that page's exact heading
-   before inspecting its content so a previous page cannot supply the proof.
+2. Open each affected Docs route through
+   [browser proof routing](../../extension-delivery/references/browser.md); a
+   local unauthenticated candidate opens headlessly from this worktree with
+   explicit URLs built from the actual index. Wait for that page's exact
+   heading before inspecting its content so a previous page cannot supply the
+   proof.
 3. Verify the visible title, non-empty headings, link labels and destinations,
    family navigation and rendered sidebar order. On each Overview, verify
    exactly one Open questions in Jira section.

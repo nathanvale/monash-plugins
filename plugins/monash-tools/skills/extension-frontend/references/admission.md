@@ -23,10 +23,11 @@ Resume an existing admitted unit without repeating admission.
      recorded repo-entry decision for that repo in the
      [owner map](../../extension-delivery/references/owners.md) (`merge.pr`,
      `merge.by`); without one, add without `--delegate` and return the
-     publication decision. Run a browser unit with `--worker.agent codex` on
-     the machine whose Chrome holds the signed-in session
-     ([native browser work](../../extension-delivery/references/browser.md));
-     otherwise return the bounded browser request. The
+     publication decision. Run a signed-in or hosted browser unit with
+     `--worker.agent codex` on the machine whose Chrome holds the session;
+     a local headless proof unit takes any capable worker
+     ([browser proof routing](../../extension-delivery/references/browser.md)).
+     Otherwise return the bounded browser request. The
      answer (`added` from `add`, `started` from `delegate`) plus
      `herdr-projects details <id>` is the acknowledgement. The board owns the
      worktree, review and merge; keep no second queue or claim. Inside a board
@@ -36,7 +37,7 @@ Resume an existing admitted unit without repeating admission.
      extension's Herdr project through that owner's current procedure. Pass the
      exact packet revision, roadmap, code owner and first ready unit to its
      Stage Manager; verify actual acknowledgement before dispatch. Preserve
-     existing workers and queue. Keep browser work with Codex.
+     existing workers and queue. Keep signed-in browser work with Codex.
    - **Otherwise**, or when the chosen route is unavailable: return the ready
      packet and the missing capability.
 

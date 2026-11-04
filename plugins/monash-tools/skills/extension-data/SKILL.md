@@ -54,8 +54,9 @@ and actions. Presentation and removable fixtures continue independently through
 
 Check mapping, validated success/errors, malformed data, parameter-aware cache
 and mutation outcomes. Use bounded fixture transport locally; live writes
-require the authorised environment and effect. Read [browser routing](../extension-delivery/references/browser.md)
-for one native Codex operator and existing signed-in host proof.
+require the authorised environment and effect. Read [browser proof routing](../extension-delivery/references/browser.md):
+this unit observes fixture transport headlessly; existing signed-in host proof
+keeps its one native operator.
 
 Return packet/candidate identity, endpoint-to-view map, changed owners,
 provider/peer evidence, checks and backend obligations to

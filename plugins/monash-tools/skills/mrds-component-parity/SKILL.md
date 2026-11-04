@@ -39,8 +39,12 @@ configured theme keys alone prove no effect. A component without a supported
 Path equivalent needs coverage-owned native/JSX composition. Private Path or
 MUI internals cannot establish a supported contract.
 
-Follow [native browser work](../extension-delivery/references/browser.md) and
-bind Storybook session, runtime bytes, fixture, viewport, zoom and scale. Render
+Measure through the SDK's `skills/path-component-parity/references/workflow.md`:
+its agent-browser plus CDP computed-style and responsive-capture path and its
+inline-browser human visual checkpoint stay the owner;
+[browser proof routing](../extension-delivery/references/browser.md) covers
+other rendered observations. Bind Storybook session, runtime bytes, fixture,
+viewport, zoom and scale. Render
 both real components with equivalent inputs. Cover required default, interactive,
 disabled, loading and responsive states; simulated pseudo-states prove visuals only.
 
