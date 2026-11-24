@@ -96,6 +96,19 @@ Bitbucket source and tests live here. Rebuild its committed runtime with
 its bundle without checkout dependencies. The personal plugin retires its
 Bitbucket tree when this Monash replacement is merged and activated.
 
+## Project-only skills
+
+These load only where monash-tools is enabled (experience-sdk), not in every
+session. Each third-party skill is copied unchanged, with its source and licence
+in `PROVENANCE.md`.
+
+| Skill | Source |
+| --- | --- |
+| [turborepo](skills/turborepo/SKILL.md) | vercel/turborepo (MIT) |
+| [figma-use](skills/figma-use/SKILL.md) | figma/mcp-server-guide (no licence published) |
+| [check-design-parity-figma](skills/check-design-parity-figma/SKILL.md) | southleft/skills-for-figma (MIT) |
+| [storybook-matrix](skills/storybook-matrix/SKILL.md) | Nathan's dotfiles personal plugin |
+
 ## Candidate checks
 
 Run `claude plugin validate plugins/monash-tools --strict --json` from the
