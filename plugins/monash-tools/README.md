@@ -108,6 +108,8 @@ in `PROVENANCE.md`.
 | [figma-use](skills/figma-use/SKILL.md) | figma/mcp-server-guide (no licence published) |
 | [check-design-parity-figma](skills/check-design-parity-figma/SKILL.md) | southleft/skills-for-figma (MIT) |
 | [storybook-matrix](skills/storybook-matrix/SKILL.md) | Nathan's dotfiles personal plugin |
+| [path-component-parity](skills/path-component-parity/SKILL.md) | experience-sdk's own copy (scripts run inside experience-sdk) |
+| [matest-session](skills/matest-session/SKILL.md) | Nathan's dotfiles history |
 
 ## Candidate checks
 
