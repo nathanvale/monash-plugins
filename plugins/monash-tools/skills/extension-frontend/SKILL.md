@@ -1,6 +1,7 @@
 ---
 name: extension-frontend
 description: "Implement admitted extension presentation with removable fixtures, replaceable routing, stable review surfaces and source-bound proof."
+disable-model-invocation: true
 ---
 
 # Build the admitted extension frontend

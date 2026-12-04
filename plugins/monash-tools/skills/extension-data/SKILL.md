@@ -1,6 +1,7 @@
 ---
 name: extension-data
 description: "Bind accepted Ethos, Data Connect or existing SDK data contracts to validated request boundaries and TanStack Query caller state."
+disable-model-invocation: true
 ---
 
 # Connect an admitted data contract

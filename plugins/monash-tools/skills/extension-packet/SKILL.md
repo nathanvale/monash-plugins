@@ -1,6 +1,7 @@
 ---
 name: extension-packet
 description: "Prepare or resume a Figma-based extension packet, qualify full source coverage and define a dependency-ordered implementation roadmap."
+disable-model-invocation: true
 ---
 
 # Prepare the extension packet
@@ -88,5 +89,5 @@ prerequisites and next admitted unit. Return new scope and the DAG through
 for the one scope approval; reuse an existing approval when its scope and
 authority still match. End at preparation unless implementation
 is already authorised. A passing preparation result can enter
-`monash-tools:extension-frontend`; incomplete preparation returns its gaps
+[extension-frontend](../extension-frontend/SKILL.md); incomplete preparation returns its gaps
 without dispatch. Keep preparation, implementation and acceptance distinct.

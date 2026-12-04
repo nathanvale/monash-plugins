@@ -1,6 +1,7 @@
 ---
 name: extension-forms
 description: "Implement admitted production form or wizard state, validation and caller actions; compose live API transport through extension-data."
+disable-model-invocation: true
 ---
 
 # Bind accepted form behaviour
