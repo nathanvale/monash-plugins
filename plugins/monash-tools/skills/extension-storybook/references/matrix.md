@@ -32,7 +32,7 @@ component defect to its implementation owner.
    story.
 7. Open both the actual Docs route and matrix canvas. Verify the default hero,
    intended matrix inclusion/order, Controls, scrolling and clipping. Run
-   focused story checks and pass visual comparison to extension-design-parity.
+   focused story checks and pass visual comparison to [extension-design-parity](../../extension-design-parity/SKILL.md).
 
 For accessibility guidance, use normative WCAG, WAI-ARIA and HTML, then W3C
 patterns and the owning component's public documentation. Treat axe findings
