@@ -1,6 +1,7 @@
 ---
 name: extension-verify-deliver
 description: "Qualify an exact extension candidate, prepare deterministic handback archives and perform authorised publication with delivered-byte readback."
+disable-model-invocation: true
 ---
 
 # Qualify the exact extension candidate

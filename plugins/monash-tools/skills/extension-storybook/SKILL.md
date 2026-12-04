@@ -1,6 +1,7 @@
 ---
 name: extension-storybook
 description: "Author source-linked extension Storybook states, connected journeys, family Docs and live copy examples from an admitted frontend unit."
+disable-model-invocation: true
 ---
 
 # Author the extension Storybook

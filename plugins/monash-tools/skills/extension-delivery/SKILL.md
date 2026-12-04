@@ -34,13 +34,14 @@ reuse unchanged evidence after identity checks. Ask only for missing inputs
 that affect the requested outcome. Record other gaps as open questions and
 continue independently supported work.
 
-On intake and resume, route the driver through `extension-packet` and its
+On intake and resume, route the driver through [extension-packet](../extension-packet/SKILL.md) and its
 [source reconciliation workflow](../extension-packet/references/jira-mining.md).
 Account for Jira, meeting notes, exact Figma and Slack before proposing or
 revising scope. Reuse unchanged evidence after identity checks; refresh changed
 sources and record unavailable sources as gaps.
 
-Invoke `extension-packet` for a new packet or a scoped revision. Keep unanswered
+Read and follow [extension-packet](../extension-packet/SKILL.md) for a new packet
+or a scoped revision. Keep unanswered
 requirements as open questions with source, affected behaviour and an owner.
 Continue supported Storybook and handover work with explicit exclusions; an
 answer can enter a later iteration. Hold only a dependent behaviour whose

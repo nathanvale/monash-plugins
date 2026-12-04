@@ -1,6 +1,7 @@
 ---
 name: extension-packet
 description: "Prepare or resume a Figma-based extension packet, qualify full source coverage and define a dependency-ordered implementation roadmap."
+disable-model-invocation: true
 ---
 
 # Prepare the extension packet

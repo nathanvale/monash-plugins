@@ -1,6 +1,6 @@
 {
   "name": "monash-tools",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Private Monash extension delivery workflows, browser routing and Bitbucket Cloud tools.",
   "author": {
     "name": "Nathan Vale"

@@ -1,6 +1,7 @@
 ---
 name: ellucian-okta-auth
 description: "Review legacy sso.ellucian.com authentication evidence when diagnosing or migrating an old integration. Current sign-in follows the native browser owner."
+disable-model-invocation: true
 argument-hint: "[url]"
 allowed-tools: Bash(agent-browser *), Bash(op *)
 ---

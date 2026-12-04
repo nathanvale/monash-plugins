@@ -1,6 +1,7 @@
 ---
 name: extension-design-parity
 description: "Compare admitted extension Figma screens or journeys with the current rendered candidate and attribute measured differences to their actual owner."
+disable-model-invocation: true
 ---
 
 # Compare the admitted screen or journey
